@@ -1,7 +1,7 @@
 // App shell + dashboard (Phase 1)
 
 const NAV = [
-  { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
+  { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true, logo: true },   // opened by the logo
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'] },
@@ -10,7 +10,7 @@ const NAV = [
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
-  { id: 'reports',    label: 'Reports',       roles: ['owner', 'manager'] },
+  { id: 'analysis',   label: 'Analysis',      roles: ['owner', 'manager'], ready: true },
   { id: 'settings',   label: 'Settings',      roles: ['owner', 'manager'], ready: true },
 ];
 
@@ -18,7 +18,7 @@ function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d
 function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(1); return d; }
 
 function renderNav(role) {
-  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role)).map((n, i) => `
+  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role) && !n.logo).map((n, i) => `
     <a style="--i:${i}" href="#${n.id}" data-view="${n.id}" class="nav-item ${n.ready ? '' : 'disabled'}"
        ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
       <span>${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
@@ -44,6 +44,7 @@ async function route(force = false) {
   if (view === currentView && !force) return;
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
+  document.querySelectorAll('.home-logo').forEach(a => { a.classList.toggle('active', view === 'dashboard'); a.setAttribute('aria-current', view === 'dashboard' ? 'page' : 'false'); });
   $('page-title').textContent = VIEWS[view].title;
   document.title = `${VIEWS[view].title} · ${ME.gym?.name || 'Giants Gym'}`;
   const el = $('content');
@@ -97,103 +98,113 @@ async function countRows(query) {
 }
 
 async function renderStaffDashboard() {
-  const role = ME.role;
-  const canSeeMoney = isBossRole(role) || role === 'front_desk';
-  const today = startOfToday().toISOString();
+  const role = ME.role, boss = isBossRole(role), desk = role === 'front_desk', canSeeMoney = boss || desk;
+  const now = new Date(), t = todayISO(), dom = now.getDate();
+  const m0 = startOfMonth(), lm0 = new Date(m0); lm0.setMonth(m0.getMonth() - 1);
+  const lmEnd = new Date(lm0); lmEnd.setDate(Math.min(dom, new Date(lm0.getFullYear(), lm0.getMonth() + 1, 0).getDate())); lmEnd.setHours(23, 59, 59, 999);
+  const lmISO = lm0.toLocaleDateString('en-CA'), lmEndISO = lmEnd.toLocaleDateString('en-CA'), m0ISO = m0.toLocaleDateString('en-CA');
+  const safe = p => p.then(x => x, () => ({ data: null, count: 0, error: true }));
 
-  const tasks = {
-    active:   countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).in('status', ['active', 'expiring_soon'])),
-    expiring: countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('status', 'expiring_soon')),
-    expired:  countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('status', 'expired')),
-    checkins: countRows(sb.from('attendance').select('id', { count: 'exact', head: true }).gte('checked_in_at', today)),
-    plans:    countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
-    renewals: sb.from('member_status').select('member_id, full_name, member_code, plan_name, end_date, status, days_left')
-                .in('status', ['expiring_soon', 'expired']).gte('days_left', -30)
-                .order('days_left', { ascending: true }).limit(20),
-    pending:  countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('status', 'pending')),
-    gents:    countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('section', 'gents').in('status', ['active', 'expiring_soon'])),
-    ladies:   countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('section', 'ladies').in('status', ['active', 'expiring_soon'])),
-    recent:   sb.from('attendance').select('id, checked_in_at, method, members(full_name, member_code)')
-                .gte('checked_in_at', today).order('checked_in_at', { ascending: false }).limit(10),
-  };
-  if (canSeeMoney) {
-    tasks.monthPay = sb.from('payments').select('amount').gte('paid_at', startOfMonth().toISOString());
-    tasks.todayPay = sb.from('payments').select('amount').gte('paid_at', today);
-  }
+  const [st, plansN, pays, checkins, scans, leave, duty] = await Promise.all([
+    safe(sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, end_date, plan_name, balance, join_date').limit(5000)),
+    countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
+    canSeeMoney ? safe(sb.from('payments').select('amount, paid_at').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
+    safe(sb.from('attendance').select('id, checked_in_at, members(full_name, member_code)').gte('checked_in_at', startOfToday().toISOString()).order('checked_in_at', { ascending: false }).limit(10)),
+    boss ? safe(sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check')) : Promise.resolve({ count: 0 }),
+    boss ? safe(sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : Promise.resolve({ count: 0 }),
+    safe(sb.rpc('staff_on_duty')),
+  ]);
+  if ($('content').dataset.view !== 'dashboard') return;
 
-  const keys = Object.keys(tasks);
-  const vals = await Promise.all(Object.values(tasks));
-  const r = Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
-  const sum = res => (res?.data || []).reduce((t, p) => t + Number(p.amount), 0);
+  const rows = (st.data || []).filter(m => m.status !== 'rejected');
+  const active = rows.filter(m => m.status === 'active' || m.status === 'expiring_soon');
+  const expiring = rows.filter(m => m.status === 'expiring_soon').sort((x, y) => x.days_left - y.days_left);
+  const lapsed = rows.filter(m => m.status === 'expired' && m.days_left >= -14).sort((x, y) => y.days_left - x.days_left);
+  const dues = rows.filter(m => Number(m.balance) > 0).sort((x, y) => y.balance - x.balance);
+  const duesTotal = dues.reduce((t2, m) => t2 + Number(m.balance), 0);
+  const pending = rows.filter(m => m.status === 'pending');
+  const joinedNow = rows.filter(m => m.join_date >= m0ISO).length, joinedThen = rows.filter(m => m.join_date >= lmISO && m.join_date <= lmEndISO).length;
+  const P = pays.data || [], sum = arr => arr.reduce((t2, p) => t2 + Number(p.amount), 0);
+  const revNow = sum(P.filter(p => new Date(p.paid_at) >= m0)), revThen = sum(P.filter(p => { const d = new Date(p.paid_at); return d >= lm0 && d <= lmEnd; }));
+  const revToday = sum(P.filter(p => new Date(p.paid_at) >= startOfToday()));
+  const monthName = now.toLocaleDateString('en-GB', { month: 'long' }), lastName = lm0.toLocaleDateString('en-GB', { month: 'long' });
+  const g = active.filter(m => m.section === 'gents').length, l = active.filter(m => m.section === 'ladies').length;
 
-  const monthName = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { month: 'long' });
-  const stats = [
-    statCard('Active members', r.active, role === 'front_desk' ? `${SECTION_LABEL[ME.section] || ''} section` : `Gents ${r.gents} · Ladies ${r.ladies}`),
-    statCard("Today's check-ins", r.checkins),
-    statCard('Renewals (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
-    statCard('Expired', r.expired, '', r.expired ? 'tone-red' : ''),
+  const card = (label, value, note, href, tone = '', isMoney = false, onclick = '') =>
+    `<a class="stat stat-link ${tone}" href="${href}" ${onclick ? `onclick="${onclick}"` : ''}>
+      <span class="stat-label">${label}</span>
+      <span class="stat-value" data-count="${Number(value) || 0}" ${isMoney ? 'data-money="1"' : ''}>${isMoney ? money(0) : 0}</span>
+      ${note ? `<span class="stat-note">${note}</span>` : ''}</a>`;
+  const cards = [
+    card('Active members', active.length, desk ? `${SECTION_LABEL[ME.section] || ''} section` : `Gents ${g} · Ladies ${l}`, '#members', '', false, "MEM.filter='active'"),
+    card('Renewals due', expiring.length, 'in the next 7 days', '#members', expiring.length ? 'tone-yellow' : '', false, "MEM.filter='expiring'"),
+    card('Fees owed', duesTotal, `${dues.length} member${dues.length === 1 ? '' : 's'}`, '#members', duesTotal ? 'tone-red' : '', true, "MEM.filter='due'"),
+    boss ? card(`Revenue · ${monthName}`, revNow, `Today ${money(revToday)}`, '#analysis', 'tone-brand', true)
+         : desk ? card('Collected today', revToday, `${monthName}: ${money(revNow)}`, '#members', 'tone-brand', true) : card('Expired recently', lapsed.length, 'last 14 days', '#members'),
   ];
-  if (isBossRole(role)) stats.push(statCard(`Revenue · ${monthName}`, sum(r.monthPay), `Today: ${money(sum(r.todayPay))}`, 'tone-brand', true));
-  else if (role === 'front_desk') stats.push(statCard('Collected today', sum(r.todayPay), '', 'tone-brand', true));
 
-  const renewals = r.renewals.data || [];
-  const recent = r.recent.data || [];
+  // Progress against the same days of last month
+  const meter = (label, a2, b2, fmt = v => v) => {
+    const pct = b2 ? Math.round(a2 / b2 * 100) : (a2 ? 100 : 0);
+    return `<div class="target"><div class="target-row"><span>${label}</span><b>${fmt(a2)} <span class="muted">/ ${fmt(b2)}</span></b></div>
+      <div class="meter ${pct >= 100 ? 'done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, pct)}" aria-label="${label}"><i style="width:${Math.min(100, pct)}%"></i></div>
+      <span class="muted small">${b2 ? (pct >= 100 ? `Ahead of ${lastName} by ${pct - 100}%` : `${pct}% of ${lastName} so far`) : `Nothing in the same days of ${lastName}`}</span></div>`;
+  };
+
+  // Things someone should act on
+  const att = [];
+  if (boss && pending.length) att.push([`${pending.length} new registration${pending.length === 1 ? '' : 's'} awaiting approval`, '#members', "MEM.filter='pending'"]);
+  if (boss && scans.count) att.push([`${scans.count} paper form${scans.count === 1 ? '' : 's'} sent to you to check`, '#members', 'setTimeout(openScanQueue, 400)']);
+  if (boss && leave.count) att.push([`${leave.count} staff leave request${leave.count === 1 ? '' : 's'}`, '#staff', "TEAM.tab='leave'"]);
+  if (expiring.length) att.push([`${expiring.length} membership${expiring.length === 1 ? '' : 's'} ending this week: send reminders`, '#whatsapp', "W.mode='group';W.f={status:'expiring',section:'',plan:''};W.tpl='renew';W.body=''"]);
+  if (lapsed.length) att.push([`${lapsed.length} member${lapsed.length === 1 ? '' : 's'} expired in the last 2 weeks`, '#members', "MEM.filter='expired'"]);
+  if (dues.length) att.push([`${money(duesTotal)} in fees to collect from ${dues.length} member${dues.length === 1 ? '' : 's'}`, '#members', "MEM.filter='due'"]);
+
+  const remind = (m, k) => waNumber(m.phone) ? `<a class="btn btn-ghost sm wa" target="_blank" rel="noopener" href="${esc(waHref(waNumber(m.phone), waFill(tplText(k), m)))}">Remind</a>` : '';
+  const dutyList = duty.error ? null : (duty.data || []);
+  const hour = now.getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   let setupHint = '';
-  if (isBossRole(role) && r.plans === 0) {
-    setupHint = `<div class="hint">
-      <strong>Getting started:</strong> add your membership plans under <a href="#plans">Plans &amp; Fees</a>,
-      then staff logins under <a href="#staff">Staff</a>. Then register members under <a href="#members">Members</a>.
-    </div>`;
-  }
-  if (isBossRole(role)) {
-    const { count: sc } = await sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check');
-    if (sc) setupHint += `<a class="hint hint-link" href="#members" onclick="setTimeout(openScanQueue, 400)">
-      <strong>${sc} paper form${sc === 1 ? '' : 's'} sent to you to check</strong><span>Check now →</span></a>`;
-    const { count: lv } = await sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending');
-    if (lv) setupHint += `<a class="hint hint-link" href="#staff" onclick="TEAM.tab='leave'">
-      <strong>${lv} staff leave request${lv === 1 ? '' : 's'} waiting</strong><span>Review →</span></a>`;
-  }
-  if (isBossRole(role) && r.pending) {
-    setupHint += `<a class="hint hint-link" href="#members" onclick="MEM.filter='pending'">
-      <strong>${r.pending} new registration${r.pending === 1 ? '' : 's'} awaiting your approval</strong><span>Review →</span></a>`;
-  }
+  if (boss && plansN === 0) setupHint = `<div class="hint"><strong>Getting started:</strong> add your membership plans under <a href="#plans">Plans &amp; Fees</a>,
+    staff logins under <a href="#staff">Staff</a>, then register members under <a href="#members">Members</a>.</div>`;
 
-  if ($('content').dataset.view !== 'dashboard') return;
   $('content').innerHTML = `
+    <div class="home-head"><h2 class="home-greet">${greet}, ${esc(ME.name.split(' ').slice(0, 2).join(' '))}</h2>
+      <p class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${desk ? ` · ${SECTION_LABEL[ME.section]} section` : ''}</p></div>
     ${setupHint}
-    <div class="stats">${stats.join('')}</div>
-
-    <div class="grid-2">
-      <div class="panel">
-        <div class="panel-head"><h2>Renewals due</h2><span class="muted">${renewals.length} member${renewals.length === 1 ? '' : 's'}</span></div>
-        ${renewals.length ? `
-        <table class="table">
-          <thead><tr><th>Member</th><th>Plan</th><th>Ends</th><th></th></tr></thead>
-          <tbody>${renewals.map(m => `
-            <tr>
-              <td><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')}</span></td>
-              <td>${esc(m.plan_name || '—')}</td>
-              <td>${fmtDay(m.end_date)}</td>
-              <td>${statusPill(m.status, m.days_left)}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>` : `<p class="empty">No renewals due this week.</p>`}
+    <div class="stats">${cards.join('')}</div>
+    <div class="home-grid">
+      <div class="home-col">
+        ${canSeeMoney ? `<section class="panel"><h2>${monthName} so far</h2><p class="muted small">Compared with the same ${dom} day${dom === 1 ? '' : 's'} of ${lastName}</p>
+          ${boss ? meter('Revenue', revNow, revThen, money) : ''}${meter('New members', joinedNow, joinedThen)}</section>` : ''}
+        <section class="panel"><h2>Needs attention</h2>
+          ${att.length ? `<ul class="att-list">${att.map(([txt, href, on]) => `<li><a href="${href}" onclick="${on}"><span>${esc(txt)}</span><span aria-hidden="true">→</span></a></li>`).join('')}</ul>`
+            : '<p class="empty">All clear. Nothing waiting.</p>'}
+        </section>
+        <section class="panel"><div class="panel-head"><h2>Renewals due</h2><span class="muted">${expiring.length}</span></div>
+          ${expiring.length ? `<table class="table"><tbody>${expiring.slice(0, 8).map(m => `<tr>
+            <td><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')} · ${esc(m.plan_name || '')}</span></td>
+            <td class="nowrap">${fmtDay(m.end_date)}</td><td>${statusPill(m.status, m.days_left)}</td><td class="num">${remind(m, 'renew')}</td></tr>`).join('')}</tbody></table>`
+            : '<p class="empty">No renewals due this week.</p>'}
+        </section>
       </div>
-
-      <div class="panel">
-        <div class="panel-head"><h2>Today's check-ins</h2><span class="muted">${r.checkins}</span></div>
-        ${recent.length ? `
-        <ul class="list">${recent.map(a => `
-          <li>
-            <span><strong>${esc(a.members?.full_name || 'Member')}</strong> <span class="muted small">${esc(a.members?.member_code || '')}</span></span>
-            <span class="muted">${new Date(a.checked_in_at).toLocaleTimeString(GG_CONFIG.LOCALE, { hour: 'numeric', minute: '2-digit' })}</span>
-          </li>`).join('')}
-        </ul>` : `<p class="empty">No check-ins yet today.</p>`}
+      <div class="home-col">
+        ${boss ? '<section class="panel" id="h-how"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>' : ''}
+        ${dutyList ? `<section class="panel"><div class="panel-head"><h2>Staff today</h2>${boss ? '<a class="btn btn-ghost sm" href="#staff">Staff</a>' : ''}</div>
+          ${dutyList.length ? `<ul class="hist">${dutyList.map(x => `<li><span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[x.role] || x.role} · ${fmtTime(x.start_time)} – ${fmtTime(x.end_time)}</span></span>
+            ${x.on_leave ? '<span class="pill pill-blue">On leave</span>' : x.checked_in ? '<span class="pill pill-green">In</span>' : '<span class="pill">Not in</span>'}</li>`).join('')}</ul>`
+            : '<p class="empty">No one is rostered today.</p>'}</section>` : ''}
+        ${canSeeMoney ? `<section class="panel"><div class="panel-head"><h2>Fees owed</h2><span class="muted">${money(duesTotal)}</span></div>
+          ${dues.length ? `<ul class="hist">${dues.slice(0, 6).map(m => `<li><span><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')}</span></span>
+            <span class="row-end"><b class="due">${money(m.balance)}</b>${remind(m, 'due')}</span></li>`).join('')}</ul>` : '<p class="empty">Nobody owes anything.</p>'}</section>` : ''}
+        ${(checkins.data || []).length ? `<section class="panel"><div class="panel-head"><h2>Today's check-ins</h2><span class="muted">${checkins.data.length}</span></div>
+          <ul class="list">${checkins.data.map(a2 => `<li><span><strong>${esc(a2.members?.full_name || 'Member')}</strong> <span class="muted small">${esc(a2.members?.member_code || '')}</span></span>
+            <span class="muted">${new Date(a2.checked_in_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></li>`).join('')}</ul></section>` : ''}
       </div>
     </div>`;
   stagger($('content'));
   animateCounts($('content'));
+  if ($('h-how')) drawHomeAnalysis($('h-how'));
 }
 
 VIEWS.dashboard = {
@@ -245,6 +256,7 @@ function revealShell() {
   $('shell').classList.add('enter');
   $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   wireMobileMenu();
+  document.querySelectorAll('.home-logo').forEach(a => a.addEventListener('click', () => window.closeMenu?.()));
 }
 
 // Mobile menu: open with the button or a swipe from the left edge;
