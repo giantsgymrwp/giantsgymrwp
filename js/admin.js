@@ -126,6 +126,19 @@ function staffFields(s = {}) {
     </div>`;
 }
 
+// Turn a server-function failure into a clear message
+async function fnError(error, data) {
+  if (data?.error) return esc(data.error);
+  let body = null, status = error?.context?.status;
+  try { body = await error.context.json(); } catch (_) {}
+  const msg = body?.error || body?.message || body?.msg || '';
+  if (error?.name === 'FunctionsFetchError' || status === 404 || /not found/i.test(msg))
+    return 'The staff-login function isn’t set up in Supabase yet. Deploy <b>gym-staff-admin</b> (see the setup steps).';
+  if (status === 401 && /jwt|token|authoriz/i.test(msg))
+    return 'Supabase blocked the request before it reached the function (' + esc(msg) + '). In Supabase → Edge Functions → gym-staff-admin → Details, turn <b>off</b> “Verify JWT” / “Enforce JWT verification”, save, and try again.';
+  return esc(msg || errText(error)) + (status ? ` (code ${status})` : '');
+}
+
 function addStaffForm() {
   const body = openModal({ title: 'Add a staff login', onClose: () => route(true), body: `
     <form id="st-form" class="form" novalidate autocomplete="off">
@@ -147,13 +160,7 @@ function addStaffForm() {
       const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: {
         action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value, password: f.password.value,
         role: f.role.value, section: f.section.value || null } });
-      if (error || data?.error) {
-        let msg = data?.error;
-        if (!msg && error?.context?.json) { try { msg = (await error.context.json()).error; } catch (_) {} }
-        if (!msg && /Failed to send|not found|404|FunctionsFetchError|FunctionsHttpError/i.test(`${error?.name} ${error?.message}`))
-          msg = 'The staff-login function isn’t set up in Supabase yet. See the setup steps (deploy <b>gym-staff-admin</b>).';
-        return fail(msg || esc(errText(error)));
-      }
+      if (error || data?.error) return fail(await fnError(error, data));
       toast(`Login created for ${titleCase(f.full_name.value)}`, 'good'); closeModal();
     });
   });
@@ -190,7 +197,7 @@ function manageStaff(s) {
     if (pw.length < 8) return toast('The password must be at least 8 characters.', 'bad');
     await busy(body.querySelector('#pw-save'), 'Saving…', async () => {
       const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: { action: 'reset_password', id: s.id, password: pw } });
-      if (error || data?.error) return toast(data?.error || 'Couldn’t change the password. Is the gym-staff-admin function set up?', 'bad');
+      if (error || data?.error) return toast((await fnError(error, data)).replace(/<[^>]+>/g, ''), 'bad');
       e.target.reset(); toast(`New password set for ${s.full_name}`, 'good');
     });
   });
