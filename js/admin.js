@@ -132,8 +132,10 @@ async function fnError(error, data) {
   let body = null, status = error?.context?.status;
   try { body = await error.context.json(); } catch (_) {}
   const msg = body?.error || body?.message || body?.msg || '';
-  if (error?.name === 'FunctionsFetchError' || status === 404 || /not found/i.test(msg))
-    return 'The staff-login function isn’t set up in Supabase yet. Deploy <b>gym-staff-admin</b> (see the setup steps).';
+  if (status === 404 || /requested function was not found/i.test(msg))
+    return 'The staff-login function isn’t in Supabase (code 404). Deploy <b>gym-staff-admin</b> (see the setup steps).';
+  if (error?.name === 'FunctionsFetchError' || error?.name === 'FunctionsRelayError' || status === 503 || /boot|worker/i.test(msg))
+    return 'The staff-login function couldn’t start' + (status ? ` (code ${status})` : '') + '. In Supabase → Edge Functions → <b>gym-staff-admin</b> → Code, check it shows the function code (starting with “// gym-staff-admin”), not SQL. Paste the function file again and Deploy.';
   if (status === 401 && /jwt|token|authoriz/i.test(msg))
     return 'Supabase blocked the request before it reached the function (' + esc(msg) + '). In Supabase → Edge Functions → gym-staff-admin → Details, turn <b>off</b> “Verify JWT” / “Enforce JWT verification”, save, and try again.';
   return esc(msg || errText(error)) + (status ? ` (code ${status})` : '');
