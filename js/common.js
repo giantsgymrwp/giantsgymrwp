@@ -41,3 +41,36 @@ async function logout() {
   await sb.auth.signOut();
   window.location.href = 'index.html';
 }
+
+// Change my own password (from the side menu). Works even if the old one is forgotten,
+// because the person is already logged in on this device.
+function openChangePassword() {
+  window.closeMenu?.();
+  const body = openModal({ title: 'Change password', body: `
+    <form id="pw-form" class="form" novalidate autocomplete="off">
+      <p class="muted small" style="margin-top:0">Forgot your password? Set a new one here. You stay logged in on this device; use the new password next time you log in.</p>
+      <label>New password<input type="password" name="pw" minlength="8" autocomplete="new-password" required></label>
+      <label>Type it again<input type="password" name="pw2" autocomplete="new-password" required></label>
+      <label class="check"><input type="checkbox" id="pw-show"> Show password</label>
+      <p class="error" id="pw-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="pw-save">Save new password</button></div>
+    </form>` });
+  const f = body.querySelector('#pw-form'), err = body.querySelector('#pw-err');
+  f.elements.pw.focus();
+  body.querySelector('#pw-show').addEventListener('change', e => { f.elements.pw.type = f.elements.pw2.type = e.target.checked ? 'text' : 'password'; });
+  const fail = m => { err.textContent = m; err.hidden = false; };
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); err.hidden = true;
+    const pw = f.elements.pw.value;
+    if (pw.length < 8) return fail('Use at least 8 characters.');
+    if (pw !== f.elements.pw2.value) return fail('The two passwords don’t match.');
+    await busy(body.querySelector('#pw-save'), 'Saving…', async () => {
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) return fail(/same|different from the old/i.test(error.message) ? 'That is already your password. Choose a new one.'
+        : /weak|short|characters/i.test(error.message) ? 'That password is too easy to guess. Try a longer one.'
+        : /session|jwt|auth/i.test(error.message) ? 'Your login has expired. Log out and log in again, then try once more.' : error.message);
+      closeModal(); toast('Password changed. Use the new one next time you log in.', 'good');
+    });
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('#pw-btn')) openChangePassword(); });
