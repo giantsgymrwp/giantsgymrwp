@@ -31,9 +31,13 @@ VIEWS.members = {
           ? `<div class="seg" role="tablist" aria-label="Section">${secs.map(s => `
               <button role="tab" data-sec="${s}" aria-selected="${s === MEM.section}">${SECTION_LABEL[s]} <span class="seg-n" id="n-${s}"></span></button>`).join('')}</div>`
           : `<span class="sec-badge sec-${MEM.section}">${SECTION_LABEL[MEM.section]} section</span>`}
-        ${canWrite() ? `<span class="btn-row"><button class="btn btn-ghost" id="scan-form">
+        ${canWrite() ? `<div class="mem-actions">
+          ${typeof dayPassBtn === 'function' ? dayPassBtn('mem-pass') : ''}
+          <button class="btn btn-ghost mem-scan" id="scan-form">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          Scan paper form</button>${typeof dayPassBtn === 'function' ? dayPassBtn('sm-pass') : ''}<button class="btn btn-primary" id="new-reg">＋ New registration</button></span>` : ''}
+          <span>Scan <span class="hide-sm">paper </span>form</span></button>
+          <button class="btn btn-primary mem-reg" id="new-reg">＋ New <span class="hide-sm">registration</span><span class="show-sm">member</span></button>
+        </div>` : ''}
       </div>
       <div id="scan-hint"></div>
       <div class="mem-tools">

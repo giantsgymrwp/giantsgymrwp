@@ -1055,3 +1055,16 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 @media (max-width: 860px) { .home-quick .daypass-btn { flex: 1; justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .daypass-btn::after, .daypass-btn.big { animation: none; } }
 .daypass-btn, .daypass-btn span { white-space: nowrap; } .daypass-form input[readonly] { opacity: .75; }
+
+/* Members: action buttons (day pass, scan, new registration) */
+.mem-actions { display: flex; gap: .6rem; align-items: stretch; flex-wrap: wrap; justify-content: flex-end; }
+.mem-actions .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap; padding: .6rem 1.1rem; border-radius: 12px; }
+.mem-actions .daypass-btn { padding: .6rem 1.2rem; }
+.show-sm { display: none; }
+@media (max-width: 1100px) { .mem-top { flex-wrap: wrap; } .mem-actions { width: 100%; justify-content: flex-start; } }
+@media (max-width: 600px) {
+  .mem-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+  .mem-actions .daypass-btn { grid-column: 1 / -1; font-size: 1.05rem; min-height: 52px; }
+  .mem-actions .btn { padding: .6rem .5rem; font-size: .92rem; }
+  .hide-sm { display: none; } .show-sm { display: inline; }
+}
