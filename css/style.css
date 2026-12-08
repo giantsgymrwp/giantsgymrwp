@@ -1034,3 +1034,24 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .pay-filters .chips { flex-wrap: wrap; }
 .pay-filter-row select, .pay-filter-row input { width: 100%; }
 #pay-body, .pay-page { grid-template-columns: minmax(0, 1fr); }
+
+/* ===== Day pass button ===== */
+.daypass-btn { display: inline-flex; align-items: center; gap: .55rem; background: linear-gradient(135deg, #ffe600, #ffb800); color: #111; border: 0;
+  font-weight: 800; box-shadow: 0 0 0 0 rgba(255, 210, 0, .5); position: relative; overflow: hidden; }
+.daypass-btn svg { width: 22px; height: 22px; flex: none; }
+.daypass-btn b { font-weight: 900; margin-left: .25rem; padding-left: .5rem; border-left: 2px dashed rgba(0, 0, 0, .35); }
+.daypass-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-100%); animation: dp-shine 3.2s 1s ease-in-out infinite; }
+.daypass-btn:hover { box-shadow: 0 6px 22px rgba(255, 200, 0, .35); transform: translateY(-1px); }
+.daypass-btn.static::after { animation: none; }
+.daypass-btn.static { pointer-events: none; font-size: 1.1rem; padding: .8rem 1.2rem; }
+@keyframes dp-shine { 0%, 60% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
+.home-quick, .pay-quick { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+.daypass-btn.big { font-size: 1.05rem; padding: .85rem 1.4rem; border-radius: 14px; animation: dp-pulse 2.6s ease-out 3; }
+@keyframes dp-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 210, 0, .55); } 70% { box-shadow: 0 0 0 14px rgba(255, 210, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 210, 0, 0); } }
+.dp-head { display: grid; gap: .4rem; justify-items: start; }
+.qty { display: flex; align-items: center; gap: .3rem; margin-top: .3rem; }
+.qty button { width: 40px; height: 42px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 1.2rem; cursor: pointer; }
+.qty input { width: 70px; text-align: center; }
+@media (max-width: 860px) { .home-quick .daypass-btn { flex: 1; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .daypass-btn::after, .daypass-btn.big { animation: none; } }
+.daypass-btn, .daypass-btn span { white-space: nowrap; } .daypass-form input[readonly] { opacity: .75; }

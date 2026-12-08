@@ -72,7 +72,7 @@ async function payLoad(fromISO, toISO, { withExpenses = true } = {}) {
       who: p.members?.full_name || 'Member', code: p.members?.member_code, section: p.members?.section, phone: p.members?.phone, member_id: p.member_id,
       what: PAY_NOTE[p.note] || p.note || 'Fee', ref: p.txn_ref, proof: p.proof_path, verified: p.verified_at, raw: p })),
     ...(sales.data || []).map(s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
-      who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], kind: s.kind, ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, raw: s })),
+      who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], kind: s.kind, ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, phone: s.visitor_phone, raw: s })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   return { rows, expenses: exps.data || [] };
 }
@@ -92,6 +92,7 @@ async function payToday(body) {
   const byMethod = sumBy(mine, 'method'), byStaff = sumBy(mine, r => r.by);
   body.innerHTML = `
     ${PAY.setupNeeded ? PAY_SETUP : ''}
+    <div class="pay-quick">${dayPassBtn()}<span class="muted small" id="dp-today"></span></div>
     <div class="stats pay-stats">
       ${payStat('Collected today', money(total), `${mine.length} receipt${mine.length === 1 ? '' : 's'}`, 'tone-yellow')}
       ${payStat('Cash', money(cash), 'should be in the drawer')}
@@ -113,7 +114,7 @@ async function payToday(body) {
     </section>
     <section class="panel" id="closings-box"><h2>${boss ? 'Day closings' : 'My day closings'}</h2><p class="muted">Loading…</p></section>`;
   body.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { PAY.tab = b.dataset.goto; PAY.period = 'today'; route(true); }));
-  wireReceiptRows(body);
+  wireReceiptRows(body); refreshDayPassCount();
   drawCloseBox($('close-box'));
   drawClosings($('closings-box'));
 }
@@ -615,4 +616,74 @@ async function uploadPhoto(file, folder) {
     if (error) { toast('Photo didn’t upload: ' + errText(error), 'bad'); return null; }
     return path;
   } catch (e) { toast(errText(e), 'bad'); return null; }
+}
+
+/* ======================= Day pass (quick sale from the big yellow button) ======================= */
+const dayPassPrice = () => Number(ME.gymRow?.day_pass_price || 0);
+function dayPassBtn(extra = '') {
+  return `<button type="button" class="btn daypass-btn ${extra}" data-daypass>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 5v14" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2.5"/></svg>
+    <span>Day pass${dayPassPrice() ? ` <b>${money(dayPassPrice())}</b>` : ''}</span></button>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-daypass]')) openDayPass(); });
+
+function openDayPass() {
+  const boss = isBossRole(ME.role), price = dayPassPrice();
+  const secs = boss ? ['gents', 'ladies'] : [ME.section].filter(Boolean);
+  const body = openModal({ title: 'Day pass', body: `
+    <form id="dp-form" class="form daypass-form" novalidate autocomplete="off">
+      <div class="dp-head">
+        <div class="dp-ticket">${dayPassBtn('static').replace('data-daypass', '')}</div>
+        <p class="muted small">For a visitor training just for today. Saved in Payments → Other income${price ? '' : boss ? '. Set the usual price in Plans & Fees' : ''}.</p>
+      </div>
+      <div class="grid2">
+        <label>Visitor’s name<input name="name" maxlength="80" placeholder="e.g. Ali Raza"></label>
+        <label>Phone <span class="muted small">(for a WhatsApp receipt)</span><input name="phone" type="tel" maxlength="20" placeholder="0300 1234567"></label>
+      </div>
+      <div class="grid2">
+        ${secs.length > 1 ? `<div><span class="lbl">Section</span><div class="chips tight">${secs.map((s, i) => `<label class="chip"><input type="radio" name="sec" value="${s}" ${i === 0 ? 'checked' : ''}>${SECTION_LABEL[s]}</label>`).join('')}</div></div>`
+          : `<input type="hidden" name="sec" value="${secs[0] || ''}"><div><span class="lbl">Section</span><p style="margin:.3rem 0">${SECTION_LABEL[secs[0]] || '–'}</p></div>`}
+        <div><span class="lbl">How many people</span><div class="qty"><button type="button" data-q="-1" aria-label="Fewer">−</button><input name="qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" data-q="1" aria-label="More">+</button></div></div>
+      </div>
+      <label>Amount *<input name="amount" type="number" min="1" step="1" inputmode="numeric" value="${price || ''}" ${!boss && price ? 'readonly' : ''}>
+        ${!boss && price ? `<span class="muted small">${money(price)} per person (set by the administrator)</span>` : ''}</label>
+      <div><span class="lbl">Method</span><div class="chips tight">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `<label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
+      <label class="dp-ref" hidden>Transaction ID<input name="ref" maxlength="60"></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="dp-save">Save day pass</button></div>
+    </form>` });
+  const f = body.querySelector('#dp-form');
+  const setQty = q => { q = Math.max(1, Math.min(20, q || 1)); f.qty.value = q; if (price) f.amount.value = price * q; };
+  body.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => setQty(Number(f.qty.value) + Number(b.dataset.q))));
+  f.qty.addEventListener('input', () => setQty(Number(f.qty.value)));
+  f.querySelectorAll('[name=method]').forEach(r => r.addEventListener('change', () => { f.querySelector('.dp-ref').hidden = f.method.value === 'cash'; }));
+  f.name.addEventListener('blur', () => { f.name.value = titleCase(f.name.value.trim()); });
+  f.name.focus();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const amt = Number(f.amount.value || 0), qty = Number(f.qty.value || 1), name = f.name.value.trim(), phone = f.phone.value.trim();
+    if (amt <= 0) return toast('Enter the amount', 'bad');
+    const sec = (f.querySelector('[name=sec]:checked') || f.sec)?.value || null;
+    await busy($('dp-save'), 'Saving…', async () => {
+      const row = { kind: 'day_pass', description: `Day pass${qty > 1 ? ' ×' + qty : ''}${name ? ' · ' + name : ''}`, amount: amt, method: f.method.value,
+        section: sec, txn_ref: f.ref.value.trim() || null, received_by: ME.user.id, visitor_name: name || null, visitor_phone: phone || null };
+      let { data: s, error } = await sb.from('sales').insert(row).select().single();
+      if (error && /visitor_/i.test(error.message)) { delete row.visitor_name; delete row.visitor_phone; ({ data: s, error } = await sb.from('sales').insert(row).select().single()); }
+      if (error) return toast(isSetupErr(error) ? 'Run 015_payments.sql in Supabase first.' : errText(error), 'bad');
+      toast(`Day pass saved · receipt S${s.receipt_no}`, 'good');
+      openReceipt({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
+        who: s.description, section: s.section, what: SALE_KINDS.day_pass, ref: s.txn_ref, phone: phone || null, raw: s });
+      refreshDayPassCount();
+    });
+  });
+}
+
+// "3 sold today" under the dashboard button
+async function refreshDayPassCount() {
+  const el = $('dp-today'); if (!el) return;
+  let q = sb.from('sales').select('amount, description').eq('kind', 'day_pass').gte('sold_at', dayStart(todayISO()));
+  if (!isBossRole(ME.role)) q = q.eq('received_by', ME.user.id);
+  const { data, error } = await q;
+  if (error) { el.textContent = ''; return; }
+  const n = data.reduce((t, x) => t + (Number((x.description || '').match(/×(\d+)/)?.[1]) || 1), 0);
+  el.textContent = n ? `${n} day pass${n === 1 ? '' : 'es'} today · ${money(data.reduce((t, x) => t + Number(x.amount), 0))}` : 'None sold today yet';
 }

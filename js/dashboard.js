@@ -174,6 +174,7 @@ async function renderStaffDashboard() {
     <div class="home-head"><h2 class="home-greet">${greet}, ${esc(ME.name.split(' ').slice(0, 2).join(' '))}</h2>
       <p class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${desk ? ` · ${SECTION_LABEL[ME.section]} section` : ''}</p></div>
     ${setupHint}
+    ${ME.role !== 'trainer' ? `<div class="home-quick">${dayPassBtn('big')}<span class="muted small" id="dp-today"></span></div>` : ''}
     <div class="stats">${cards.join('')}</div>
     <div class="home-grid">
       <div class="home-col">
@@ -209,6 +210,7 @@ async function renderStaffDashboard() {
   animateCounts($('content'));
   if ($('h-how')) drawHomeAnalysis($('h-how'));
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
+  refreshDayPassCount();
 }
 
 VIEWS.dashboard = {

@@ -40,6 +40,14 @@ VIEWS.plans = {
             <button class="btn btn-primary sm" id="adm-save">Save</button>
           </form>
         </div>
+        <div class="panel">
+          <h2>Day pass</h2>
+          <p class="muted small">Price for one visitor training for one day. Receptionists sell it from the yellow <b>Day pass</b> button; it shows in Payments → Other income.</p>
+          ${'day_pass_price' in (gym || {}) ? `<form id="dp-price-form" class="inline-form">
+            <input name="fee" type="number" min="0" step="50" value="${Number(gym.day_pass_price || 0)}" aria-label="Day pass price">
+            <button class="btn btn-primary sm" id="dp-price-save">Save</button>
+          </form>` : '<p class="hint small">Run <b>016_day_pass.sql</b> in Supabase to set the price here.</p>'}
+        </div>
       </div>`;
     el.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => { PLANS_TAB.sec = b.dataset.ptab; route(true); }));
     el.querySelector('#plan-add').addEventListener('click', () => planForm(null, hasSec));
@@ -51,6 +59,15 @@ VIEWS.plans = {
         if (error) return toast(errText(error), 'bad');
         ME.gymRow.admission_fee = Number(e.target.fee.value || 0);
         toast('Admission fee saved', 'good');
+      });
+    });
+    el.querySelector('#dp-price-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      await busy(el.querySelector('#dp-price-save'), 'Saving…', async () => {
+        const v = Number(e.target.fee.value || 0);
+        const { error } = await sb.from('gyms').update({ day_pass_price: v }).eq('id', ME.gym.id);
+        if (error) return toast(errText(error), 'bad');
+        ME.gymRow.day_pass_price = v; toast('Day pass price saved', 'good');
       });
     });
   },

@@ -33,7 +33,7 @@ VIEWS.members = {
           : `<span class="sec-badge sec-${MEM.section}">${SECTION_LABEL[MEM.section]} section</span>`}
         ${canWrite() ? `<span class="btn-row"><button class="btn btn-ghost" id="scan-form">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          Scan paper form</button><button class="btn btn-primary" id="new-reg">＋ New registration</button></span>` : ''}
+          Scan paper form</button>${typeof dayPassBtn === 'function' ? dayPassBtn('sm-pass') : ''}<button class="btn btn-primary" id="new-reg">＋ New registration</button></span>` : ''}
       </div>
       <div id="scan-hint"></div>
       <div class="mem-tools">
