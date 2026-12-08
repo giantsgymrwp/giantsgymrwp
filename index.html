@@ -10,9 +10,13 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="login-page">
-  <main class="login-card">
-    <img src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" class="login-logo">
-    <h1 class="brand-title">Giants Gym</h1>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <main class="login-card intro">
+    <div class="logo-wrap">
+      <div class="glow"></div><div class="orbit"></div><div class="shock s1"></div><div class="shock s2"></div>
+      <img src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" class="login-logo">
+    </div>
+    <h1 class="brand-title" aria-label="Giants Gym"></h1>
     <p class="muted">Staff &amp; member login</p>
 
     <form id="login-form" autocomplete="on">
@@ -25,7 +29,7 @@
         <button type="button" id="toggle-pw" class="link-btn" aria-label="Show password">Show</button>
       </div>
 
-      <button type="submit" id="login-btn" class="btn btn-primary btn-block">Log in</button>
+      <button type="submit" id="login-btn" class="btn btn-primary btn-block"><span class="lbl">Log in</span></button>
       <p id="login-error" class="error" role="alert" hidden></p>
     </form>
   </main>
@@ -33,7 +37,15 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/login-fx.js"></script>
   <script>
+    // Stamp-in title letters
+    document.querySelector('.brand-title').innerHTML = [...'GIANTS GYM']
+      .map((c, i) => `<span class="ch" aria-hidden="true" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+    const card = document.querySelector('.login-card');
+    card.addEventListener('animationend', e => { if (e.target === card) card.classList.remove('intro', 'shake'); });
+    const lbl = document.querySelector('#login-btn .lbl');
+
     const form = document.getElementById('login-form');
     const errBox = document.getElementById('login-error');
     const btn = document.getElementById('login-btn');
@@ -51,7 +63,7 @@
     form.addEventListener('submit', async e => {
       e.preventDefault();
       errBox.hidden = true;
-      btn.disabled = true; btn.textContent = 'Logging in…';
+      btn.disabled = true; btn.classList.add('loading'); lbl.textContent = 'POWERING UP…';
 
       const { error } = await sb.auth.signInWithPassword({
         email: document.getElementById('email').value.trim(),
@@ -62,7 +74,8 @@
         errBox.textContent = error.message === 'Invalid login credentials'
           ? 'Wrong email or password.' : error.message;
         errBox.hidden = false;
-        btn.disabled = false; btn.textContent = 'Log in';
+        btn.disabled = false; btn.classList.remove('loading'); lbl.textContent = 'Log in';
+        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
         return;
       }
       location.href = 'app.html';
