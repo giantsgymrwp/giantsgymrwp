@@ -6,6 +6,7 @@ const NAV = [
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'] },
   { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'fees',       label: 'Fees Due',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
@@ -138,8 +139,8 @@ async function renderStaffDashboard() {
       ${note ? `<span class="stat-note">${note}</span>` : ''}</a>`;
   const cards = [
     card('Active members', active.length, desk ? `${SECTION_LABEL[ME.section] || ''} section` : `Gents ${g} · Ladies ${l}`, '#members', '', false, "MEM.filter='active'"),
-    card('Renewals due', expiring.length, 'in the next 7 days', '#members', expiring.length ? 'tone-yellow' : '', false, "MEM.filter='expiring'"),
-    card('Fees owed', duesTotal, `${dues.length} member${dues.length === 1 ? '' : 's'}`, '#members', duesTotal ? 'tone-red' : '', true, "MEM.filter='due'"),
+    card('Renewals due', expiring.length, 'in the next 7 days', ME.role === 'trainer' ? '#members' : '#fees', expiring.length ? 'tone-yellow' : '', false, ME.role === 'trainer' ? "MEM.filter='expiring'" : "FEES.tab='week'"),
+    card('Fees owed', duesTotal, `${dues.length} member${dues.length === 1 ? '' : 's'}`, '#fees', duesTotal ? 'tone-red' : '', true, "FEES.tab='balance'"),
     boss ? card(`Revenue · ${monthName}`, revNow, `Today ${money(revToday)}`, '#analysis', 'tone-brand', true)
          : desk ? card('Collected today', revToday, `${monthName}: ${money(revNow)}`, '#members', 'tone-brand', true) : card('Expired recently', lapsed.length, 'last 14 days', '#members'),
   ];
@@ -278,6 +279,9 @@ function wireMobileMenu() {
     clearTimeout(offTimer);
     shell.style.setProperty('--clip-top', scrollY + 'px');
     shell.style.setProperty('--clip-bot', Math.max(0, main.offsetHeight - scrollY - innerHeight) + 'px');
+    // on wider screens (tablets, split screen) shrink the card enough that it fits beside the menu
+    const W = innerWidth, slide = sb_.offsetWidth || Math.min(232, W * .7);
+    shell.style.setProperty('--scale', Math.max(.6, Math.min(.84, (W - slide - 20) / W)).toFixed(3));
     shell.classList.add('menu-on');
   };
   const isOpen = () => shell.classList.contains('menu-open');
@@ -294,7 +298,7 @@ function wireMobileMenu() {
   scrim.addEventListener('click', () => setOpen(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen() && !$('modal')) setOpen(false); });
   window.closeMenu = () => { if (isOpen()) setOpen(false); };
-  const fit = () => { if (innerWidth > 860) { shell.classList.remove('menu-open', 'menu-on'); sb_.removeAttribute('inert'); } else if (!isOpen()) sb_.setAttribute('inert', ''); };
+  const fit = () => { if (isOpen() && innerWidth <= 860) prepare(); if (innerWidth > 860) { shell.classList.remove('menu-open', 'menu-on'); sb_.removeAttribute('inert'); } else if (!isOpen()) sb_.setAttribute('inert', ''); };
   addEventListener('resize', fit); fit();
 
   // swipe: from the left edge to open, left anywhere to close

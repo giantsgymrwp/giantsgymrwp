@@ -889,7 +889,7 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
   .shell.menu-on .sidebar { visibility: visible; }
   .shell.enter .sidebar { animation: none; }
   .main { position: relative; z-index: 2; background: var(--bg); min-height: 100vh;
-    transform: translateX(calc(var(--p) * var(--slide))) scale(calc(1 - var(--p) * .16));
+    transform: translateX(calc(var(--p) * var(--slide))) scale(calc(1 - var(--p) * (1 - var(--scale, .84))));
     transition: transform .5s cubic-bezier(.2, .9, .3, 1), clip-path .5s cubic-bezier(.2, .9, .3, 1), filter .5s; will-change: transform; }
   .shell.menu-on .main { clip-path: inset(var(--clip-top, 0px) 0 var(--clip-bot, 0px) 0 round calc(var(--p) * 24px));
     transform-origin: 0 calc(var(--clip-top, 0px) + 50vh);
@@ -904,3 +904,48 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 }
 @keyframes lift-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .main, .sidebar { transition-duration: .01s !important; } .shell.menu-open .nav-item { animation: none !important; } }
+
+/* ===== Fees Due ===== */
+.fees-page { display: grid; gap: 1rem; min-width: 0; }
+.fees-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.fees-head p { margin: 0; max-width: 560px; }
+.fees-tools { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.fees-tools input { width: 240px; }
+.fee-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
+.fee-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; padding: .75rem .9rem; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: 600 .85rem 'Montserrat', sans-serif; cursor: pointer; text-align: left; transition: border-color .15s, transform .15s; }
+.fee-tabs button b { font-size: 1.5rem; font-weight: 800; }
+.fee-tabs button:hover { transform: translateY(-1px); }
+.fee-tabs button[aria-selected="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.fee-tabs .ft-overdue b, .fee-tabs .ft-balance b { color: var(--red); }
+.fee-tabs .ft-today b { color: var(--brand-text); }
+.fee-sum { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; color: var(--muted); font-size: .88rem; }
+.fee-sum:empty { display: none; }
+.fee-sum .fee-total { color: var(--text); }
+.fee-sum .ok { color: var(--green); }
+.fee-sum .btn { margin-left: auto; }
+.fee-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .9rem; }
+.fee-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; display: grid; gap: .6rem; min-width: 0; }
+.fee-card.reminded { border-color: rgba(61, 220, 132, .35); }
+.fee-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+.fee-who { display: grid; gap: .2rem; min-width: 0; }
+.fee-who b { font-size: 1.02rem; }
+.fee-facts { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .8rem; font-size: .88rem; }
+.fee-facts > span { min-width: 0; overflow-wrap: anywhere; }
+.fee-facts .muted { display: block; font-size: .72rem; }
+.fee-promise { margin: 0; font-size: .85rem; background: rgba(255, 230, 0, .08); border-radius: 8px; padding: .35rem .6rem; }
+.fee-last { margin: 0; font-size: .82rem; color: var(--green); }
+.fee-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+@media (max-width: 1100px) { .fee-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .fee-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+  .fee-tabs button { padding: .6rem .7rem; font-size: .75rem; }
+  .fee-tabs button b { font-size: 1.25rem; }
+  .fees-tools, .fees-tools input { width: 100%; }
+  .fee-cards { grid-template-columns: 1fr; }
+  .fee-sum .btn { margin-left: 0; }
+}
+.fee-card { animation: lift-in .35s calc(var(--i, 0) * .03s) cubic-bezier(.2, .9, .3, 1) both; }
+
+/* never let the slid-away page make the screen scroll sideways (tablets, split screen) */
+@media (max-width: 860px) { .shell.menu-on { overflow-x: clip; } html:has(.shell.menu-on), html:has(.shell.menu-on) body { overflow-x: clip; } }

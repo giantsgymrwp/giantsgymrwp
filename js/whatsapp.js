@@ -12,6 +12,12 @@ function waNumber(phone) {
 const waHref = (num, text) => `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
 
 const WA_TEMPLATES = [
+  ['fee', 'Fee reminder', `Assalam-o-Alaikum {name},
+
+A reminder from {gym}: your {plan} fee of {fee} is due on {end_date}. Please pay at the front desk so your training carries on without a break.
+
+Thank you! 💪
+{gym}`],
   ['renew', 'Renewal reminder', `Assalam-o-Alaikum {name},
 
 Your {plan} membership at {gym} ends on {end_date}. Renew at the front desk to keep training without a break.
@@ -62,6 +68,12 @@ Visit the front desk to join. {gym}`],
 ];
 
 const WA_URDU = {
+  fee: ['فیس یاد دہانی', `السلام علیکم {name}،
+
+{gym} کی طرف سے یاد دہانی: آپ کی {plan} کی فیس {fee} مورخہ {end_date} کو واجب الادا ہے۔ ٹریننگ بغیر وقفے کے جاری رکھنے کے لیے براہِ کرم فرنٹ ڈیسک پر فیس جمع کروا دیں۔
+
+شکریہ! 💪
+{gym}`],
   renew: ['رینیو یاد دہانی', `السلام علیکم {name}،
 
 {gym} میں آپ کی {plan} ممبرشپ {end_date} کو ختم ہو رہی ہے۔ بغیر وقفے کے ٹریننگ جاری رکھنے کے لیے فرنٹ ڈیسک پر رینیو کروا لیں۔
@@ -124,6 +136,7 @@ function waFill(body, m) {
     .replace(/\{plan\}/g, m.plan_name || (W.lang === 'ur' ? 'جم' : 'gym'))
     .replace(/\{end_date\}/g, m.end_date ? fmtDay(m.end_date) : (W.lang === 'ur' ? '[تاریخ]' : '[date]'))
     .replace(/\{due\}/g, money(m.balance || 0))
+    .replace(/\{fee\}/g, (m.fee || (typeof planPrice === 'function' && FEES.plans.length && m.plan_name ? planPrice(m) + Math.max(0, Number(m.balance) || 0) : 0)) ? money(m.fee || planPrice(m) + Math.max(0, Number(m.balance) || 0)) : (W.lang === 'ur' ? '[رقم]' : '[amount]'))
     .replace(/\{community\}/g, communityUrl())
     .replace(/\{gym\}/g, ME.gym?.name || 'Giants Gym');
 }
@@ -158,6 +171,7 @@ VIEWS.whatsapp = {
     const { data, error } = await sb.from('member_status').select('*').order('full_name').limit(5000);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     W.all = data || [];
+    if (!FEES.plans.length) { const { data: pl } = await sb.from('plans').select('id, name, price, section, active'); FEES.plans = pl || []; }
     for (const [id] of W.picked) { const fresh = W.all.find(x => x.member_id === id); fresh ? W.picked.set(id, fresh) : W.picked.delete(id); }
     if (!W.body) W.body = tplText(W.tpl);
     const plans = [...new Set(W.all.map(m => m.plan_name).filter(Boolean))].sort();
