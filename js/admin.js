@@ -105,12 +105,16 @@ function planForm(p) {
 // =====================================================================
 // Staff logins
 // =====================================================================
-const ROLE_NAMES = { owner: 'Owner', front_desk: 'Receptionist', trainer: 'Trainer' };
+const ROLE_NAMES = { owner: 'Owner', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' };
+// Owner manages everyone; a manager manages receptionists and trainers
+const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 'owner' : ['front_desk', 'trainer'].includes(s.role));
 
 VIEWS.staff = {
   title: 'Staff',
   async render(el) {
-    const { data: staff, error } = await sb.from('staff').select('*').order('role').order('full_name');
+    const { data: rows, error } = await sb.from('staff').select('*').order('full_name');
+    const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
+    const staff = (rows || []).sort((a, b) => rank[a.role] - rank[b.role]);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     el.innerHTML = `
       <div class="panel">
@@ -119,12 +123,13 @@ VIEWS.staff = {
           <li class="${s.active ? '' : 'off'}">
             <span class="who"><span class="avatar ${s.section ? 'sec-' + s.section : ''}">${esc(initials(s.full_name))}</span>
               <span><strong>${esc(s.full_name)}</strong>${s.id === ME.user.id ? ' <span class="muted small">(you)</span>' : ''}<br>
-              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : s.role === 'owner' ? ' · both sections' : ''}</span>
+              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : ''}</span>
               <span class="muted small">${s.email ? ' · ' + esc(s.email) : ''}</span></span></span>
             <span class="row-end">${s.active ? '' : '<span class="pill pill-red">Access off</span>'}
-              ${s.id !== ME.user.id ? `<button class="btn btn-ghost sm" data-edit="${s.id}">Manage</button>` : ''}</span>
+              ${canManage(s) ? `<button class="btn btn-ghost sm" data-edit="${s.id}">Manage</button>` : ''}</span>
           </li>`).join('')}</ul>
-        <p class="muted small">Receptionists only see members of their own section, and only during that section's hours (set in Settings).</p>
+        <p class="muted small">Managers run both sections at any time, give discounts, approve registrations, edit plans and fees, and manage receptionists and trainers.
+          Receptionists only see their own section, during its hours (set in Settings).${ME.role === 'manager' ? ' Only the owner can add or change managers.' : ''}</p>
       </div>`;
     el.querySelector('#st-add').addEventListener('click', addStaffForm);
     el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => manageStaff(staff.find(s => s.id === b.dataset.edit))));
@@ -133,16 +138,24 @@ VIEWS.staff = {
 
 function staffFields(s = {}) {
   const role = s.role || 'front_desk';
+  const roles = ME.role === 'owner' ? ['manager', 'front_desk', 'trainer'] : ['front_desk', 'trainer'];
   return `
     <div class="grid2">
-      <label>Role<select name="role">
-        <option value="front_desk" ${role === 'front_desk' ? 'selected' : ''}>Receptionist</option>
-        <option value="trainer" ${role === 'trainer' ? 'selected' : ''}>Trainer</option></select></label>
-      <label>Section<select name="section">
+      <label>Role<select name="role">${roles.map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${ROLE_NAMES[r]}</option>`).join('')}</select></label>
+      <label>Section<select name="section" ${role === 'manager' ? 'disabled' : ''}>
         <option value="gents" ${s.section === 'gents' ? 'selected' : ''}>Gents</option>
         <option value="ladies" ${s.section === 'ladies' ? 'selected' : ''}>Ladies</option>
-        <option value="" ${role === 'trainer' && !s.section ? 'selected' : ''}>Both (trainers only)</option></select></label>
+        <option value="" ${(role !== 'front_desk' && !s.section) ? 'selected' : ''}>Both sections</option></select></label>
     </div>`;
+}
+// Managers always cover both sections
+function wireRoleSection(form) {
+  const sync = () => {
+    const mgr = form.role.value === 'manager';
+    form.section.disabled = mgr;
+    if (mgr) form.section.value = '';
+  };
+  form.role.addEventListener('change', sync); sync();
 }
 
 // Turn a server-function failure into a clear message
@@ -172,6 +185,7 @@ function addStaffForm() {
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="st-save">Create login</button></div>
     </form>` });
   const form = body.querySelector('#st-form');
+  wireRoleSection(form);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const f = form.elements, err = body.querySelector('#st-err');
@@ -202,6 +216,7 @@ function manageStaff(s) {
       <button class="btn btn-ghost sm" id="pw-save">Change</button></div>
     </form>` });
   const form = body.querySelector('#ms-form');
+  wireRoleSection(form);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const f = form.elements, err = body.querySelector('#ms-err');
@@ -247,13 +262,14 @@ VIEWS.settings = {
           <p class="muted small">Each receptionist can open the app only during their own section's hours. Leave blank for no limit. Hours past midnight (e.g. 6 pm to 1 am) work too. You can always use the app.</p>
           ${hoursRow('gents')}${hoursRow('ladies')}
         </div>
+        ${ME.role === 'owner' ? '' : '<p class="hint small">As manager you can change section timings. Only the owner can change the approval switch and gym details.</p>'}
         <div class="panel">
           <h2>New registrations</h2>
-          <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''}>
+          <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>
             <span class="track"></span><span><strong>I approve every new registration</strong><br>
-            <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you approve them. When off, they're active straight away.</span></span></label>
+            <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you or a manager approve them. When off, they're active straight away.</span></span></label>
         </div>
-        <div class="panel">
+        <div class="panel" ${ME.role === 'owner' ? '' : 'hidden'}>
           <h2>Gym</h2>
           <div class="grid2">
             <label>Gym name<input name="name" value="${esc(g.name)}"></label>
@@ -277,12 +293,14 @@ VIEWS.settings = {
         const upd = {
           gents_open: f.gents_open.value || null, gents_close: f.gents_close.value || null,
           ladies_open: f.ladies_open.value || null, ladies_close: f.ladies_close.value || null,
+        };
+        if (ME.role === 'owner') Object.assign(upd, {
           require_approval: f.require_approval.checked,
           name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null,
-        };
+        });
         const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
         if (error) return toast(errText(error), 'bad');
-        Object.assign(ME.gymRow, upd); $('gym-name').textContent = upd.name;
+        Object.assign(ME.gymRow, upd); if (upd.name) $('gym-name').textContent = upd.name;
         toast('Settings saved', 'good');
       });
     });

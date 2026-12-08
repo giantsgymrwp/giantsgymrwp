@@ -1,15 +1,15 @@
 // App shell + dashboard (Phase 1)
 
 const NAV = [
-  { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'front_desk', 'trainer'], ready: true },
-  { id: 'members',    label: 'Members',       roles: ['owner', 'front_desk', 'trainer'], ready: true },
-  { id: 'payments',   label: 'Payments',      roles: ['owner', 'front_desk'] },
-  { id: 'attendance', label: 'Check-in',      roles: ['owner', 'front_desk'] },
-  { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'trainer'] },
-  { id: 'plans',      label: 'Plans & Fees',  roles: ['owner'], ready: true },
-  { id: 'staff',      label: 'Staff',         roles: ['owner'], ready: true },
-  { id: 'reports',    label: 'Reports',       roles: ['owner'] },
-  { id: 'settings',   label: 'Settings',      roles: ['owner'], ready: true },
+  { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
+  { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
+  { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
+  { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
+  { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
+  { id: 'reports',    label: 'Reports',       roles: ['owner', 'manager'] },
+  { id: 'settings',   label: 'Settings',      roles: ['owner', 'manager'], ready: true },
 ];
 
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -95,7 +95,7 @@ async function countRows(query) {
 
 async function renderStaffDashboard() {
   const role = ME.role;
-  const canSeeMoney = role === 'owner' || role === 'front_desk';
+  const canSeeMoney = isBossRole(role) || role === 'front_desk';
   const today = startOfToday().toISOString();
 
   const tasks = {
@@ -130,20 +130,20 @@ async function renderStaffDashboard() {
     statCard('Renewals (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
     statCard('Expired', r.expired, '', r.expired ? 'tone-red' : ''),
   ];
-  if (role === 'owner') stats.push(statCard(`Revenue · ${monthName}`, sum(r.monthPay), `Today: ${money(sum(r.todayPay))}`, 'tone-brand', true));
+  if (isBossRole(role)) stats.push(statCard(`Revenue · ${monthName}`, sum(r.monthPay), `Today: ${money(sum(r.todayPay))}`, 'tone-brand', true));
   else if (role === 'front_desk') stats.push(statCard('Collected today', sum(r.todayPay), '', 'tone-brand', true));
 
   const renewals = r.renewals.data || [];
   const recent = r.recent.data || [];
 
   let setupHint = '';
-  if (role === 'owner' && r.plans === 0) {
+  if (isBossRole(role) && r.plans === 0) {
     setupHint = `<div class="hint">
       <strong>Getting started:</strong> add your membership plans under <a href="#plans">Plans &amp; Fees</a>,
       then staff logins under <a href="#staff">Staff</a>. Then register members under <a href="#members">Members</a>.
     </div>`;
   }
-  if (role === 'owner' && r.pending) {
+  if (isBossRole(role) && r.pending) {
     setupHint += `<a class="hint hint-link" href="#members" onclick="MEM.filter='pending'">
       <strong>${r.pending} new registration${r.pending === 1 ? '' : 's'} awaiting your approval</strong><span>Review →</span></a>`;
   }

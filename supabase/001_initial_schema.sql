@@ -270,7 +270,7 @@ create policy gyms_update on public.gyms for update to authenticated using (id =
 
 -- staff: staff see colleagues; owner manages staff
 create policy staff_read  on public.staff for select to authenticated using (gym_id = my_gym_id() and (is_staff() or id = auth.uid()));
-create policy staff_owner on public.staff for all    to authenticated using (gym_id = my_gym_id() and is_owner()) with check (gym_id = my_gym_id());
+create policy staff_owner on public.staff for all    to authenticated using (gym_id = my_gym_id() and is_owner()) with check (gym_id = my_gym_id() and is_owner());
 
 -- members: all staff read; owner + front desk add/edit; owner deletes; member sees self
 create policy members_staff_read on public.members for select to authenticated using (gym_id = my_gym_id() and is_staff());

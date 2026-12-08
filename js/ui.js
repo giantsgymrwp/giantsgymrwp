@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const VIEWS = {};            // screens register themselves here: VIEWS.members = { title, render }
 const ME = {};               // filled in by the app shell: identity, role, section, desk status
 
+const isBossRole = r => r === 'owner' || r === 'manager';
 const SECTION_LABEL = { gents: 'Gents', ladies: 'Ladies' };
 const METHOD_LABEL = { cash: 'Cash', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 

@@ -20,3 +20,7 @@ No build step: plain HTML/JS. Host free on Vercel or Netlify (framework: "Other"
    paste `supabase/functions/gym-staff-admin/index.ts`, Deploy.
 3. In the app (owner): Plans & Fees → add plans and the admission fee; Staff → add the gents and
    ladies receptionist logins; Settings → set each section's hours and the approval switch.
+
+## Manager role
+Run `supabase/004_service_access.sql` (if not yet) and `supabase/005_manager_role.sql` in the SQL Editor,
+then redeploy the `gym-staff-admin` Edge Function with the latest `supabase/functions/gym-staff-admin/index.ts`.

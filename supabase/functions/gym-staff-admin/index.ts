@@ -1,4 +1,5 @@
-// gym-staff-admin: lets the gym owner add staff logins from the app's Staff screen.
+// gym-staff-admin: lets the gym owner (and managers, for receptionists and trainers)
+// add staff logins from the app's Staff screen.
 //
 // Creating a login needs Supabase's secret service key. It lives only here,
 // inside Supabase, and never in the app. Supabase provides it to this
@@ -25,13 +26,15 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Who is asking? Only an active gym owner.
+    // Who is asking? Only an active owner or manager.
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: who, error: whoErr } = await admin.auth.getUser(token);
     if (whoErr || !who?.user) return reply({ error: "Please sign in again." }, 401);
     const { data: me, error: meErr } = await admin.from("staff").select("role, active, gym_id").eq("id", who.user.id).maybeSingle();
     if (meErr) return reply({ error: "Database permission problem: " + meErr.message + ". Run supabase/004_service_access.sql in the SQL Editor." }, 500);
-    if (!me || me.role !== "owner" || !me.active) return reply({ error: "Only the gym owner can manage logins." }, 403);
+    if (!me || !["owner", "manager"].includes(me.role) || !me.active) return reply({ error: "Only the owner or a manager can manage logins." }, 403);
+    // Managers handle receptionists and trainers; only the owner handles managers
+    const allowedRoles = me.role === "owner" ? ["manager", "front_desk", "trainer"] : ["front_desk", "trainer"];
 
     const body = await req.json().catch(() => ({}));
 
@@ -41,12 +44,12 @@ Deno.serve(async (req) => {
       const fullName = String(body.full_name || "").trim().replace(/\s+/g, " ");
       const phone = String(body.phone || "").trim() || null;
       const role = String(body.role || "");
-      const section = body.section ? String(body.section) : null;
+      const section = body.section && role !== "manager" ? String(body.section) : null;
       const password = String(body.password || "");
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
       if (!fullName) return reply({ error: "Enter the staff member's name." }, 400);
-      if (!["front_desk", "trainer"].includes(role)) return reply({ error: "Choose Receptionist or Trainer." }, 400);
+      if (!allowedRoles.includes(role)) return reply({ error: me.role === "owner" ? "Choose Manager, Receptionist or Trainer." : "Managers can add receptionists and trainers only." }, 400);
       if (section && !["gents", "ladies"].includes(section)) return reply({ error: "Choose the Gents or Ladies section." }, 400);
       if (role === "front_desk" && !section) return reply({ error: "Choose the Gents or Ladies section for a receptionist." }, 400);
       if (password.length < 8) return reply({ error: "The password must be at least 8 characters." }, 400);
@@ -74,8 +77,9 @@ Deno.serve(async (req) => {
       const id = String(body.id || "");
       const password = String(body.password || "");
       if (password.length < 8) return reply({ error: "The password must be at least 8 characters." }, 400);
-      const { data: target } = await admin.from("staff").select("gym_id").eq("id", id).maybeSingle();
+      const { data: target } = await admin.from("staff").select("gym_id, role").eq("id", id).maybeSingle();
       if (!target || target.gym_id !== me.gym_id) return reply({ error: "Staff member not found." }, 404);
+      if (!allowedRoles.includes(target.role)) return reply({ error: "Only the owner can change this person's password." }, 403);
       const { error } = await admin.auth.admin.updateUserById(id, { password });
       if (error) return reply({ error: "Couldn't change the password: " + error.message }, 400);
       return reply({ ok: true });

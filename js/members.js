@@ -1,8 +1,8 @@
 // Members: Gents / Ladies sections, search, registration, renewal, payments
 const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null };
 
-const canWrite = () => ME.role === 'owner' || ME.role === 'front_desk';
-const isOwner = () => ME.role === 'owner';
+const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
+const isOwner = () => isBossRole(ME.role);   // owner or manager: discounts, approvals, plans
 const mySections = () => (ME.role === 'front_desk' && ME.section) ? [ME.section] : ['gents', 'ladies'];
 
 async function loadPlans(force = false) {
