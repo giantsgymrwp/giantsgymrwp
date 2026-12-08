@@ -164,13 +164,19 @@ function wireRoleSection(form) {
 async function invokeStaffAdmin(payload) {
   const call = async () => {
     const { data: { session } } = await sb.auth.getSession();
-    return sb.functions.invoke('gym-staff-admin', { body: payload,
-      headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
+    if (!session) return { data: null, error: { name: 'NoSession', context: { status: 401, json: async () => ({ error: 'Your login has expired.' }) } } };
+    return sb.functions.invoke('gym-staff-admin', { body: payload, headers: { Authorization: `Bearer ${session.access_token}` } });
   };
   let res = await call();
   if (res.error?.context?.status === 401) {
-    await sb.auth.refreshSession();
-    res = await call();
+    const { error: rErr } = await sb.auth.refreshSession();
+    if (!rErr) res = await call();
+    if (rErr || res.error?.context?.status === 401) {
+      // The saved login can't be renewed: ask for a fresh login instead of failing silently
+      let detail = '';
+      try { detail = (await res.error.context.json())?.error || ''; } catch (_) {}
+      res.loginExpired = true; res.detail = detail || rErr?.message || '';
+    }
   }
   return res;
 }
@@ -209,9 +215,11 @@ function addStaffForm() {
     const fail = m => { err.innerHTML = m; err.hidden = false; };
     if (f.role.value === 'front_desk' && !f.section.value) return fail('Choose Gents or Ladies for a receptionist.');
     await busy(body.querySelector('#st-save'), 'Creating…', async () => {
-      const { data, error } = await invokeStaffAdmin({
+      const res = await invokeStaffAdmin({
         action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value.replace(/\s+/g, '').toLowerCase(), password: f.password.value,
         role: f.role.value, section: f.role.value === 'manager' ? null : (f.section.value || null) });
+      const { data, error } = res;
+      if (res.loginExpired) return fail(`Your login needs refreshing${res.detail ? ` <span class="muted small">(${esc(res.detail)})</span>` : ''}. <button type="button" class="btn btn-primary sm" onclick="logout()">Log in again</button>`);
       if (error || data?.error) return fail(await fnError(error, data));
       toast(`Login created for ${titleCase(f.full_name.value)}`, 'good'); closeModal();
     });
@@ -249,7 +257,9 @@ function manageStaff(s) {
     const pw = e.target.password.value;
     if (pw.length < 8) return toast('The password must be at least 8 characters.', 'bad');
     await busy(body.querySelector('#pw-save'), 'Saving…', async () => {
-      const { data, error } = await invokeStaffAdmin({ action: 'reset_password', id: s.id, password: pw });
+      const res = await invokeStaffAdmin({ action: 'reset_password', id: s.id, password: pw });
+      const { data, error } = res;
+      if (res.loginExpired) return toast('Your login needs refreshing. Log out and log in again, then retry.', 'bad');
       if (error || data?.error) return toast((await fnError(error, data)).replace(/<[^>]+>/g, ''), 'bad');
       e.target.reset(); toast(`New password set for ${s.full_name}`, 'good');
     });

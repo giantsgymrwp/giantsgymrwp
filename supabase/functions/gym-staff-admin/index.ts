@@ -28,8 +28,13 @@ Deno.serve(async (req) => {
 
     // Who is asking? Only an active owner or manager.
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    if (!token || !token.startsWith("eyJ")) {
+      return reply({ error: "Please sign in again (the app didn't send your login, only the public key).", reason: "no_user_token" }, 401);
+    }
     const { data: who, error: whoErr } = await admin.auth.getUser(token);
-    if (whoErr || !who?.user) return reply({ error: "Please sign in again." }, 401);
+    if (whoErr || !who?.user) {
+      return reply({ error: "Please sign in again (" + (whoErr?.message || "login not recognised") + ").", reason: "bad_user_token" }, 401);
+    }
     const { data: me, error: meErr } = await admin.from("staff").select("role, active, gym_id").eq("id", who.user.id).maybeSingle();
     if (meErr) return reply({ error: "Database permission problem: " + meErr.message + ". Run supabase/004_service_access.sql in the SQL Editor." }, 500);
     if (!me || !["owner", "manager"].includes(me.role) || !me.active) return reply({ error: "Only the owner or a manager can manage logins." }, 403);
