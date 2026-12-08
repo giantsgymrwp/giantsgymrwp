@@ -54,7 +54,23 @@ async function loadAnalysis(per) {
     anaAll(() => sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, end_date, days_left, balance, plan_name, subscription_id')),
     owner ? sb.from('staff_pay').select('staff_id, monthly_salary').then(x => x.error ? null : x.data) : Promise.resolve(null),
   ]);
+  // other income and expenses (Payments section; empty until 015 is run)
+  const [sales, exps] = await Promise.all([
+    sb.from('sales').select('amount, kind, sold_at').gte('sold_at', new Date(r.prevFrom + 'T00:00:00').toISOString()).then(x => x.error ? [] : x.data),
+    sb.from('expenses').select('amount, category, spent_on').gte('spent_on', r.prevFrom).then(x => x.error ? [] : x.data),
+  ]);
   const a = anaCompute(r, { pays, subs: subs.filter(s => !s.cancelled), mems, plans, status, pay });
+  const inRange = (day, f, t) => day >= f && day <= t;
+  const sum = (list, f, t, dayOf) => list.filter(x => inRange(dayOf(x), f, t)).reduce((t2, x) => t2 + Number(x.amount), 0);
+  a.other = sum(sales, r.from, r.to, x => localDay(x.sold_at)); a.otherPrev = sum(sales, r.prevFrom, r.prevTo, x => localDay(x.sold_at));
+  a.expenses = sum(exps, r.from, r.to, x => x.spent_on); a.expensesPrev = sum(exps, r.prevFrom, r.prevTo, x => x.spent_on);
+  a.expByCat = {}; exps.filter(x => inRange(x.spent_on, r.from, r.to)).forEach(x => { a.expByCat[x.category] = (a.expByCat[x.category] || 0) + Number(x.amount); });
+  a.otherByKind = {}; sales.filter(x => inRange(localDay(x.sold_at), r.from, r.to)).forEach(x => { a.otherByKind[x.kind] = (a.otherByKind[x.kind] || 0) + Number(x.amount); });
+  if (a.expenses && a.cur.revenue + a.other) {
+    const share = Math.round(a.expenses / (a.cur.revenue + a.other) * 100);
+    if (share >= 40) a.verdict.warn.push(`Expenses (${money(a.expenses)}) take ${share}% of income. Check the biggest ones in Payments → Expenses.`);
+  }
+  if (a.other && a.other >= a.otherPrev) a.verdict.good.push(`Other income (personal training, supplements …) brought ${money(a.other)}.`);
   ANA.cache.set(key, { at: Date.now(), a });
   return a;
 }
@@ -228,7 +244,9 @@ function drawAnalysis(a) {
       ${kpi(cur.payers ? money(Math.round(cur.arpm)) : '–', 'Revenue per paying member', cmp && prev.arpm ? anaChip(anaPct(cur.arpm, prev.arpm), cur.arpm >= prev.arpm) : '', prev.arpm && cmp ? vs : '')}
       ${kpi(money(a.duesTotal), 'Fees still owed', '', `${a.dues.length} member${a.dues.length === 1 ? '' : 's'}`)}
       ${kpi(money(cur.discounts), 'Discounts given', cur.discounts ? `<span class="delta ${cur.discountShare >= 10 ? 'dn' : 'flat'}">${cur.discountShare}% off</span>` : '', '')}
-      ${owner && payroll !== null ? kpi(money(cur.revenue - payroll), 'Left after salaries', '', `salaries ≈ ${money(payroll)}`) : ''}
+      ${a.other ? kpi(money(a.other), 'Other income', cmp && a.otherPrev ? anaChip(anaPct(a.other, a.otherPrev), a.other >= a.otherPrev) : '', 'PT, supplements …') : ''}
+      ${a.expenses ? kpi(money(a.expenses), 'Expenses', cmp && a.expensesPrev ? anaChip(anaPct(a.expenses, a.expensesPrev), a.expenses <= a.expensesPrev) : '', 'rent, bills, repairs …') : ''}
+      ${owner && payroll !== null ? kpi(money(cur.revenue + a.other - payroll - a.expenses), a.expenses ? 'Profit' : 'Left after salaries', '', a.expenses ? `after salaries ≈ ${money(payroll)} and expenses` : `salaries ≈ ${money(payroll)}`) : ''}
     </div>
 
     <section class="ana-sec"><h2>Money</h2>
@@ -242,9 +260,11 @@ function drawAnalysis(a) {
           <p class="muted small" style="margin-top:1rem">Active now: <b>${a.activeG}</b> gents · <b>${a.activeL}</b> ladies</p></div>
         <div class="panel"><h3>How members pay</h3><p class="muted small">Share of revenue</p>
           ${methods.length ? split(methods.map(([m, v], i) => [METHOD_LABEL[m] || m, v, COLORS[i % COLORS.length]]), money) : '<p class="muted">No payments yet.</p>'}</div>
-        ${owner && payroll !== null ? `<div class="panel"><h3>Revenue and salaries</h3><p class="muted small">Salaries for ${cur.days} days ≈ ${money(payroll)} (monthly payroll ${money(a.payroll)})</p>
-          ${split([['Left over', Math.max(0, cur.revenue - payroll), '--s4'], ['Salaries', Math.min(payroll, cur.revenue || payroll), '--s5']], money)}
-          <p class="muted small" style="margin-top:.8rem">Add rent and bills in your head: what's left over must cover them. Only you can see this.</p></div>` : ''}
+        ${owner && payroll !== null ? `<div class="panel"><h3>Where the money went</h3><p class="muted small">Income ${money(cur.revenue + a.other)} · salaries for ${cur.days} days ≈ ${money(payroll)} (monthly payroll ${money(a.payroll)})</p>
+          ${split([['Left over', Math.max(0, cur.revenue + a.other - payroll - a.expenses), '--s4'], ['Salaries', payroll, '--s5'], ...(a.expenses ? [['Expenses', a.expenses, '--s3']] : [])], money)}
+          <p class="muted small" style="margin-top:.8rem">${a.expenses ? 'Expenses come from Payments → Expenses.' : 'Add rent and bills in Payments → Expenses to see your real profit.'} Only you can see this.</p></div>` : ''}
+        ${a.expenses ? `<div class="panel"><h3>Expenses</h3><p class="muted small">By category</p>${hbars(Object.entries(a.expByCat).sort((x, y) => y[1] - x[1]).map(([k, v]) => [EXP_CATS[k] || k, v, money(v)]), '--s3', '')}</div>` : ''}
+        ${a.other ? `<div class="panel"><h3>Other income</h3><p class="muted small">By type</p>${hbars(Object.entries(a.otherByKind).sort((x, y) => y[1] - x[1]).map(([k, v]) => [SALE_KINDS[k] || k, v, money(v)]), '--s2', '')}</div>` : ''}
       </div>
     </section>
 

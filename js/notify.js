@@ -47,10 +47,14 @@ const NOTIF_KINDS = {
   leave_decided:    ['Leave approved or declined', 'A leave request is decided', 'The person who asked'],
   staff_late:       ['Staff arrived late', 'Someone checks in after their shift start plus the grace minutes'],
   staff_not_in:     ['Not checked in yet', 'Someone rostered hasn’t checked in 30 minutes after their shift started'],
+  shift_closed:     ['Day closed', 'A receptionist closes the day (says if the cash is short or extra)'],
+  cancel_request:   ['Receipt cancel request', 'Someone asks to cancel a wrong receipt'],
+  cancel_decided:   ['Cancel approved or kept', 'A cancel request is decided', 'The person who asked'],
+  expense_added:    ['Expense added', 'Anyone adds an expense'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -194,6 +198,7 @@ async function goNotif(n) {
   const link = n.link || '';
   if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
+  else if (link.startsWith('payments:')) { PAY.tab = { cancels: 'cancels', closings: 'today', expenses: 'expenses' }[link.slice(9)] || 'today'; location.hash === '#payments' ? route(true) : (location.hash = '#payments'); }
   else if (link === 'scans') { if (typeof openScanQueue === 'function') openScanQueue(); }
   else if (link === 'leave') { TEAM.tab = 'leave'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
   else if (link === 'staff') { TEAM.tab = 'today'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
