@@ -55,12 +55,62 @@ Special offer at {gym}: [offer details]. Valid until [date].
 Visit the front desk to join. {gym}`],
 ];
 
+const WA_URDU = {
+  renew: ['رینیو یاد دہانی', `السلام علیکم {name}،
+
+{gym} میں آپ کی {plan} ممبرشپ {end_date} کو ختم ہو رہی ہے۔ بغیر وقفے کے ٹریننگ جاری رکھنے کے لیے فرنٹ ڈیسک پر رینیو کروا لیں۔
+
+جم میں ملتے ہیں! 💪
+{gym}`],
+  expired: ['واپس آئیں', `السلام علیکم {name}،
+
+ہمیں {gym} میں آپ کی کمی محسوس ہو رہی ہے! آپ کی ممبرشپ {end_date} کو ختم ہو گئی تھی۔ واپس آئیں، فرنٹ ڈیسک پر رینیو کروائیں اور وہیں سے شروع کریں جہاں چھوڑا تھا۔
+
+{gym}`],
+  due: ['فیس باقی', `السلام علیکم {name}،
+
+یاد دہانی: آپ کی {gym} ممبرشپ کے {due} ابھی باقی ہیں۔ براہِ کرم اپنی اگلی آمد پر فرنٹ ڈیسک پر ادا کر دیں۔
+
+شکریہ!
+{gym}`],
+  welcome: ['خوش آمدید', `السلام علیکم {name}،
+
+{gym} میں خوش آمدید! آپ کا ممبر نمبر {code} ہے اور آپ کی {plan} ممبرشپ {end_date} تک ہے۔
+
+ہمارے ٹرینرز شروعات میں آپ کی مدد کے لیے موجود ہیں۔ جم میں ملتے ہیں! 💪
+{gym}`],
+  timing: ['اوقات میں تبدیلی', `السلام علیکم {name}،
+
+براہِ کرم نوٹ فرمائیں: [تاریخ] سے {gym} کے اوقات تبدیل ہو رہے ہیں۔ نئے اوقات: [اوقات]۔
+
+{gym}`],
+  closed: ['جم بند', `السلام علیکم {name}،
+
+{gym} [تاریخ] کو [وجہ] کی وجہ سے بند رہے گا۔ ہم [تاریخ] کو دوبارہ کھلیں گے۔
+
+{gym}`],
+  eid: ['عید مبارک', `عید مبارک {name}! 🌙
+
+{gym} کی پوری ٹیم کی طرف سے آپ اور آپ کے اہلِ خانہ کو عید کی دلی مبارکباد۔`],
+  offer: ['آفر', `السلام علیکم {name}،
+
+{gym} میں خصوصی آفر: [آفر کی تفصیل]۔ یہ آفر [تاریخ] تک ہے۔
+
+شامل ہونے کے لیے فرنٹ ڈیسک پر تشریف لائیں۔ {gym}`],
+};
+
+// Template text in the chosen language
+const tplText = k => W.lang === 'ur' ? WA_URDU[k][1] : WA_TEMPLATES.find(t => t[0] === k)[2];
+const tplLabel = (k, en) => W.lang === 'ur' ? WA_URDU[k][0] : en;
+const isTemplate = body => WA_TEMPLATES.some(t => t[2] === body) || Object.values(WA_URDU).some(u => u[1] === body);
+try { W.lang = localStorage.getItem('gg-wa-lang') === 'ur' ? 'ur' : 'en'; } catch (_) { W.lang = 'en'; }
+
 function waFill(body, m) {
   return String(body)
-    .replace(/\{name\}/g, (m.full_name || '').split(' ')[0] || 'there')
+    .replace(/\{name\}/g, (m.full_name || '').split(' ')[0] || (W.lang === 'ur' ? 'صاحب' : 'there'))
     .replace(/\{code\}/g, m.member_code || '')
-    .replace(/\{plan\}/g, m.plan_name || 'gym')
-    .replace(/\{end_date\}/g, m.end_date ? fmtDay(m.end_date) : '[date]')
+    .replace(/\{plan\}/g, m.plan_name || (W.lang === 'ur' ? 'جم' : 'gym'))
+    .replace(/\{end_date\}/g, m.end_date ? fmtDay(m.end_date) : (W.lang === 'ur' ? '[تاریخ]' : '[date]'))
     .replace(/\{due\}/g, money(m.balance || 0))
     .replace(/\{gym\}/g, ME.gym?.name || 'Giants Gym');
 }
@@ -96,7 +146,7 @@ VIEWS.whatsapp = {
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     W.all = data || [];
     for (const [id] of W.picked) { const fresh = W.all.find(x => x.member_id === id); fresh ? W.picked.set(id, fresh) : W.picked.delete(id); }
-    if (!W.body) W.body = WA_TEMPLATES[0][2];
+    if (!W.body) W.body = tplText(W.tpl);
     const plans = [...new Set(W.all.map(m => m.plan_name).filter(Boolean))].sort();
     const secs = mySections();
     el.innerHTML = `
@@ -119,12 +169,15 @@ VIEWS.whatsapp = {
         </div>
         <div class="wa-right">
           <div class="panel">
-            <h2>Message</h2>
-            <div class="chips tpl-chips" id="wa-tpl">${WA_TEMPLATES.map(([k, l]) => `<button class="chip ${W.tpl === k ? 'on' : ''}" data-tpl="${k}">${l}</button>`).join('')}</div>
+            <div class="panel-head"><h2>Message</h2>
+              <div class="seg seg-sm" role="radiogroup" aria-label="Language">
+                <button data-lang="en" aria-selected="${W.lang === 'en'}">English</button>
+                <button data-lang="ur" aria-selected="${W.lang === 'ur'}" class="urdu-btn">اردو</button></div></div>
+            <div class="chips tpl-chips ${W.lang === 'ur' ? 'urdu' : ''}" id="wa-tpl">${WA_TEMPLATES.map(([k, l]) => `<button class="chip ${W.tpl === k ? 'on' : ''}" data-tpl="${k}">${tplLabel(k, l)}</button>`).join('')}</div>
             <label>Write or edit the message. <span class="muted small"><b>{name}</b> = first name, <b>{plan}</b>, <b>{end_date}</b>, <b>{due}</b>, <b>{code}</b> = member no., <b>{gym}</b></span>
-              <textarea id="wa-body" rows="9">${esc(W.body)}</textarea></label>
+              <textarea id="wa-body" rows="9" ${W.lang === 'ur' ? 'dir="rtl" class="urdu"' : ''}>${esc(W.body)}</textarea></label>
             <h3 class="sub-h">Preview</h3>
-            <div class="wa-bubble" id="wa-preview"></div>
+            <div class="wa-bubble ${W.lang === 'ur' ? 'urdu' : ''}" id="wa-preview" ${W.lang === 'ur' ? 'dir="rtl"' : ''}></div>
           </div>
           <div class="panel" id="wa-send"></div>
         </div>
@@ -132,19 +185,26 @@ VIEWS.whatsapp = {
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { W.mode = b.dataset.mode; resetSending(); route(true); }));
     el.querySelectorAll('[data-tpl]').forEach(b => b.addEventListener('click', () => {
       if (W.sent.size && !confirmInline(b, 'Tap again: new message')) return;
-      W.tpl = b.dataset.tpl; W.body = WA_TEMPLATES.find(t => t[0] === W.tpl)[2];
+      W.tpl = b.dataset.tpl; W.body = tplText(W.tpl);
       $('wa-body').value = W.body; resetSending();
       el.querySelectorAll('[data-tpl]').forEach(x => x.classList.toggle('on', x === b));
       drawWaAll();
     }));
     $('wa-body').addEventListener('input', e => { W.body = e.target.value; drawWaPreview(); drawWaSend(); });
+    el.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+      if (W.lang === b.dataset.lang) return;
+      const edited = !isTemplate(W.body);
+      if (edited && !confirmInline(b, b.dataset.lang === 'ur' ? 'دوبارہ دبائیں' : 'Tap again')) return;
+      W.lang = b.dataset.lang; try { localStorage.setItem('gg-wa-lang', W.lang); } catch (_) {}
+      W.body = tplText(W.tpl); resetSending(); route(true);
+    }));
     if (W.mode === 'group') {
       const upd = () => {
         const prev = W.f.status;
         W.f = { status: $('wf-status').value, section: $('wf-sec')?.value || '', plan: $('wf-plan')?.value || '' };
         // Switching group picks the matching template, unless the message was edited
-        if (W.f.status !== prev && TPL_FOR_GROUP[W.f.status] && WA_TEMPLATES.some(t => t[2] === W.body)) {
-          W.tpl = TPL_FOR_GROUP[W.f.status]; W.body = WA_TEMPLATES.find(t => t[0] === W.tpl)[2]; $('wa-body').value = W.body;
+        if (W.f.status !== prev && TPL_FOR_GROUP[W.f.status] && isTemplate(W.body)) {
+          W.tpl = TPL_FOR_GROUP[W.f.status]; W.body = tplText(W.tpl); $('wa-body').value = W.body;
           el.querySelectorAll('[data-tpl]').forEach(x => x.classList.toggle('on', x.dataset.tpl === W.tpl));
         }
         resetSending(); drawWaAll();
@@ -230,8 +290,9 @@ function drawWaSend() {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
   $('wa-copy').addEventListener('click', async () => {
-    const text = waFill(W.body.replace(/[ \t]*\{name\}/g, '').replace(/\{code\}|\{plan\}|\{end_date\}|\{due\}/g, ''), {});
-    try { await navigator.clipboard.writeText(text.replace(/Assalam-o-Alaikum ,/, 'Assalam-o-Alaikum,')); toast('Message copied', 'good'); }
+    const text = waFill(W.body.replace(/[ \t]*\{name\}/g, '').replace(/\{code\}|\{plan\}|\{end_date\}|\{due\}/g, ''), {})
+      .replace(/Assalam-o-Alaikum ,/, 'Assalam-o-Alaikum,').replace(/علیکم ،/, 'علیکم،');
+    try { await navigator.clipboard.writeText(text); toast('Message copied', 'good'); }
     catch (_) { toast('Couldn’t copy. Select the message text and copy it.', 'bad'); }
   });
 }
@@ -244,7 +305,7 @@ async function drawWaHistory() {
   for (const m of data) { if (!groups.has(m.campaign_id)) groups.set(m.campaign_id, { first: m, n: 0 }); groups.get(m.campaign_id).n++; }
   box.innerHTML = `<div class="panel"><h2>Recently sent</h2><ul class="hist">${[...groups.values()].slice(0, 8).map(g => `<li><span>
     <strong>${new Date(g.first.sent_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</strong> · ${g.n} member${g.n === 1 ? '' : 's'}<br>
-    <span class="muted small">${esc(g.first.body.replace(/^(Assalam-o-Alaikum|Eid Mubarak)[^\n]*\n*/, '').slice(0, 80))}…</span></span></li>`).join('')}</ul></div>`;
+    <span class="muted small" dir="auto">${esc(g.first.body.replace(/^(Assalam-o-Alaikum|Eid Mubarak|السلام علیکم|عید مبارک)[^\n]*\n*/, '').slice(0, 80))}…</span></span></li>`).join('')}</ul></div>`;
 }
 
 // One member: open WhatsApp with a ready message (used on the member page)
@@ -252,5 +313,5 @@ function memberWaHref(s, mem) {
   const num = waNumber(mem.phone); if (!num) return null;
   const k = Number(s.balance) > 0 ? 'due' : s.status === 'expired' || s.status === 'no_plan' ? 'expired' : 'renew';
   const m = { ...s, full_name: mem.full_name, member_code: mem.member_code };
-  return waHref(num, waFill(WA_TEMPLATES.find(t => t[0] === k)[2], m));
+  return waHref(num, waFill(tplText(k), m));
 }
