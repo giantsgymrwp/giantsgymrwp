@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Giants Gym · Login</title>
   <link rel="icon" href="assets/giants-gym-logo.jpg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Giants Gym">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -34,11 +41,32 @@
       <button type="submit" id="login-btn" class="btn btn-primary btn-block"><span class="lbl">Log in</span></button>
       <p id="login-error" class="error" role="alert" hidden></p>
     </form>
+
+    <button type="button" id="install-btn" class="install-btn" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Install Giants Gym app
+    </button>
   </main>
+
+  <div id="ios-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ios-title">
+    <div class="sheet-card">
+      <img src="assets/icon-192.png" alt="" class="sheet-icon">
+      <h2 id="ios-title">Install on iPhone</h2>
+      <ol>
+        <li>Tap the <strong>Share</strong> button
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="ios-share"><path d="M12 15V3m0 0L8 7m4-4l4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          at the bottom of Safari</li>
+        <li>Choose <strong>Add to Home Screen</strong></li>
+        <li>Tap <strong>Add</strong>. Giants Gym appears on your home screen</li>
+      </ol>
+      <button type="button" class="btn btn-primary btn-block" id="ios-close">Got it</button>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
   <script src="js/login-fx.js"></script>
   <script>
     // Stamp-in title letters
@@ -57,6 +85,30 @@
         now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     }
     tickClock(); setInterval(tickClock, 15000);
+
+    // ---- Install app ----
+    const installBtn = document.getElementById('install-btn');
+    const isInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let installEvent = null;
+
+    if (!isInstalled) {
+      window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; installBtn.hidden = false; });
+      if (isIOS) installBtn.hidden = false;
+    }
+    installBtn.addEventListener('click', async () => {
+      if (installEvent) {
+        installEvent.prompt();
+        const { outcome } = await installEvent.userChoice;
+        if (outcome === 'accepted') installBtn.hidden = true;
+        installEvent = null;
+      } else if (isIOS) {
+        document.getElementById('ios-sheet').hidden = false;
+      }
+    });
+    window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+    document.getElementById('ios-close').addEventListener('click', () => { document.getElementById('ios-sheet').hidden = true; });
+    document.getElementById('ios-sheet').addEventListener('click', e => { if (e.target.id === 'ios-sheet') e.target.hidden = true; });
 
     const form = document.getElementById('login-form');
     const errBox = document.getElementById('login-error');
