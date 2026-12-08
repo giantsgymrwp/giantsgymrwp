@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giants Gym · Login</title>
+  <link rel="icon" href="public/giants-gym-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <img src="public/giants-gym-logo.jpg" alt="Giants Gym logo" class="login-logo">
+    <h1 class="brand-title">Giants Gym</h1>
+    <p class="muted">Staff &amp; member login</p>
+
+    <form id="login-form" autocomplete="on">
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username" placeholder="you@example.com">
+
+      <label for="password">Password</label>
+      <div class="password-wrap">
+        <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••">
+        <button type="button" id="toggle-pw" class="link-btn" aria-label="Show password">Show</button>
+      </div>
+
+      <button type="submit" id="login-btn" class="btn btn-primary btn-block">Log in</button>
+      <p id="login-error" class="error" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const form = document.getElementById('login-form');
+    const errBox = document.getElementById('login-error');
+    const btn = document.getElementById('login-btn');
+
+    document.getElementById('toggle-pw').addEventListener('click', e => {
+      const pw = document.getElementById('password');
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      e.target.textContent = show ? 'Hide' : 'Show';
+    });
+
+    // Already logged in? Go straight to the app.
+    sb.auth.getSession().then(({ data }) => { if (data.session) location.href = 'app.html'; });
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      errBox.hidden = true;
+      btn.disabled = true; btn.textContent = 'Logging in…';
+
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+      });
+
+      if (error) {
+        errBox.textContent = error.message === 'Invalid login credentials'
+          ? 'Wrong email or password.' : error.message;
+        errBox.hidden = false;
+        btn.disabled = false; btn.textContent = 'Log in';
+        return;
+      }
+      location.href = 'app.html';
+    });
+  </script>
+</body>
+</html>

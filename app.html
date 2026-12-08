@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giants Gym · Dashboard</title>
+  <link rel="icon" href="public/giants-gym-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="loading" class="center-screen"><p class="muted">Loading…</p></div>
+
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="public/giants-gym-logo.jpg" alt="" class="sidebar-logo">
+        <span class="brand-title" id="gym-name">Giants Gym</span>
+      </div>
+      <nav id="nav"></nav>
+      <div class="sidebar-foot">
+        <div class="me">
+          <strong id="me-name"></strong>
+          <span class="badge" id="me-role"></span>
+        </div>
+        <button class="btn btn-ghost btn-block" onclick="logout()">Log out</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+        <h1 id="page-title">Dashboard</h1>
+        <span class="muted" id="today"></span>
+      </header>
+      <section id="content" class="content"></section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

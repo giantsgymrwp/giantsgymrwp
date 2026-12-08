@@ -5,3 +5,11 @@ Gym management + member fitness plans app for Giants Gym (built multi-gym ready)
 - `supabase/001_initial_schema.sql` – database tables, access rules, starter exercises
 - `supabase/002_make_me_owner.sql` – links the owner login to Giants Gym
 - `public/giants-gym-logo.jpg` – logo
+
+## App files
+- `index.html` – login page
+- `app.html` + `js/dashboard.js` – app shell and dashboard (role-based)
+- `js/config.js` – Supabase URL + publishable key
+- `css/style.css` – Giants Gym black/yellow theme
+
+No build step: plain HTML/JS. Host free on Vercel or Netlify (framework: "Other", no build command, output folder: root).

@@ -1,0 +1,167 @@
+// App shell + dashboard (Phase 1)
+
+const NAV = [
+  { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'front_desk', 'trainer'], ready: true },
+  { id: 'members',    label: 'Members',       roles: ['owner', 'front_desk', 'trainer'] },
+  { id: 'payments',   label: 'Payments',      roles: ['owner', 'front_desk'] },
+  { id: 'attendance', label: 'Check-in',      roles: ['owner', 'front_desk'] },
+  { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'trainer'] },
+  { id: 'plans',      label: 'Plans & Fees',  roles: ['owner'] },
+  { id: 'staff',      label: 'Staff',         roles: ['owner'] },
+  { id: 'reports',    label: 'Reports',       roles: ['owner'] },
+  { id: 'settings',   label: 'Settings',      roles: ['owner'] },
+];
+
+const $ = id => document.getElementById(id);
+
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(1); return d; }
+
+function renderNav(role) {
+  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role)).map(n => `
+    <a href="#${n.id}" class="nav-item ${n.id === 'dashboard' ? 'active' : ''} ${n.ready ? '' : 'disabled'}"
+       ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
+      <span>${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
+    </a>`).join('');
+  $('nav').addEventListener('click', e => {
+    const a = e.target.closest('.nav-item');
+    if (a && a.classList.contains('disabled')) e.preventDefault();
+  });
+}
+
+function statCard(label, value, note = '', tone = '') {
+  return `<div class="stat ${tone}">
+    <span class="stat-label">${label}</span>
+    <span class="stat-value">${value}</span>
+    ${note ? `<span class="stat-note">${note}</span>` : ''}
+  </div>`;
+}
+
+function statusPill(status, daysLeft) {
+  if (status === 'expired') return `<span class="pill pill-red">Expired ${Math.abs(daysLeft)}d ago</span>`;
+  if (status === 'expiring_soon') return `<span class="pill pill-yellow">${daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}</span>`;
+  return `<span class="pill">${status}</span>`;
+}
+
+async function countRows(query) {
+  const { count, error } = await query;
+  if (error) console.error(error);
+  return count ?? 0;
+}
+
+async function renderStaffDashboard(me) {
+  const role = me.staff.role;
+  const canSeeMoney = role === 'owner' || role === 'front_desk';
+  const today = startOfToday().toISOString();
+
+  const tasks = {
+    active:   countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).in('status', ['active', 'expiring_soon'])),
+    expiring: countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('status', 'expiring_soon')),
+    expired:  countRows(sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('status', 'expired')),
+    checkins: countRows(sb.from('attendance').select('id', { count: 'exact', head: true }).gte('checked_in_at', today)),
+    plans:    countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
+    renewals: sb.from('member_status').select('member_id, full_name, member_code, plan_name, end_date, status, days_left')
+                .in('status', ['expiring_soon', 'expired']).gte('days_left', -30)
+                .order('days_left', { ascending: true }).limit(20),
+    recent:   sb.from('attendance').select('id, checked_in_at, method, members(full_name, member_code)')
+                .gte('checked_in_at', today).order('checked_in_at', { ascending: false }).limit(10),
+  };
+  if (canSeeMoney) {
+    tasks.monthPay = sb.from('payments').select('amount').gte('paid_at', startOfMonth().toISOString());
+    tasks.todayPay = sb.from('payments').select('amount').gte('paid_at', today);
+  }
+
+  const keys = Object.keys(tasks);
+  const vals = await Promise.all(Object.values(tasks));
+  const r = Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
+  const sum = res => (res?.data || []).reduce((t, p) => t + Number(p.amount), 0);
+
+  const monthName = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { month: 'long' });
+  const stats = [
+    statCard('Active members', r.active),
+    statCard("Today's check-ins", r.checkins),
+    statCard('Renewals due (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
+    statCard('Expired', r.expired, '', r.expired ? 'tone-red' : ''),
+  ];
+  if (role === 'owner') stats.push(statCard(`Revenue · ${monthName}`, money(sum(r.monthPay)), `Today: ${money(sum(r.todayPay))}`, 'tone-brand'));
+  else if (role === 'front_desk') stats.push(statCard('Collected today', money(sum(r.todayPay)), '', 'tone-brand'));
+
+  const renewals = r.renewals.data || [];
+  const recent = r.recent.data || [];
+
+  let setupHint = '';
+  if (role === 'owner' && r.plans === 0) {
+    setupHint = `<div class="hint">
+      <strong>Getting started:</strong> no membership plans yet. The <em>Plans &amp; Fees</em> and <em>Members</em>
+      screens come next. Once they're in, this dashboard fills in by itself.
+    </div>`;
+  }
+
+  $('content').innerHTML = `
+    ${setupHint}
+    <div class="stats">${stats.join('')}</div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h2>Renewals due</h2><span class="muted">${renewals.length} member${renewals.length === 1 ? '' : 's'}</span></div>
+        ${renewals.length ? `
+        <table class="table">
+          <thead><tr><th>Member</th><th>Plan</th><th>Ends</th><th></th></tr></thead>
+          <tbody>${renewals.map(m => `
+            <tr>
+              <td><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')}</span></td>
+              <td>${esc(m.plan_name || '—')}</td>
+              <td>${fmtDate(m.end_date)}</td>
+              <td>${statusPill(m.status, m.days_left)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>` : `<p class="empty">No renewals due this week.</p>`}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Today's check-ins</h2><span class="muted">${r.checkins}</span></div>
+        ${recent.length ? `
+        <ul class="list">${recent.map(a => `
+          <li>
+            <span><strong>${esc(a.members?.full_name || 'Member')}</strong> <span class="muted small">${esc(a.members?.member_code || '')}</span></span>
+            <span class="muted">${new Date(a.checked_in_at).toLocaleTimeString(GG_CONFIG.LOCALE, { hour: 'numeric', minute: '2-digit' })}</span>
+          </li>`).join('')}
+        </ul>` : `<p class="empty">No check-ins yet today.</p>`}
+      </div>
+    </div>`;
+}
+
+function renderMessage(title, body) {
+  $('content').innerHTML = `<div class="panel narrow"><h2>${title}</h2><p class="muted">${body}</p></div>`;
+}
+
+(async function init() {
+  const me = await loadIdentity();
+  if (!me) { location.href = 'index.html'; return; }
+
+  $('loading').hidden = true;
+  $('shell').hidden = false;
+  $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+  if (me.gym?.name) { $('gym-name').textContent = me.gym.name; document.title = `${me.gym.name} · Dashboard`; }
+
+  if (me.staff) {
+    $('me-name').textContent = me.staff.full_name;
+    $('me-role').textContent = ROLE_LABELS[me.staff.role];
+    renderNav(me.staff.role);
+    $('content').innerHTML = '<p class="muted">Loading dashboard…</p>';
+    try { await renderStaffDashboard(me); }
+    catch (err) { console.error(err); renderMessage('Something went wrong', 'Could not load the dashboard. Check your internet connection and refresh.'); }
+  } else if (me.member) {
+    $('me-name').textContent = me.member.full_name;
+    $('me-role').textContent = 'Member';
+    $('nav').innerHTML = '';
+    $('page-title').textContent = `Welcome, ${me.member.full_name.split(' ')[0]}`;
+    renderMessage('Member app coming soon', 'Your workouts, diet plan and progress will appear here.');
+  } else {
+    $('me-name').textContent = me.user.email;
+    $('me-role').textContent = 'No access';
+    $('nav').innerHTML = '';
+    renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym owner to add you as staff or as a member.");
+  }
+})();
