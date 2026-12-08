@@ -171,7 +171,20 @@ const splashStart = performance.now();
 $('splash').querySelector('.splash-name').innerHTML = [...'GIANTS GYM']
   .map((c, i) => `<span class="ch" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
 
+// Arriving straight from login? Skip the splash and open the yellow portal instead.
+let FROM_LOGIN = false;
+try { FROM_LOGIN = sessionStorage.getItem('gg-warp') === '1'; sessionStorage.removeItem('gg-warp'); } catch (_) {}
+if (FROM_LOGIN && !REDUCED) { $('splash').remove(); $('warp-in').hidden = false; }
+
+function openPortal() {
+  const w = $('warp-in');
+  if (!w || w.hidden) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('open')));
+  setTimeout(() => w.remove(), 1100);
+}
+
 async function hideSplash() {
+  if (!$('splash')) return;
   const wait = SPLASH_MIN_MS - (performance.now() - splashStart);
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   const sp = $('splash');
@@ -186,6 +199,7 @@ async function hideSplash() {
   await hideSplash();
   $('shell').hidden = false;
   $('shell').classList.add('enter');
+  openPortal();
   $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
   if (me.gym?.name) { $('gym-name').textContent = me.gym.name; document.title = `${me.gym.name} · Dashboard`; }

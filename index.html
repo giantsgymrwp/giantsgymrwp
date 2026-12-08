@@ -78,8 +78,57 @@
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
         return;
       }
+      // Signature move: logo flies to centre, greeting, ring floods the screen
+      lbl.textContent = "LET'S GO!";
+      let name = '';
+      try { const me = await loadIdentity(); name = me?.staff?.full_name || me?.member?.full_name || ''; } catch (_) {}
+      await playWarp(name);
       location.href = 'app.html';
     });
+
+    function greeting() {
+      const h = new Date().getHours();
+      return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    }
+
+    function playWarp(name) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+      try { sessionStorage.setItem('gg-warp', '1'); } catch (_) {}
+      const logo = document.querySelector('.logo-wrap'), r = logo.getBoundingClientRect();
+      const cx = innerWidth / 2, cy = innerHeight / 2 - 60;
+      const hello = name ? `${greeting()},` : 'Welcome back';
+      const who = (name || 'GIANT').toUpperCase();
+      const w = document.createElement('div');
+      w.id = 'warp';
+      w.innerHTML = `
+        <div class="warp-logo" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px">
+          <div class="glow"></div><div class="orbit"></div><div class="shock s1"></div><div class="shock s2"></div>
+          <img src="assets/giants-gym-logo.jpg" alt="">
+        </div>
+        <div class="warp-hello" style="top:${cy + 120}px">
+          <small>${esc(hello)}</small>
+          <b>${[...who].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</b>
+        </div>
+        <div class="iris" style="left:${cx}px;top:${cy}px"></div>`;
+      document.body.appendChild(w);
+      logo.style.visibility = 'hidden';
+      card.classList.add('leaving');
+      const wl = w.querySelector('.warp-logo');
+      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      return new Promise(done => {
+        requestAnimationFrame(() => {
+          w.classList.add('on');
+          wl.style.transform = `translate(${dx}px, ${dy}px) scale(1.35)`;
+        });
+        setTimeout(() => { w.classList.add('landed'); window.ggBurst && window.ggBurst(cx, cy, 90); }, 600);
+        setTimeout(() => {
+          const iris = w.querySelector('.iris');
+          iris.style.transform = `translate(-50%, -50%) scale(${(Math.hypot(innerWidth, innerHeight) * 2.1) / 150})`;
+          w.classList.add('flood');
+        }, 1750);
+        setTimeout(done, 2250);
+      });
+    }
   </script>
 </body>
 </html>

@@ -9,10 +9,10 @@
   function size() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
   size(); addEventListener('resize', size);
 
-  function burst() {
+  function burst(px, py, n = 70) {
     const r = document.querySelector('.logo-wrap').getBoundingClientRect();
-    const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    for (let i = 0; i < 70; i++) {
+    const x = px ?? r.left + r.width / 2, y = py ?? r.top + r.height / 2;
+    for (let i = 0; i < n; i++) {
       const a = rand(0, Math.PI * 2), sp = rand(2, 9);
       parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, r: rand(1, 2.6), life: 1, decay: rand(.012, .03),
         c: Math.random() < .3 ? '255,255,255' : '255,230,0', g: .18, spark: true });
@@ -42,4 +42,5 @@
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+  window.ggBurst = burst;
 })();
