@@ -19,7 +19,7 @@ function setTheme(t) {
 function setupTopTools() {
   const box = $('top-tools'); if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';
-  box.insertAdjacentHTML('beforeend', `
+  box.insertAdjacentHTML('afterbegin', `
     <button class="icon-btn theme-btn" id="theme-btn" type="button">${ICON_MOON}${ICON_SUN}</button>
     <button class="icon-btn bell-btn" id="bell-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-haspopup="dialog">${ICON_BELL}</button>`);
   setTheme(theme());

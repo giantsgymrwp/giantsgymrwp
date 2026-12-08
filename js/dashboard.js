@@ -257,7 +257,13 @@ function revealShell() {
   if (!$('shell').hidden) return;
   $('shell').hidden = false;
   $('shell').classList.add('enter');
-  $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  const tick = () => {
+    const now = new Date();
+    $('clock-time').textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    $('clock-day').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+    $('clock-day').dataset.short = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+  tick(); clearInterval(window.__clock); window.__clock = setInterval(tick, 10000);
   wireMobileMenu();
   document.querySelectorAll('.home-logo').forEach(a => a.addEventListener('click', () => window.closeMenu?.()));
 }

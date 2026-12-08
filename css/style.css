@@ -73,7 +73,6 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 
 .main { flex: 1; min-width: 0; }
 .topbar { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 2rem; border-bottom: 1px solid var(--border); }
-.topbar #today { margin-left: auto; }
 .menu-btn { display: none; background: none; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: .3rem .6rem; font-size: 1.1rem; cursor: pointer; }
 .content { padding: 1.75rem 2rem; display: grid; gap: 1.5rem; }
 
@@ -113,7 +112,6 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
   .sidebar.open { transform: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .5); }
   .menu-btn { display: inline-block; }
   .topbar { padding: 1rem; }
-  .topbar #today { display: none; }
   .content { padding: 1rem; }
   .stats { grid-template-columns: 1fr 1fr; gap: .75rem; }
   .stat.tone-brand { grid-column: 1 / -1; }
@@ -792,7 +790,6 @@ html { transition: background-color .25s; }
 
 /* ===== Top-right buttons: light/dark + bell ===== */
 .top-tools { margin-left: auto; display: flex; align-items: center; gap: .45rem; }
-.top-tools #today { margin-right: .4rem; }
 .icon-btn { position: relative; width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 10px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); cursor: pointer; padding: 0; transition: background .15s, transform .15s; }
 .icon-btn:hover { background: var(--surface-2); }
@@ -830,7 +827,7 @@ html[data-theme="light"] .theme-btn .moon { display: none; }
 .notif-foot input { width: auto; }
 .notif-empty { padding: 2rem 1rem; text-align: center; color: var(--muted); }
 @media (hover: none) { .notif-x { opacity: 1; } }
-@media (max-width: 860px) { .top-tools #today { display: none; } .notif-panel { top: 58px; right: 10px; } }
+@media (max-width: 860px) { .notif-panel { top: 58px; right: 10px; } }
 
 /* Settings → Notifications */
 .ns-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -846,3 +843,22 @@ html[data-theme="light"] .theme-btn .moon { display: none; }
 .ns-kind .switch { margin-top: .3rem; }
 html[data-theme="light"] { --grid: #e4e4de; --s1: #e0bb00; --gents: #2f7fd8; --ladies: #d9468a; --blue: #2f7fd8; --s2: #2f7fd8; --s3: #d9468a; --s4: #18884a; }
 html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-color: #1d1d20; }
+
+/* live time and day, far top right */
+.top-clock { display: grid; justify-items: end; line-height: 1.15; margin-left: .5rem; padding-left: .9rem; border-left: 1px solid var(--border); white-space: nowrap; }
+.top-clock b { font-size: 1.15rem; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.top-clock span { font-size: .78rem; color: var(--muted); }
+@media (max-width: 860px) {
+  .topbar { gap: .6rem; }
+  .top-tools { gap: .35rem; }
+  .icon-btn { width: 36px; height: 36px; }
+  .top-clock { margin-left: .15rem; padding-left: .5rem; }
+  .top-clock b { font-size: .95rem; }
+  .top-clock span { font-size: 0; }
+  .top-clock span::after { content: attr(data-short); font-size: .7rem; }
+}
+
+#page-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-tools { flex: none; }
+@media (max-width: 860px) { #page-title { font-size: 1.05rem; } .topbar { padding-left: .75rem; padding-right: .75rem; } }
+@media (max-width: 420px) { .top-logo { display: none; } }
