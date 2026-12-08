@@ -188,7 +188,7 @@ VIEWS.analysis = {
   async render(el) {
     el.innerHTML = `<div class="ana">
       <div class="ana-head"><p class="muted" id="ana-note">Working it out…</p>
-        <div class="seg seg-scroll" role="tablist" aria-label="Period">${ANA_PERIODS.map(([k, l]) => `<button data-per="${k}" aria-selected="${ANA.per === k}">${l}</button>`).join('')}</div></div>
+        <div class="seg seg-scroll ana-per" role="tablist" aria-label="Period">${ANA_PERIODS.map(([k, l]) => `<button data-per="${k}" aria-selected="${ANA.per === k}">${l}</button>`).join('')}</div></div>
       <div id="ana-body"><div class="charging"><span></span><p class="muted">Loading payments, memberships and members…</p></div></div></div>`;
     el.querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', () => { ANA.per = b.dataset.per; route(true); }));
     let a;

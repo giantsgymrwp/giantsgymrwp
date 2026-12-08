@@ -862,3 +862,15 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .top-tools { flex: none; }
 @media (max-width: 860px) { #page-title { font-size: 1.05rem; } .topbar { padding-left: .75rem; padding-right: .75rem; } }
 @media (max-width: 420px) { .top-logo { display: none; } }
+/* keep every page inside the phone width */
+.content > *, .ana, .ana > * { min-width: 0; max-width: 100%; }
+.seg-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg-scroll::-webkit-scrollbar { display: none; }
+@media (max-width: 860px) {
+  .ana-per { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; overflow: visible; }
+  .ana-per button { padding: .5rem .3rem; font-size: .8rem; white-space: normal; }
+}
+.settings a { overflow-wrap: anywhere; }
+.hours-row > *, .hours-row input { min-width: 0; }
+@media (max-width: 480px) { .hours-row { gap: .5rem; } .hours-row input[type="time"] { padding: .65rem .5rem; font-size: .9rem; } }
+.switch { position: relative; } .switch input { width: 1px; height: 1px; }
