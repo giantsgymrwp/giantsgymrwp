@@ -6,11 +6,18 @@
   <title>Giants Gym · Dashboard</title>
   <link rel="icon" href="assets/giants-gym-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="loading" class="center-screen"><p class="muted">Loading…</p></div>
+  <div id="splash" class="splash" role="status" aria-label="Loading Giants Gym">
+    <div class="logo-wrap splash-logo">
+      <div class="glow"></div><div class="orbit"></div><div class="shock s1"></div><div class="shock s2"></div>
+      <img src="assets/giants-gym-logo.jpg" alt="Giants Gym" class="login-logo">
+    </div>
+    <div class="splash-name brand-title" aria-hidden="true"></div>
+    <div class="charging"><span></span></div>
+  </div>
 
   <div id="shell" class="shell" hidden>
     <aside class="sidebar" id="sidebar">

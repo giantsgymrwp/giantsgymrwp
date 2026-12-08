@@ -49,8 +49,8 @@ function animateCounts(root) {
     setTimeout(() => {
       const t0 = performance.now();
       (function step(now) {
-        const t = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - t, 3);
-        show(target * e);
+        const t = Math.min(Math.max((now - t0) / dur, 0), 1), e = 1 - Math.pow(1 - t, 3);
+        show(Math.max(target * e, 0));
         if (t < 1) requestAnimationFrame(step);
       })(t0);
     }, delay);
@@ -107,7 +107,7 @@ async function renderStaffDashboard(me) {
   const stats = [
     statCard('Active members', r.active),
     statCard("Today's check-ins", r.checkins),
-    statCard('Renewals due (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
+    statCard('Renewals (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
     statCard('Expired', r.expired, '', r.expired ? 'tone-red' : ''),
   ];
   if (role === 'owner') stats.push(statCard(`Revenue · ${monthName}`, sum(r.monthPay), `Today: ${money(sum(r.todayPay))}`, 'tone-brand', true));
@@ -165,11 +165,25 @@ function renderMessage(title, body) {
   stagger($('content'));
 }
 
+// Splash screen with the logo every time the app opens or is refreshed
+const SPLASH_MIN_MS = REDUCED ? 0 : 1500;
+const splashStart = performance.now();
+$('splash').querySelector('.splash-name').innerHTML = [...'GIANTS GYM']
+  .map((c, i) => `<span class="ch" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+
+async function hideSplash() {
+  const wait = SPLASH_MIN_MS - (performance.now() - splashStart);
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  const sp = $('splash');
+  sp.classList.add('out');
+  setTimeout(() => sp.remove(), REDUCED ? 0 : 550);
+}
+
 (async function init() {
   const me = await loadIdentity();
   if (!me) { location.href = 'index.html'; return; }
 
-  $('loading').hidden = true;
+  await hideSplash();
   $('shell').hidden = false;
   $('shell').classList.add('enter');
   $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
