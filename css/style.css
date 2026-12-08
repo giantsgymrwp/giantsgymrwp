@@ -209,7 +209,8 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 /* ===== Signature move: login -> dashboard portal ===== */
 .login-card.leaving { transition: opacity .35s ease, transform .45s cubic-bezier(.5, 0, .75, 0); opacity: 0; transform: translateY(40px) scale(.94); }
 #warp { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: rgba(11, 11, 12, 0); transition: background .4s ease; }
-#warp.on { background: rgba(11, 11, 12, .88); }
+#warp.on { background: var(--bg); }
+.login-page:has(#warp.on) #fx { z-index: 61; }
 #warp .warp-logo { position: fixed; z-index: 2; transition: transform .6s cubic-bezier(.5, 0, .2, 1.25); }
 #warp .warp-logo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; position: relative; z-index: 2; display: block; }
 #warp .shock { animation: none; }
@@ -226,20 +227,24 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 @keyframes wp-rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
 #warp.landed .warp-hello b span { animation: wp-stamp .32s calc(.2s + var(--i) * .045s) cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes wp-stamp { from { transform: scale(2.4); opacity: 0; filter: blur(4px) } to { transform: none; opacity: 1; filter: none } }
-#warp.flood .warp-hello { transition: opacity .2s; opacity: 0; }
-#warp .iris { position: fixed; width: 150px; height: 150px; border-radius: 50%; background: var(--bg); z-index: 3;
-  transform: translate(-50%, -50%) scale(0); transition: transform .55s cubic-bezier(.7, 0, .3, 1);
-  box-shadow: 0 0 0 2px var(--brand), 0 0 24px 4px rgba(255, 230, 0, .3); }
-#warp.flood .warp-logo { transition: transform .5s ease-in, opacity .35s; opacity: 0; }
 
 @property --r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.warp-in, .warp-ring { display: none; }
+.from-login .warp-in, .from-login .warp-ring { display: block; }
+.from-login #splash { display: none; }
 .warp-in { position: fixed; inset: 0; z-index: 110; background: var(--bg); --r: 0px;
   -webkit-mask: radial-gradient(circle at 50% calc(50% - 60px), transparent var(--r), #000 calc(var(--r) + 1px));
           mask: radial-gradient(circle at 50% calc(50% - 60px), transparent var(--r), #000 calc(var(--r) + 1px)); }
-.warp-in img { position: absolute; left: 50%; top: calc(50% - 60px); width: 150px; height: 150px; border-radius: 50%; object-fit: cover;
-  transform: translate(-50%, -50%); box-shadow: 0 0 30px 4px rgba(255, 230, 0, .25); }
-.warp-ring { position: fixed; z-index: 111; left: 50%; top: calc(50% - 60px); width: 0; height: 0; border-radius: 50%; pointer-events: none;
+/* same spot and size as the login logo after it flew to the centre (130px x 1.35) */
+.warp-in .wi-logo { position: fixed; left: 50%; top: calc(50% - 60px); width: 130px; height: 130px; margin: 0; transform: translate(-50%, -50%) scale(1.35); }
+.warp-in .wi-logo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; position: relative; z-index: 2; display: block; }
+.warp-in .wi-logo .glow { animation: ps-pulse 1.2s ease-in-out infinite; }
+.warp-in .wi-logo .orbit { animation: ps-spin 3s linear infinite; }
+.warp-in .wi-hello { position: fixed; left: 0; right: 0; top: calc(50% + 60px); text-align: center; text-transform: uppercase; }
+.warp-in .wi-hello small { display: block; color: var(--muted); font-weight: 600; font-size: 1rem; letter-spacing: .12em; }
+.warp-in .wi-hello b { display: block; color: var(--brand); font-weight: 900; font-size: clamp(1.8rem, 6vw, 3.2rem); letter-spacing: .02em; line-height: 1.1; margin-top: .3rem; }
+.warp-in.open { --r: 160vmax; opacity: 0; transition: --r .8s cubic-bezier(.6, 0, .2, 1), opacity .3s .6s ease; }
+.warp-in.open .wi-hello { transition: opacity .25s; opacity: 0; }
+.warp-ring { position: fixed; z-index: 111; left: 50%; top: calc(50% - 60px); width: 176px; height: 176px; border-radius: 50%; pointer-events: none;
   border: 2px solid var(--brand); box-shadow: 0 0 20px 2px rgba(255, 230, 0, .35); transform: translate(-50%, -50%); }
 .warp-ring.open { transition: width .8s cubic-bezier(.6, 0, .2, 1), height .8s cubic-bezier(.6, 0, .2, 1), opacity .3s .6s ease; opacity: 0; }
-.warp-in.open { --r: 160vmax; opacity: 0; transition: --r .8s cubic-bezier(.6, 0, .2, 1), opacity .3s .65s ease; }
-.warp-in.open img { transition: transform .45s cubic-bezier(.5, 0, .75, 0), opacity .3s; transform: translate(-50%, -50%) scale(.2) rotate(-120deg); opacity: 0; }

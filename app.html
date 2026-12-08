@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background:#0b0b0c">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,10 +19,23 @@
     <div class="charging"><span></span></div>
   </div>
 
-  <div id="warp-in" class="warp-in" hidden aria-hidden="true">
-    <img src="assets/giants-gym-logo.jpg" alt="">
+  <div id="warp-in" class="warp-in" aria-hidden="true">
+    <div class="wi-logo logo-wrap"><div class="glow"></div><div class="orbit"></div><img src="assets/giants-gym-logo.jpg" alt=""></div>
+    <div class="wi-hello"><small id="wi-small"></small><b id="wi-who"></b></div>
   </div>
-  <div id="warp-ring" class="warp-ring" hidden aria-hidden="true"></div>
+  <div id="warp-ring" class="warp-ring" aria-hidden="true"></div>
+  <script>
+    // Coming straight from login: show the same frame the login animation ended on, before anything else paints
+    (function () {
+      try {
+        if (sessionStorage.getItem('gg-warp') !== '1' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        document.documentElement.classList.add('from-login');
+        var c = JSON.parse(sessionStorage.getItem('gg-me') || '{}');
+        document.getElementById('wi-small').textContent = c.hello || '';
+        document.getElementById('wi-who').textContent = c.who || '';
+      } catch (e) {}
+    })();
+  </script>
 
   <div id="shell" class="shell" hidden>
     <aside class="sidebar" id="sidebar">

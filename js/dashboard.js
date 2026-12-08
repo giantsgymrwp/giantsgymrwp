@@ -171,22 +171,22 @@ const splashStart = performance.now();
 $('splash').querySelector('.splash-name').innerHTML = [...'GIANTS GYM']
   .map((c, i) => `<span class="ch" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
 
-// Arriving straight from login? Skip the splash and open the yellow portal instead.
-let FROM_LOGIN = false;
-try { FROM_LOGIN = sessionStorage.getItem('gg-warp') === '1'; sessionStorage.removeItem('gg-warp'); } catch (_) {}
-if (FROM_LOGIN && !REDUCED) { $('splash').remove(); $('warp-in').hidden = false; $('warp-ring').hidden = false; }
+// Arriving straight from login? Skip the splash and open the portal at once.
+const FROM_LOGIN = document.documentElement.classList.contains('from-login');
+let CACHED = null;
+try { sessionStorage.removeItem('gg-warp'); if (FROM_LOGIN) CACHED = JSON.parse(sessionStorage.getItem('gg-me') || 'null'); } catch (_) {}
+if (FROM_LOGIN) $('splash').remove(); else { $('warp-in').remove(); $('warp-ring').remove(); }
 
 function openPortal() {
-  const w = $('warp-in');
-  if (!w || w.hidden) return;
-  const ring = $('warp-ring');
+  const w = $('warp-in'), ring = $('warp-ring');
+  if (!w) return;
   const size = 1.6 * Math.max(innerWidth, innerHeight) * 2;   // matches the 160vmax hole
   requestAnimationFrame(() => requestAnimationFrame(() => {
     w.classList.add('open');
     ring.classList.add('open');
     ring.style.width = ring.style.height = `${size}px`;
   }));
-  setTimeout(() => { w.remove(); ring.remove(); }, 1100);
+  setTimeout(() => { w.remove(); ring.remove(); document.documentElement.classList.remove('from-login'); }, 1100);
 }
 
 async function hideSplash() {
@@ -198,35 +198,56 @@ async function hideSplash() {
   setTimeout(() => sp.remove(), REDUCED ? 0 : 550);
 }
 
-(async function init() {
-  const me = await loadIdentity();
-  if (!me) { location.href = 'index.html'; return; }
-
-  await hideSplash();
+function revealShell() {
+  if (!$('shell').hidden) return;
   $('shell').hidden = false;
   $('shell').classList.add('enter');
-  openPortal();
   $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
-  if (me.gym?.name) { $('gym-name').textContent = me.gym.name; document.title = `${me.gym.name} · Dashboard`; }
+}
 
+// Fill sidebar name/role/menu (works with the full identity or the login snapshot)
+function setupShell(me) {
+  if (me.gym?.name) { $('gym-name').textContent = me.gym.name; document.title = `${me.gym.name} · Dashboard`; }
   if (me.staff) {
     $('me-name').textContent = me.staff.full_name;
     $('me-role').textContent = ROLE_LABELS[me.staff.role];
     renderNav(me.staff.role);
-    $('content').innerHTML = '<div class="charging" role="status"><span></span><p class="muted">Loading dashboard…</p></div>';
-    try { await renderStaffDashboard(me); }
-    catch (err) { console.error(err); renderMessage('Something went wrong', 'Could not load the dashboard. Check your internet connection and refresh.'); }
   } else if (me.member) {
     $('me-name').textContent = me.member.full_name;
     $('me-role').textContent = 'Member';
     $('nav').innerHTML = '';
+  } else {
+    $('me-name').textContent = me.user?.email || me.email || '';
+    $('me-role').textContent = 'No access';
+    $('nav').innerHTML = '';
+  }
+}
+
+(async function init() {
+  const instant = FROM_LOGIN && CACHED;
+  if (instant) {
+    // One continuous move: the portal opens straight away, data loads underneath
+    setupShell(CACHED);
+    revealShell();
+    $('content').innerHTML = '<div class="charging" role="status"><span></span><p class="muted">Loading dashboard…</p></div>';
+    openPortal();
+  }
+
+  const me = await loadIdentity();
+  if (!me) { location.href = 'index.html'; return; }
+
+  if (!instant) { await hideSplash(); revealShell(); openPortal(); }
+  if (!instant || (me.staff?.role !== CACHED.staff?.role)) setupShell(me);
+
+  if (me.staff) {
+    if (!instant) $('content').innerHTML = '<div class="charging" role="status"><span></span><p class="muted">Loading dashboard…</p></div>';
+    try { await renderStaffDashboard(me); }
+    catch (err) { console.error(err); renderMessage('Something went wrong', 'Could not load the dashboard. Check your internet connection and refresh.'); }
+  } else if (me.member) {
     $('page-title').textContent = `Welcome, ${me.member.full_name.split(' ')[0]}`;
     renderMessage('Member app coming soon', 'Your workouts, diet plan and progress will appear here.');
   } else {
-    $('me-name').textContent = me.user.email;
-    $('me-role').textContent = 'No access';
-    $('nav').innerHTML = '';
     renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym owner to add you as staff or as a member.");
   }
 })();

@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="prefetch" href="app.html">
+  <link rel="prefetch" href="js/dashboard.js">
 </head>
 <body class="login-page">
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -88,10 +90,21 @@
         card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
         return;
       }
-      // Signature move: logo flies to centre, greeting, ring floods the screen
+      // Signature move: logo flies to centre, greeting, then the dashboard opens through the ring
       lbl.textContent = "LET'S GO!";
-      let name = '';
-      try { const me = await loadIdentity(); name = me?.staff?.full_name || me?.member?.full_name || ''; } catch (_) {}
+      let name = '', me = null;
+      try { me = await loadIdentity(); name = me?.staff?.full_name || me?.member?.full_name || ''; } catch (_) {}
+      // Small snapshot so the dashboard can draw its first frame instantly
+      try {
+        sessionStorage.setItem('gg-me', JSON.stringify({
+          staff: me?.staff ? { full_name: me.staff.full_name, role: me.staff.role } : null,
+          member: me?.member ? { full_name: me.member.full_name } : null,
+          gym: me?.gym ? { name: me.gym.name } : null,
+          email: me?.user?.email || '',
+          hello: name ? `${greeting()},` : 'Welcome back',
+          who: (name || 'GIANT').toUpperCase(),
+        }));
+      } catch (_) {}
       await playWarp(name);
       location.href = 'app.html';
     });
@@ -118,8 +131,7 @@
         <div class="warp-hello" style="top:${cy + 120}px">
           <small>${esc(hello)}</small>
           <b>${[...who].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</b>
-        </div>
-        <div class="iris" style="left:${cx}px;top:${cy}px"></div>`;
+        </div>`;
       document.body.appendChild(w);
       logo.style.visibility = 'hidden';
       card.classList.add('leaving');
@@ -131,12 +143,7 @@
           wl.style.transform = `translate(${dx}px, ${dy}px) scale(1.35)`;
         });
         setTimeout(() => { w.classList.add('landed'); window.ggBurst && window.ggBurst(cx, cy, 90); }, 600);
-        setTimeout(() => {
-          const iris = w.querySelector('.iris');
-          iris.style.transform = `translate(-50%, -50%) scale(${(Math.hypot(innerWidth, innerHeight) * 2.1) / 150})`;
-          w.classList.add('flood');
-        }, 1750);
-        setTimeout(done, 2250);
+        setTimeout(done, 1250 + who.length * 45);
       });
     }
   </script>
