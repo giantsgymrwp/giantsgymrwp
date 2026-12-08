@@ -18,8 +18,8 @@ function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d
 function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(1); return d; }
 
 function renderNav(role) {
-  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role)).map(n => `
-    <a href="#${n.id}" class="nav-item ${n.id === 'dashboard' ? 'active' : ''} ${n.ready ? '' : 'disabled'}"
+  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role)).map((n, i) => `
+    <a style="--i:${i}" href="#${n.id}" class="nav-item ${n.id === 'dashboard' ? 'active' : ''} ${n.ready ? '' : 'disabled'}"
        ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
       <span>${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
     </a>`).join('');
@@ -29,12 +29,39 @@ function renderNav(role) {
   });
 }
 
-function statCard(label, value, note = '', tone = '') {
+function statCard(label, value, note = '', tone = '', isMoney = false) {
   return `<div class="stat ${tone}">
     <span class="stat-label">${label}</span>
-    <span class="stat-value">${value}</span>
+    <span class="stat-value" data-count="${Number(value) || 0}" ${isMoney ? 'data-money="1"' : ''}>${isMoney ? money(0) : 0}</span>
     ${note ? `<span class="stat-note">${note}</span>` : ''}
   </div>`;
+}
+
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Count numbers up from 0 once each card has landed
+function animateCounts(root) {
+  root.querySelectorAll('.stat-value[data-count]').forEach((el, i) => {
+    const target = Number(el.dataset.count), isMoney = !!el.dataset.money;
+    const show = v => { el.textContent = isMoney ? money(v) : Math.round(v).toLocaleString(GG_CONFIG.LOCALE); };
+    if (REDUCED || !target) { show(target); return; }
+    const delay = 250 + i * 80, dur = 900;
+    setTimeout(() => {
+      const t0 = performance.now();
+      (function step(now) {
+        const t = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - t, 3);
+        show(target * e);
+        if (t < 1) requestAnimationFrame(step);
+      })(t0);
+    }, delay);
+  });
+}
+
+// Give each animated item its place in the stagger
+function stagger(root) {
+  [['.stat', 0], ['.panel', 0], ['.table tbody tr', 0], ['.list li', 0]].forEach(([sel]) =>
+    root.querySelectorAll(sel).forEach((el, i) => el.style.setProperty('--i', i)));
+  root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
 }
 
 function statusPill(status, daysLeft) {
@@ -83,8 +110,8 @@ async function renderStaffDashboard(me) {
     statCard('Renewals due (7 days)', r.expiring, '', r.expiring ? 'tone-yellow' : ''),
     statCard('Expired', r.expired, '', r.expired ? 'tone-red' : ''),
   ];
-  if (role === 'owner') stats.push(statCard(`Revenue · ${monthName}`, money(sum(r.monthPay)), `Today: ${money(sum(r.todayPay))}`, 'tone-brand'));
-  else if (role === 'front_desk') stats.push(statCard('Collected today', money(sum(r.todayPay)), '', 'tone-brand'));
+  if (role === 'owner') stats.push(statCard(`Revenue · ${monthName}`, sum(r.monthPay), `Today: ${money(sum(r.todayPay))}`, 'tone-brand', true));
+  else if (role === 'front_desk') stats.push(statCard('Collected today', sum(r.todayPay), '', 'tone-brand', true));
 
   const renewals = r.renewals.data || [];
   const recent = r.recent.data || [];
@@ -129,10 +156,13 @@ async function renderStaffDashboard(me) {
         </ul>` : `<p class="empty">No check-ins yet today.</p>`}
       </div>
     </div>`;
+  stagger($('content'));
+  animateCounts($('content'));
 }
 
 function renderMessage(title, body) {
   $('content').innerHTML = `<div class="panel narrow"><h2>${title}</h2><p class="muted">${body}</p></div>`;
+  stagger($('content'));
 }
 
 (async function init() {
@@ -141,6 +171,7 @@ function renderMessage(title, body) {
 
   $('loading').hidden = true;
   $('shell').hidden = false;
+  $('shell').classList.add('enter');
   $('today').textContent = new Date().toLocaleDateString(GG_CONFIG.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
   if (me.gym?.name) { $('gym-name').textContent = me.gym.name; document.title = `${me.gym.name} · Dashboard`; }
@@ -149,7 +180,7 @@ function renderMessage(title, body) {
     $('me-name').textContent = me.staff.full_name;
     $('me-role').textContent = ROLE_LABELS[me.staff.role];
     renderNav(me.staff.role);
-    $('content').innerHTML = '<p class="muted">Loading dashboard…</p>';
+    $('content').innerHTML = '<div class="charging" role="status"><span></span><p class="muted">Loading dashboard…</p></div>';
     try { await renderStaffDashboard(me); }
     catch (err) { console.error(err); renderMessage('Something went wrong', 'Could not load the dashboard. Check your internet connection and refresh.'); }
   } else if (me.member) {
