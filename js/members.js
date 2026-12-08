@@ -209,7 +209,7 @@ function confirmInline(btn, label) {
 // Shared form parts: plan picker, fees, payment
 // =====================================================================
 function planPickerHTML(plans, selected) {
-  if (!plans.length) return `<div class="hint">No membership plans yet. ${isOwner() ? 'Add them under <a href="#plans" data-close>Plans &amp; Fees</a>.' : 'Ask the owner to add plans.'}</div>`;
+  if (!plans.length) return `<div class="hint">No membership plans yet. ${isOwner() ? 'Add them under <a href="#plans" data-close>Plans &amp; Fees</a>.' : 'Ask the administrator or manager to add plans.'}</div>`;
   return `<div class="plan-pick" role="radiogroup" aria-label="Plan">${plans.map(p => `
     <label class="plan-card"><input type="radio" name="plan" value="${p.id}" ${p.id === selected ? 'checked' : ''}>
       <span><strong>${esc(p.name)}</strong><span class="muted small">${planLength(p)}${p.includes_pt ? ' · with trainer' : ''}</span></span>
@@ -293,7 +293,7 @@ async function openRegistration() {
       </div>
 
       <details class="health">
-        <summary>Health form <span class="muted small">Private: only the owner and the member's trainer can see it</span></summary>
+        <summary>Health form <span class="muted small">Private: only the administrator, manager and the member's trainer can see it</span></summary>
         <div class="grid2">
           <label>Blood pressure<input name="bp" placeholder="e.g. 120/80"></label>
           <label>Medications<input name="meds"></label>
@@ -318,7 +318,7 @@ async function openRegistration() {
       ${paymentHTML()}` : '<div id="fees"></div><p id="bal-line"></p>'}
 
       <label>Notes<textarea name="notes" rows="2" placeholder="Anything the gym should know"></textarea></label>
-      ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The owner will approve this registration before it becomes active.</p>' : ''}
+      ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The administrator or manager will approve this registration before it becomes active.</p>' : ''}
       <p class="error" id="reg-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>

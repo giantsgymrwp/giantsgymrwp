@@ -105,12 +105,12 @@ function planForm(p) {
 // =====================================================================
 // Staff logins
 // =====================================================================
-const ROLE_NAMES = { owner: 'Owner', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' };
+const ROLE_NAMES = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' };
 // Owner manages everyone; a manager manages receptionists and trainers
 const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 'owner' : ['front_desk', 'trainer'].includes(s.role));
 
-VIEWS.staff = {
-  title: 'Staff',
+// Logins tab of the Staff section
+const LOGINS = {
   async render(el) {
     const { data: rows, error } = await sb.from('staff').select('*').order('full_name');
     const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
@@ -129,12 +129,13 @@ VIEWS.staff = {
               ${canManage(s) ? `<button class="btn btn-ghost sm" data-edit="${s.id}">Manage</button>` : ''}</span>
           </li>`).join('')}</ul>
         <p class="muted small">Managers run both sections at any time, give discounts, approve registrations, edit plans and fees, and manage receptionists and trainers.
-          Receptionists only see their own section, during its hours (set in Settings).${ME.role === 'manager' ? ' Only the owner can add or change managers.' : ''}</p>
+          Receptionists only see their own section, during its hours (set in Settings).${ME.role === 'manager' ? ' Only the administrator can add or change managers.' : ''}</p>
       </div>`;
     el.querySelector('#st-add').addEventListener('click', addStaffForm);
     el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => manageStaff(staff.find(s => s.id === b.dataset.edit))));
   },
 };
+const renderLogins = el => LOGINS.render(el);
 
 function staffFields(s = {}) {
   const role = s.role || 'front_desk';
@@ -176,10 +177,10 @@ async function invokeStaffAdmin(payload) {
 
 // Turn a server-function failure into a clear message
 async function fnError(error, data) {
-  if (data?.error) return esc(data.error);
+  if (data?.error) return esc(ownerWord(data.error));
   let body = null, status = error?.context?.status;
   try { body = await error.context.json(); } catch (_) {}
-  const msg = body?.error || body?.message || body?.msg || '';
+  const msg = ownerWord(body?.error || body?.message || body?.msg || '');
   if (status === 404 || /requested function was not found/i.test(msg))
     return 'The staff-login function isn’t in Supabase (code 404). Deploy <b>gym-staff-admin</b> (see the setup steps).';
   if (error?.name === 'FunctionsFetchError' || error?.name === 'FunctionsRelayError' || status === 503 || /boot|worker/i.test(msg))
@@ -278,7 +279,7 @@ VIEWS.settings = {
           <p class="muted small">Each receptionist can open the app only during their own section's hours. Leave blank for no limit. Hours past midnight (e.g. 6 pm to 1 am) work too. You can always use the app.</p>
           ${hoursRow('gents')}${hoursRow('ladies')}
         </div>
-        ${ME.role === 'owner' ? '' : '<p class="hint small">As manager you can change section timings. Only the owner can change the approval switch and gym details.</p>'}
+        ${ME.role === 'owner' ? '' : '<p class="hint small">As manager you can change section timings. Only the administrator can change the approval switch and gym details.</p>'}
         <div class="panel">
           <h2>New registrations</h2>
           <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>

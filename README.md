@@ -24,3 +24,6 @@ No build step: plain HTML/JS. Host free on Vercel or Netlify (framework: "Other"
 ## Manager role
 Run `supabase/004_service_access.sql` (if not yet) and `supabase/005_manager_role.sql` in the SQL Editor,
 then redeploy the `gym-staff-admin` Edge Function with the latest `supabase/functions/gym-staff-admin/index.ts`.
+
+## Staff management (roster, attendance QR, leave, pay)
+Run `supabase/006_staff_management.sql` in the SQL Editor. Then Staff → Attendance QR → print and put it up at the front desk.

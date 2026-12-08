@@ -498,3 +498,83 @@ details.health summary { cursor: pointer; font-weight: 700; padding: .7rem 0 .2r
   .scrim.on { opacity: 1; pointer-events: auto; }
   .sidebar { touch-action: pan-y; }
 }
+
+/* =====================================================================
+   Staff management
+   ===================================================================== */
+.seg-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg-scroll::-webkit-scrollbar { display: none; }
+.seg-scroll button { flex: none; white-space: nowrap; }
+.seg-scroll .seg-n:not(:empty) { background: var(--red); color: #fff; border-radius: 99px; padding: 0 .4rem; opacity: 1; font-size: .7rem; }
+#team-body { display: grid; gap: 1.25rem; }
+.content.enter #team-body .panel { animation: ps-rise .4s calc(.1s + var(--i, 0) * .08s) ease-out both; }
+.scroll { overflow-x: auto; }
+.linkish { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.linkish:hover strong { color: var(--brand); }
+.btn.wa { color: #25d366; border-color: rgba(37, 211, 102, .45); text-decoration: none; display: inline-flex; align-items: center; }
+.team-table td, .pay-table td { vertical-align: middle; }
+.pay-table tfoot td { border-top: 2px solid var(--border); padding-top: .8rem; }
+.inline-month { display: flex; align-items: center; gap: .6rem; margin: 0; color: var(--muted); }
+.inline-month input { width: auto; padding: .5rem .7rem; color-scheme: dark; }
+
+/* Roster grid */
+.roster-table th, .roster-table td { text-align: center; }
+.roster-table th:first-child, .roster-table td:first-child { text-align: left; min-width: 140px; }
+.roster-cell { width: 100%; min-width: 74px; min-height: 52px; border: 1px solid rgba(255, 230, 0, .35); background: rgba(255, 230, 0, .07); color: var(--text);
+  border-radius: 10px; font: 600 .78rem/1.3 'Montserrat', sans-serif; cursor: pointer; padding: .35rem .3rem; }
+.roster-cell:hover { border-color: var(--brand); }
+.roster-cell.off { border-style: dashed; border-color: var(--border); background: none; color: var(--muted); }
+
+/* My work */
+.mine-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.mine-grid .full { grid-column: 1 / -1; }
+.today-card { display: grid; gap: .8rem; justify-items: start; border-color: rgba(255, 230, 0, .45); }
+.big-line { font-size: 1.05rem; margin: 0; }
+.stats.mini { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-bottom: .6rem; }
+.stats.mini .stat { padding: .6rem .7rem; }
+.stats.mini .stat-value { font-size: 1.4rem; }
+
+/* Attendance QR */
+.qr-box { display: grid; grid-template-columns: 220px 1fr; gap: 1.5rem; align-items: center; }
+.att-qr { width: 220px; height: 220px; background: #fff; padding: 10px; border-radius: 14px; }
+.scan-video { width: 100%; max-height: 55vh; border-radius: 12px; background: #000; display: block; }
+.att-msg { font-size: 1.1rem; line-height: 1.6; }
+.att-msg.in { color: var(--text); }
+
+/* Printing: only the sheet for the current screen */
+.print-sheet { display: none; }
+@media print {
+  .print-sheet, .print-sheet * { visibility: visible !important; }
+  .print-sheet { display: block !important; position: absolute; left: 0; top: 0; width: 100%; color: #111; background: #fff; font-family: 'Montserrat', sans-serif; padding: 8mm; }
+  .print-sheet h2 { color: #111; margin: 0 0 2mm; }
+  .print-sheet table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  .print-sheet th, .print-sheet td { border: 1px solid #999; padding: 4px 6px; text-align: center; }
+  .print-sheet td:first-child, .print-sheet th:first-child { text-align: left; }
+  .qr-sheet { text-align: center; padding-top: 15mm; }
+  .qr-sheet .qs-logo { width: 30mm; height: 30mm; border-radius: 50%; }
+  .qr-sheet h1 { font-size: 26pt; margin: 6mm 0 2mm; color: #111; text-transform: uppercase; }
+  .qr-sheet .qs-sub { font-size: 14pt; margin: 0 0 8mm; }
+  .qr-sheet .qs-qr { width: 110mm; height: 110mm; }
+  .qr-sheet p { font-size: 11pt; }
+}
+
+@media (max-width: 860px) {
+  .mine-grid { grid-template-columns: 1fr; }
+  .qr-box { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .qr-box .btn-row { justify-content: center; }
+}
+@media (max-width: 600px) {
+  .team-table thead { display: none; }
+  .team-table, .team-table tbody { display: block; }
+  .team-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .8rem; padding: .8rem .3rem; border-bottom: 1px solid var(--border); }
+  .team-table td { border: 0; padding: 0; }
+  .team-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .team-table td:nth-child(5) { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
+  .team-table td:nth-child(2) { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+  .team-table td:nth-child(2)::before { content: "Shift "; }
+  .team-table td:nth-child(3)::before { content: "In "; color: var(--muted); }
+  .team-table td:nth-child(4)::before { content: "Out "; color: var(--muted); }
+  .team-table td:nth-child(3), .team-table td:nth-child(4) { font-size: .85rem; }
+  .team-table td:nth-child(6) { grid-column: 1 / -1; }
+  .stats.mini .stat-value { font-size: 1.2rem; }
+}

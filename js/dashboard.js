@@ -5,6 +5,7 @@ const NAV = [
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'] },
   { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
@@ -34,8 +35,9 @@ function renderNav(role) {
 // ---------- Screens: #dashboard, #members, #plans, #staff, #settings ----------
 let currentView = null;
 async function route(force = false) {
-  if (!ME.role || ME.closed) return;
+  if (!ME.role) return;
   let view = (location.hash || '#dashboard').slice(1);
+  if (ME.closed && view !== 'mywork') { currentView = null; return showClosed(ME.desk); }
   const nav = NAV.find(n => n.id === view);
   if (!nav || !nav.ready || !nav.roles.includes(ME.role) || !VIEWS[view]) view = 'dashboard';
   if (view === currentView && !force) return;
@@ -142,6 +144,11 @@ async function renderStaffDashboard() {
       <strong>Getting started:</strong> add your membership plans under <a href="#plans">Plans &amp; Fees</a>,
       then staff logins under <a href="#staff">Staff</a>. Then register members under <a href="#members">Members</a>.
     </div>`;
+  }
+  if (isBossRole(role)) {
+    const { count: lv } = await sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    if (lv) setupHint += `<a class="hint hint-link" href="#staff" onclick="TEAM.tab='leave'">
+      <strong>${lv} staff leave request${lv === 1 ? '' : 's'} waiting</strong><span>Review →</span></a>`;
   }
   if (isBossRole(role) && r.pending) {
     setupHint += `<a class="hint hint-link" href="#members" onclick="MEM.filter='pending'">
@@ -298,14 +305,18 @@ function setupShell(me) {
 
 // Receptionist outside their section's hours
 function showClosed(st) {
-  $('nav').innerHTML = '';
+  renderNav('front_desk');
+  $('nav').querySelectorAll('.nav-item').forEach(a => { if (a.dataset.view !== 'mywork') a.remove(); });
   $('page-title').textContent = `${SECTION_LABEL[st.section]} section`;
   $('content').innerHTML = `
     <div class="panel narrow closed-box">
       <h2>${SECTION_LABEL[st.section]} section is closed now</h2>
       <p class="muted">${st.opens && st.closes ? `Your hours are <strong>${fmtTime(st.opens)} – ${fmtTime(st.closes)}</strong>.` : ''}
-      You can use the app again when your section opens.</p>
-      <button class="btn btn-ghost" onclick="location.reload()">Check again</button>
+      You can use the app again when your section opens. You can still check in for your shift and see your roster and leave.</p>
+      <div class="btn-row wrap" style="justify-content:center">
+        <button class="btn btn-primary" onclick="openScanner()">Scan attendance QR</button>
+        <a class="btn btn-ghost" href="#mywork">My work</a>
+        <button class="btn btn-ghost" onclick="location.reload()">Check again</button></div>
     </div>`;
   stagger($('content'));
 }
@@ -342,12 +353,14 @@ async function fillME(me) {
 
   if (me.staff) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
-    if (ME.closed) return showClosed(ME.desk);
+    // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
+    const att = attFromScan(location.hash);
+    if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {
     $('page-title').textContent = `Welcome, ${me.member.full_name.split(' ')[0]}`;
     renderMessage('Member app coming soon', 'Your workouts, diet plan and progress will appear here.');
   } else {
-    renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym owner to add you as staff or as a member.");
+    renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym administrator to add you as staff or as a member.");
   }
 })();

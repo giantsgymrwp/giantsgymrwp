@@ -58,8 +58,9 @@ function statusPill(status, daysLeft) {
 }
 
 // Friendlier wording for database errors
+const ownerWord = m => String(m).replace(/\bthe gym owner\b/gi, 'the administrator').replace(/\bthe owner\b/g, 'the administrator').replace(/\bThe owner\b/g, 'The administrator');
 function errText(e) {
-  const m = (e && (e.message || e.error || e)) + '';
+  const m = ownerWord((e && (e.message || e.error || e)) + '');
   if (/row-level security/i.test(m)) return "You don't have permission to do that (or your section is closed right now).";
   if (/Failed to fetch|NetworkError/i.test(m)) return 'No internet connection. Check your connection and try again.';
   return m;
@@ -142,7 +143,7 @@ function receiptHTML(r) {
       <div><dt>Paid${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}</dt><dd>${money(r.paid)}</dd></div>
       ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
     </dl>
-    ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the owner\'s approval.</p>' : ''}
+    ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the administrator\'s approval.</p>' : ''}
     <p class="rc-foot">Received by ${esc(ME.name || '')} · Thank you for training with us</p>
   </div>`;
 }
