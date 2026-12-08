@@ -174,13 +174,19 @@ $('splash').querySelector('.splash-name').innerHTML = [...'GIANTS GYM']
 // Arriving straight from login? Skip the splash and open the yellow portal instead.
 let FROM_LOGIN = false;
 try { FROM_LOGIN = sessionStorage.getItem('gg-warp') === '1'; sessionStorage.removeItem('gg-warp'); } catch (_) {}
-if (FROM_LOGIN && !REDUCED) { $('splash').remove(); $('warp-in').hidden = false; }
+if (FROM_LOGIN && !REDUCED) { $('splash').remove(); $('warp-in').hidden = false; $('warp-ring').hidden = false; }
 
 function openPortal() {
   const w = $('warp-in');
   if (!w || w.hidden) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('open')));
-  setTimeout(() => w.remove(), 1100);
+  const ring = $('warp-ring');
+  const size = 1.6 * Math.max(innerWidth, innerHeight) * 2;   // matches the 160vmax hole
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    w.classList.add('open');
+    ring.classList.add('open');
+    ring.style.width = ring.style.height = `${size}px`;
+  }));
+  setTimeout(() => { w.remove(); ring.remove(); }, 1100);
 }
 
 async function hideSplash() {

@@ -17,7 +17,7 @@
       <img src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" class="login-logo">
     </div>
     <h1 class="brand-title" aria-label="Giants Gym"></h1>
-    <p class="muted">Staff &amp; member login</p>
+    <p class="hello" aria-live="off"><b id="hello-greet"></b><span id="hello-date"></span></p>
 
     <form id="login-form" autocomplete="on">
       <label for="email">Email</label>
@@ -45,6 +45,16 @@
     const card = document.querySelector('.login-card');
     card.addEventListener('animationend', e => { if (e.target === card) card.classList.remove('intro', 'shake'); });
     const lbl = document.querySelector('#login-btn .lbl');
+
+    // Greeting + live date and time
+    function tickClock() {
+      const now = new Date();
+      document.getElementById('hello-greet').textContent = greeting();
+      document.getElementById('hello-date').textContent =
+        now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '  ·  ' +
+        now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    tickClock(); setInterval(tickClock, 15000);
 
     const form = document.getElementById('login-form');
     const errBox = document.getElementById('login-error');
