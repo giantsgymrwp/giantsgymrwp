@@ -158,6 +158,22 @@ function wireRoleSection(form) {
   form.role.addEventListener('change', sync); sync();
 }
 
+// Call the staff-login function with a fresh login token (phones pause the app in the
+// background, so the saved token can be out of date); retry once if it was refused.
+async function invokeStaffAdmin(payload) {
+  const call = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    return sb.functions.invoke('gym-staff-admin', { body: payload,
+      headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
+  };
+  let res = await call();
+  if (res.error?.context?.status === 401) {
+    await sb.auth.refreshSession();
+    res = await call();
+  }
+  return res;
+}
+
 // Turn a server-function failure into a clear message
 async function fnError(error, data) {
   if (data?.error) return esc(data.error);
@@ -178,7 +194,7 @@ function addStaffForm() {
     <form id="st-form" class="form" novalidate autocomplete="off">
       <label>Full name *<input name="full_name" required placeholder="e.g. Sana Bibi"></label>
       ${staffFields()}
-      <label>Login email *<input name="email" type="email" required placeholder="name@example.com" autocomplete="off"></label>
+      <label>Login email *<input name="email" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="name@example.com" autocomplete="off"></label>
       <label>Password *<input name="password" type="text" minlength="8" required placeholder="At least 8 characters" autocomplete="new-password"></label>
       <p class="muted small">Give these details to the staff member. They log in on the same page as you.</p>
       <p class="error" id="st-err" role="alert" hidden></p>
@@ -192,9 +208,9 @@ function addStaffForm() {
     const fail = m => { err.innerHTML = m; err.hidden = false; };
     if (f.role.value === 'front_desk' && !f.section.value) return fail('Choose Gents or Ladies for a receptionist.');
     await busy(body.querySelector('#st-save'), 'Creating…', async () => {
-      const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: {
-        action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value, password: f.password.value,
-        role: f.role.value, section: f.section.value || null } });
+      const { data, error } = await invokeStaffAdmin({
+        action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value.replace(/\s+/g, '').toLowerCase(), password: f.password.value,
+        role: f.role.value, section: f.role.value === 'manager' ? null : (f.section.value || null) });
       if (error || data?.error) return fail(await fnError(error, data));
       toast(`Login created for ${titleCase(f.full_name.value)}`, 'good'); closeModal();
     });
@@ -232,7 +248,7 @@ function manageStaff(s) {
     const pw = e.target.password.value;
     if (pw.length < 8) return toast('The password must be at least 8 characters.', 'bad');
     await busy(body.querySelector('#pw-save'), 'Saving…', async () => {
-      const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: { action: 'reset_password', id: s.id, password: pw } });
+      const { data, error } = await invokeStaffAdmin({ action: 'reset_password', id: s.id, password: pw });
       if (error || data?.error) return toast((await fnError(error, data)).replace(/<[^>]+>/g, ''), 'bad');
       e.target.reset(); toast(`New password set for ${s.full_name}`, 'good');
     });

@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
     // ---- Add a new login ----
     if (body.action === "create") {
-      const email = String(body.email || "").trim().toLowerCase();
+      const email = String(body.email || "").replace(/\s+/g, "").toLowerCase();
       const fullName = String(body.full_name || "").trim().replace(/\s+/g, " ");
       const phone = String(body.phone || "").trim() || null;
       const role = String(body.role || "");
