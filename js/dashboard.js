@@ -7,6 +7,7 @@ const NAV = [
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
   { id: 'fees',       label: 'Fees Due',      roles: ['owner', 'manager', 'front_desk'], ready: true },
+  { id: 'inventory',  label: 'Inventory',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
@@ -107,7 +108,7 @@ async function renderStaffDashboard() {
   const lmISO = lm0.toLocaleDateString('en-CA'), lmEndISO = lmEnd.toLocaleDateString('en-CA'), m0ISO = m0.toLocaleDateString('en-CA');
   const safe = p => p.then(x => x, () => ({ data: null, count: 0, error: true }));
 
-  const [st, plansN, pays, checkins, scans, leave, duty] = await Promise.all([
+  const [st, plansN, pays, checkins, scans, leave, duty, inv] = await Promise.all([
     safe(sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, end_date, plan_name, balance, join_date').limit(5000)),
     countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
     canSeeMoney ? safe(sb.from('payments').select('amount, paid_at').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
@@ -115,6 +116,7 @@ async function renderStaffDashboard() {
     boss ? safe(sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check')) : Promise.resolve({ count: 0 }),
     boss ? safe(sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : Promise.resolve({ count: 0 }),
     safe(sb.rpc('staff_on_duty')),
+    inventoryAttention().catch(() => []),
   ]);
   if ($('content').dataset.view !== 'dashboard') return;
 
@@ -160,6 +162,7 @@ async function renderStaffDashboard() {
   if (boss && leave.count) att.push([`${leave.count} staff leave request${leave.count === 1 ? '' : 's'}`, '#staff', "TEAM.tab='leave'"]);
   if (expiring.length) att.push([`${expiring.length} membership${expiring.length === 1 ? '' : 's'} ending this week: send reminders`, '#whatsapp', "W.mode='group';W.f={status:'expiring',section:'',plan:''};W.tpl='renew';W.body=''"]);
   if (lapsed.length) att.push([`${lapsed.length} member${lapsed.length === 1 ? '' : 's'} expired in the last 2 weeks`, '#members', "MEM.filter='expired'"]);
+  (inv || []).forEach(x => att.push(x));
   if (dues.length) att.push([`${money(duesTotal)} in fees to collect from ${dues.length} member${dues.length === 1 ? '' : 's'}`, '#members', "MEM.filter='due'"]);
 
   const remind = (m, k) => waNumber(m.phone) ? `<a class="btn btn-ghost sm wa" target="_blank" rel="noopener" href="${esc(waHref(waNumber(m.phone), waFill(tplText(k), m)))}">Remind</a>` : '';
@@ -401,7 +404,7 @@ async function fillME(me) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
-    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {});
+    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {});
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {

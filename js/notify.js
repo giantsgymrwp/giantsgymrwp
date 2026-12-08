@@ -51,10 +51,11 @@ const NOTIF_KINDS = {
   cancel_request:   ['Receipt cancel request', 'Someone asks to cancel a wrong receipt'],
   cancel_decided:   ['Cancel approved or kept', 'A cancel request is decided', 'The person who asked'],
   expense_added:    ['Expense added', 'Anyone adds an expense'],
+  inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
