@@ -147,6 +147,7 @@ async function openMember(id) {
     <div class="btn-row wrap">
       <button class="btn btn-primary" id="m-renew">${s.subscription_id ? 'Renew / new plan' : 'Add a plan'}</button>
       ${Number(s.balance) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(s.balance)}</button>` : ''}
+      ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       <button class="btn btn-ghost" id="m-edit">Edit details</button>
       ${owner && mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove</button>` : ''}
       ${owner && !mem.active ? `<button class="btn btn-ghost" id="m-restore">Restore</button>` : ''}

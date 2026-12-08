@@ -27,3 +27,6 @@ then redeploy the `gym-staff-admin` Edge Function with the latest `supabase/func
 
 ## Staff management (roster, attendance QR, leave, pay)
 Run `supabase/006_staff_management.sql` in the SQL Editor. Then Staff → Attendance QR → print and put it up at the front desk.
+
+## WhatsApp
+Run `supabase/007_whatsapp.sql` in the SQL Editor (keeps a log of messages sent).

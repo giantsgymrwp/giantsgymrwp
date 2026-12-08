@@ -578,3 +578,21 @@ details.health summary { cursor: pointer; font-weight: 700; padding: .7rem 0 .2r
   .team-table td:nth-child(6) { grid-column: 1 / -1; }
   .stats.mini .stat-value { font-size: 1.2rem; }
 }
+
+/* ===== WhatsApp ===== */
+.wa-grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.wa-left, .wa-right { display: grid; gap: 1rem; }
+.wa-left .seg { width: 100%; }
+.wa-left .seg button { flex: 1; justify-content: center; }
+#wa-who label:first-child { margin-top: 0; }
+.wa-n { font: 800 2rem 'Montserrat', sans-serif; color: var(--brand); }
+.tpl-chips { margin-bottom: .4rem; }
+.wa-bubble { white-space: pre-wrap; background: #005c4b; color: #e9edef; border-radius: 12px 12px 12px 4px; padding: .8rem 1rem; max-width: 520px;
+  font-size: .92rem; line-height: 1.5; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.wa-go { background: #25d366; color: #062a17; text-decoration: none; display: inline-flex; align-items: center; }
+.wa-list { max-height: 420px; overflow-y: auto; margin-top: .8rem; }
+.wp-results { margin: .5rem 0; }
+.pick-chip { display: inline-flex; align-items: center; gap: .3rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: .3rem .4rem .3rem .8rem; font-size: .85rem; }
+.pick-chip button { background: none; border: 0; color: var(--muted); font-size: 1.1rem; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; }
+.pick-chip button:hover { color: var(--red); }
+@media (max-width: 960px) { .wa-grid { grid-template-columns: 1fr; } }
