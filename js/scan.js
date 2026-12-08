@@ -193,7 +193,7 @@ async function showScanForm({ img, parsed, scan = null }) {
   const flag = k => { const fl = F[k]?.flag || 'missing'; return `<span class="flag flag-${fl}">${fl === 'ok' ? 'Read ✓' : fl === 'check' ? 'Check' : 'Not read'}</span>`; };
   const secs = mySections();
   const sec = F.section?.value && secs.includes(F.section.value) ? F.section.value : (secs.includes(MEM.section) ? MEM.section : secs[0]);
-  const planId = F.plan?.value || guessPlan(v('duration'), plans);
+  const planId = F.plan?.value || guessPlan(v('duration'), plansFor(sec, plans));
   const boss = isBossRole(ME.role);
   const emIsNum = /\d{7}/.test(v('emergency'));
   const kindLabel = { receipt: 'Receipt', membership_form: 'Membership form', other: 'Paper form' }[parsed.kind] || 'Paper form';
@@ -221,7 +221,7 @@ async function showScanForm({ img, parsed, scan = null }) {
         <div id="sc-prev" aria-live="polite"></div>
 
         <h3 class="sub-h">Membership ${v('duration') ? `<span class="muted small">· written: “${esc(v('duration'))}”</span>` : ''}</h3>
-        ${planPickerHTML(plans, planId)}
+        <div class="plan-box">${planPickerHTML(plansFor(sec, plans), planId)}</div>
         ${plans.length ? `<div class="grid2 fee-grid">
           <div>
             <label>Start date ${flag('date')}<input name="start" type="date" value="${esc(v('date') || todayISO())}" class="f-${F.date?.flag || 'missing'}"></label>
@@ -249,6 +249,7 @@ async function showScanForm({ img, parsed, scan = null }) {
     </div>`);
   $('modal').querySelector('.modal').classList.add('xwide');
   const form = body.querySelector('#sc-form');
+  wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
   body.querySelector('#sc-img').addEventListener('click', e => e.currentTarget.classList.toggle('zoomed'));
   if (plans.length) {
     wireFees(form, { admission: Number(ME.gymRow?.admission_fee || 0) });

@@ -228,11 +228,27 @@ function confirmInline(btn, label) {
 // =====================================================================
 // Shared form parts: plan picker, fees, payment
 // =====================================================================
+// Plans offered for a member of this section: that section's plans and "both" plans,
+// or every plan when the administrator lets receptionists see both sections' plans
+function plansFor(section, plans = MEM.plans || []) {
+  if (ME.gymRow?.desk_sees_all_plans) return plans;
+  return plans.filter(p => !p.section || p.section === section);
+}
+const planSecTag = p => p.section ? `<span class="sec-txt sec-${p.section}"> · ${SECTION_LABEL[p.section]}</span>` : '';
+// Re-draw the plan cards when the section changes on a form
+function wirePlanSection(form, getSection) {
+  form.querySelectorAll('[name=section]').forEach(r => r.addEventListener('change', () => {
+    const box = form.querySelector('.plan-box'); if (!box) return;
+    const list = plansFor(getSection()), cur = form.querySelector('[name=plan]:checked')?.value;
+    box.innerHTML = planPickerHTML(list, list.some(p => p.id === cur) ? cur : list[0]?.id);
+    form.dispatchEvent(new Event('change'));
+  }));
+}
 function planPickerHTML(plans, selected) {
   if (!plans.length) return `<div class="hint">No membership plans yet. ${isOwner() ? 'Add them under <a href="#plans" data-close>Plans &amp; Fees</a>.' : 'Ask the administrator or manager to add plans.'}</div>`;
   return `<div class="plan-pick" role="radiogroup" aria-label="Plan">${plans.map(p => `
     <label class="plan-card"><input type="radio" name="plan" value="${p.id}" ${p.id === selected ? 'checked' : ''}>
-      <span><strong>${esc(p.name)}</strong><span class="muted small">${planLength(p)}${p.includes_pt ? ' · with trainer' : ''}</span></span>
+      <span><strong>${esc(p.name)}</strong><span class="muted small">${planLength(p)}${p.includes_pt ? ' · with trainer' : ''}${ME.gymRow?.desk_sees_all_plans ? planSecTag(p) : ''}</span></span>
       <b>${money(p.price)}</b></label>`).join('')}</div>`;
 }
 
@@ -323,7 +339,7 @@ async function openRegistration() {
       </details>
 
       <h3 class="sub-h">Membership</h3>
-      ${planPickerHTML(plans, plans[0]?.id)}
+      <div class="plan-box">${planPickerHTML(plansFor(sec, plans), plansFor(sec, plans)[0]?.id)}</div>
       ${plans.length ? `
       <div class="grid2 fee-grid">
         <div>
@@ -348,6 +364,7 @@ async function openRegistration() {
 
   const form = body.querySelector('#reg-form');
   if (plans.length) wireFees(form, { admission });
+  wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
 
   // ---- Previous member lookup (same section) ----
   const prevBox = body.querySelector('#prev-box');
@@ -450,7 +467,8 @@ async function openRenewal(mem, s) {
   const owner = isOwner();
   const running = s.end_date && s.days_left >= 0;
   const start = running ? addDaysISO(s.end_date, 1) : todayISO();
-  const current = plans.find(p => p.name === s.plan_name)?.id || plans[0]?.id;
+  const offered = plansFor(mem.section, plans);
+  const current = offered.find(p => p.name === s.plan_name)?.id || offered[0]?.id;
 
   const body = setModal(`Renew · ${esc(mem.full_name)}`, `
     <form id="ren-form" class="form" novalidate>
@@ -458,7 +476,7 @@ async function openRenewal(mem, s) {
         <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${esc(mem.member_code || '')}</span><br>
         <span class="small">${s.plan_name ? `Last plan: ${esc(s.plan_name)}, ${running ? 'ends' : 'ended'} ${fmtDay(s.end_date)}` : 'No plan yet'}</span>
         ${Number(s.balance) > 0 ? `<br><span class="small due">Unpaid from last plan: ${money(s.balance)}</span>` : ''}</span></div>
-      ${planPickerHTML(plans, current)}
+      <div class="plan-box">${planPickerHTML(offered, current)}</div>
       ${plans.length ? `
       <div class="grid2 fee-grid">
         <div>

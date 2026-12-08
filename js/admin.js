@@ -3,25 +3,34 @@
 // =====================================================================
 // Plans & Fees
 // =====================================================================
+const PLANS_TAB = { sec: 'gents' };
 VIEWS.plans = {
   title: 'Plans & Fees',
   async render(el) {
     const [{ data: plans, error }, { data: gym }] = await Promise.all([
       sb.from('plans').select('*').order('active', { ascending: false }).order('price'),
-      sb.from('gyms').select('id, admission_fee').eq('id', ME.gym.id).single(),
+      sb.from('gyms').select('*').eq('id', ME.gym.id).single(),
     ]);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
+    const hasSec = plans.length ? 'section' in plans[0] : 'desk_sees_all_plans' in (gym || {});
+    const tabs = [['gents', 'Gents'], ['ladies', 'Ladies'], ['both', 'Both sections']];
+    const inTab = k => plans.filter(p => k === 'both' ? !p.section : p.section === k);
+    const list = hasSec ? inTab(PLANS_TAB.sec) : plans;
     el.innerHTML = `
+      ${hasSec ? '' : '<div class="hint small">To keep separate Gents and Ladies plans, run <b>010_section_plans.sql</b> in Supabase.</div>'}
       <div class="grid-2 admin-grid">
         <div class="panel">
           <div class="panel-head"><h2>Membership plans</h2><button class="btn btn-primary sm" id="plan-add">＋ Add plan</button></div>
-          ${plans.length ? `<ul class="hist plans-list">${plans.map(p => `
+          ${hasSec ? `<div class="seg seg-full plan-tabs" role="tablist" aria-label="Section">${tabs.map(([k, l]) =>
+            `<button role="tab" data-ptab="${k}" aria-selected="${PLANS_TAB.sec === k}">${l} <span class="seg-n">${inTab(k).length}</span></button>`).join('')}</div>
+            <p class="muted small">${PLANS_TAB.sec === 'both' ? 'Offered to Gents and Ladies members.' : `Offered only to ${SECTION_LABEL[PLANS_TAB.sec]} members${gym?.desk_sees_all_plans ? '' : `; the ${SECTION_LABEL[PLANS_TAB.sec].toLowerCase()} receptionist sees these and the “Both sections” plans`}.`}</p>` : ''}
+          ${list.length ? `<ul class="hist plans-list">${list.map(p => `
             <li class="${p.active ? '' : 'off'}">
               <span><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="pill">Hidden</span>'}<br>
                 <span class="muted small">${planLength(p)}${p.includes_pt ? ' · with personal trainer' : ''}</span></span>
               <span class="row-end"><b>${money(p.price)}</b><button class="btn btn-ghost sm" data-edit="${p.id}">Edit</button></span>
             </li>`).join('')}</ul>`
-          : `<div class="empty-big"><strong>No plans yet</strong><span class="muted">Add your packages, e.g. Monthly, 3 Months, Monthly + Trainer.</span></div>`}
+          : `<div class="empty-big"><strong>No ${hasSec && PLANS_TAB.sec !== 'both' ? SECTION_LABEL[PLANS_TAB.sec].toLowerCase() + ' ' : ''}plans yet</strong><span class="muted">Add your packages, e.g. Monthly, 3 Months, Monthly + Trainer.</span></div>`}
         </div>
         <div class="panel">
           <h2>Admission fee</h2>
@@ -32,8 +41,9 @@ VIEWS.plans = {
           </form>
         </div>
       </div>`;
-    el.querySelector('#plan-add').addEventListener('click', () => planForm(null));
-    el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => planForm(plans.find(p => p.id === b.dataset.edit))));
+    el.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => { PLANS_TAB.sec = b.dataset.ptab; route(true); }));
+    el.querySelector('#plan-add').addEventListener('click', () => planForm(null, hasSec));
+    el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => planForm(plans.find(p => p.id === b.dataset.edit), hasSec)));
     el.querySelector('#adm-form').addEventListener('submit', async e => {
       e.preventDefault();
       await busy(el.querySelector('#adm-save'), 'Saving…', async () => {
@@ -46,12 +56,13 @@ VIEWS.plans = {
   },
 };
 
-function planForm(p) {
+function planForm(p, hasSec = true) {
   const unit = !p || p.duration_months ? 'months' : 'days';
   const n = p ? (p.duration_months || p.duration_days) : 1;
   const body = openModal({ title: p ? 'Edit plan' : 'Add plan', onClose: () => route(true), body: `
     <form id="plan-form" class="form" novalidate>
       <label>Plan name *<input name="name" value="${esc(p?.name || '')}" placeholder="e.g. Monthly, 3 Months, Monthly + Trainer" required></label>
+      ${hasSec ? (() => { const cur = p ? (p.section || 'both') : PLANS_TAB.sec; return `<label>For<select name="section">${[['gents', 'Gents only'], ['ladies', 'Ladies only'], ['both', 'Both sections']].map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`; })() : ''}
       <div class="grid2">
         <label>Length *<input name="n" type="number" min="1" step="1" value="${n}" required></label>
         <label>&nbsp;<select name="unit"><option value="months" ${unit === 'months' ? 'selected' : ''}>Months</option><option value="days" ${unit === 'days' ? 'selected' : ''}>Days</option></select></label>
@@ -93,6 +104,7 @@ function planForm(p) {
       duration_months: f.unit.value === 'months' ? num : null,
       duration_days: f.unit.value === 'months' ? num * 30 : num,
     };
+    if (hasSec) row.section = f.section.value === 'both' ? null : f.section.value;
     if (p) row.active = f.active.checked; else row.gym_id = ME.gym.id;
     await busy(body.querySelector('#pl-save'), 'Saving…', async () => {
       const { error } = p ? await sb.from('plans').update(row).eq('id', p.id) : await sb.from('plans').insert(row);
@@ -290,6 +302,12 @@ VIEWS.settings = {
           ${hoursRow('gents')}${hoursRow('ladies')}
         </div>
         ${ME.role === 'owner' ? '' : '<p class="hint small">As manager you can change section timings. Only the administrator can change the approval switch and gym details.</p>'}
+        ${'desk_sees_all_plans' in g ? `<div class="panel">
+          <h2>Plans for receptionists</h2>
+          <label class="switch"><input type="checkbox" name="desk_sees_all_plans" ${g.desk_sees_all_plans ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>
+            <span class="track"></span><span><strong>Receptionists can see both Gents and Ladies plans</strong><br>
+            <span class="muted small">When off, the gents receptionist sees only Gents plans and the ladies receptionist only Ladies plans (plus plans for both sections).</span></span></label>
+        </div>` : ''}
         <div class="panel">
           <h2>New registrations</h2>
           <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>
@@ -332,6 +350,7 @@ VIEWS.settings = {
           if (link && !/^https:\/\/chat\.whatsapp\.com\//.test(link)) return toast('The community link should start with https://chat.whatsapp.com/', 'bad');
           upd.whatsapp_community_url = link || null;
         }
+        if (ME.role === 'owner' && f.desk_sees_all_plans) upd.desk_sees_all_plans = f.desk_sees_all_plans.checked;
         if (ME.role === 'owner') Object.assign(upd, {
           require_approval: f.require_approval.checked,
           name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null,

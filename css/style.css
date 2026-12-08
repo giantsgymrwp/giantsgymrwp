@@ -741,3 +741,4 @@ textarea.urdu { line-height: 2.2; font-size: 1.05rem; text-align: right; }
 }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .kv-list li { padding: .5rem 0; }
+.plan-tabs { margin: .2rem 0 .4rem; }
