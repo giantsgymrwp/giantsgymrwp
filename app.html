@@ -7,6 +7,7 @@
   <link rel="icon" href="assets/giants-gym-logo.jpg">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b0b0c">
+  <script>try{if(localStorage.getItem("gg-theme")==="light"){document.documentElement.dataset.theme="light";document.querySelector('meta[name="theme-color"]').content="#f4f4f1";}}catch(e){}</script>
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -66,7 +67,7 @@
         <button class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">☰</button>
         <a class="top-logo home-logo" href="#dashboard" title="Dashboard" aria-label="Dashboard"><img src="assets/giants-gym-logo.jpg" alt=""></a>
         <h1 id="page-title">Dashboard</h1>
-        <span class="muted" id="today"></span>
+        <div class="top-tools" id="top-tools"><span class="muted" id="today"></span></div>
       </header>
       <section id="content" class="content"></section>
     </div>
@@ -84,6 +85,8 @@
   <script src="js/whatsapp.js"></script>
   <script src="js/scan.js"></script>
   <script src="js/analysis.js"></script>
+  <script src="js/tasks.js"></script>
+  <script src="js/notify.js"></script>
   <script src="js/dashboard.js"></script>
 </body>
 </html>

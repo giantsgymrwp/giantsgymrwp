@@ -329,7 +329,12 @@ VIEWS.settings = {
           <label>Address<input name="address" value="${esc(g.address || '')}"></label>
         </div>
         <div class="btn-row end"><button class="btn btn-primary" id="set-save">Save settings</button></div>
-      </form>`;
+      </form>
+      ${ME.role === 'owner' ? '<div class="panel settings" id="notif-settings" style="margin-top:1.25rem"><h2>Notifications</h2><p class="muted">Loading…</p></div>' : ''}`;
+    if ($('notif-settings')) {
+      drawNotifSettings($('notif-settings'));
+      if (SETTINGS_JUMP === 'notif') { SETTINGS_JUMP = null; setTimeout(() => $('notif-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
+    }
     const form = el.querySelector('#set-form');
     form.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
       form.elements[b.dataset.clear + '_open'].value = ''; form.elements[b.dataset.clear + '_close'].value = '';

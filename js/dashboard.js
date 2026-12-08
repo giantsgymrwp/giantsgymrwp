@@ -6,6 +6,7 @@ const NAV = [
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'] },
   { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
@@ -189,6 +190,7 @@ async function renderStaffDashboard() {
         </section>
       </div>
       <div class="home-col">
+        <section class="panel" id="h-tasks"><h2>${boss ? 'Staff tasks' : 'My tasks'}</h2><p class="muted">Loading…</p></section>
         ${boss ? '<section class="panel" id="h-how"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>' : ''}
         ${dutyList ? `<section class="panel"><div class="panel-head"><h2>Staff today</h2>${boss ? '<a class="btn btn-ghost sm" href="#staff">Staff</a>' : ''}</div>
           ${dutyList.length ? `<ul class="hist">${dutyList.map(x => `<li><span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[x.role] || x.role} · ${fmtTime(x.start_time)} – ${fmtTime(x.end_time)}</span></span>
@@ -205,6 +207,7 @@ async function renderStaffDashboard() {
   stagger($('content'));
   animateCounts($('content'));
   if ($('h-how')) drawHomeAnalysis($('h-how'));
+  if ($('h-tasks')) drawHomeTasks($('h-tasks'));
 }
 
 VIEWS.dashboard = {
@@ -371,6 +374,7 @@ async function fillME(me) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
+    updateTaskBadge(); watchTasks(); setupTopTools();
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {

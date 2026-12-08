@@ -1,0 +1,272 @@
+// Light / dark mode and the notifications bell (top right).
+// Notifications are made by the database (supabase/012_notifications.sql); the app shows them,
+// keeps the unread count, chimes, and (if allowed on this device) shows a phone/computer pop-up.
+
+/* ---------- light / dark ---------- */
+const ICON_MOON = '<svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_SUN = '<svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const ICON_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+
+const theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('gg-theme', t); } catch (_) {}
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f4f4f1' : '#0b0b0c');
+  const b = $('theme-btn');
+  if (b) { b.setAttribute('aria-label', t === 'light' ? 'Switch to dark mode' : 'Switch to light mode'); b.title = b.getAttribute('aria-label'); }
+}
+
+function setupTopTools() {
+  const box = $('top-tools'); if (!box || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  box.insertAdjacentHTML('beforeend', `
+    <button class="icon-btn theme-btn" id="theme-btn" type="button">${ICON_MOON}${ICON_SUN}</button>
+    <button class="icon-btn bell-btn" id="bell-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-haspopup="dialog">${ICON_BELL}</button>`);
+  setTheme(theme());
+  $('theme-btn').addEventListener('click', e => {
+    setTheme(theme() === 'light' ? 'dark' : 'light');
+    const b = e.currentTarget; b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
+  });
+  $('bell-btn').addEventListener('click', e => { e.stopPropagation(); NOTIF.open ? closeNotifs() : openNotifs(); });
+  startNotifs();
+}
+
+/* ---------- notifications ---------- */
+const NOTIF = { list: [], ok: null, seen: new Set(), first: true, open: false, timer: null };
+
+// kind → [name, when it is sent, who it goes to if it's for one person]
+const NOTIF_KINDS = {
+  new_member:       ['New member', 'A new member is registered'],
+  pending_approval: ['Registration to approve', 'A receptionist registers someone and approval is switched on'],
+  payment_received: ['Payment received', 'Any fee is collected (registration, renewal or dues)'],
+  renewals_due:     ['Renewals due', 'Once a day from 9 am, if memberships end in the next 3 days (receptionists hear about their own section only)'],
+  scan_to_check:    ['Paper form to check', 'A receptionist sends a scanned form or receipt for checking'],
+  task_assigned:    ['New task', 'A task is given', 'The person the task is for'],
+  task_done:        ['Task done', 'A task is marked done (with any note)', 'The person who gave the task'],
+  leave_request:    ['Leave request', 'A staff member asks for leave'],
+  leave_decided:    ['Leave approved or declined', 'A leave request is decided', 'The person who asked'],
+  staff_late:       ['Staff arrived late', 'Someone checks in after their shift start plus the grace minutes'],
+  staff_not_in:     ['Not checked in yet', 'Someone rostered hasn’t checked in 30 minutes after their shift started'],
+};
+const NOTIF_DEFAULT_ROLES = {
+  new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
+  renewals_due: ['front_desk', 'manager'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+};
+const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
+
+const notifPrefs = () => { try { return { sound: true, popup: false, ...JSON.parse(localStorage.getItem('gg-notif') || '{}') }; } catch (_) { return { sound: true, popup: false }; } };
+const setNotifPrefs = p => { try { localStorage.setItem('gg-notif', JSON.stringify({ ...notifPrefs(), ...p })); } catch (_) {} };
+
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [[740, 0], [1110, .13]].forEach(([f, t]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + .02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + .35);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .4);
+    });
+    setTimeout(() => ctx.close?.(), 900);
+  } catch (_) {}
+}
+function notifAgo(ts) {
+  const m = Math.round((Date.now() - new Date(ts)) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+async function loadNotifs() {
+  const { data, error } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
+  if (error) { NOTIF.ok = false; drawBell(); return; }
+  NOTIF.ok = true;
+  const fresh = data.filter(n => !n.read_at && !NOTIF.seen.has(n.id));
+  data.forEach(n => NOTIF.seen.add(n.id));
+  NOTIF.list = data;
+  if (!NOTIF.first && fresh.length) announce(fresh);
+  NOTIF.first = false;
+  drawBell();
+  if (NOTIF.open) drawNotifList();
+}
+
+function announce(fresh) {
+  const p = notifPrefs();
+  if (p.sound) chime();
+  const b = $('bell-btn'); if (b) { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }
+  const n = fresh[0];
+  toast(fresh.length > 1 ? `${fresh.length} new notifications` : `${n.title}${n.body ? ': ' + n.body : ''}`, 'good');
+  if (p.popup && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    fresh.slice(0, 3).forEach(x => {
+      try {
+        const opts = { body: x.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: x.id };
+        if (navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(r => r.showNotification(x.title, opts));
+        else new Notification(x.title, opts).onclick = () => { window.focus(); goNotif(x); };
+      } catch (_) {}
+    });
+  }
+}
+
+function drawBell() {
+  const b = $('bell-btn'); if (!b) return;
+  const n = NOTIF.list.filter(x => !x.read_at).length;
+  b.querySelector('.bell-count')?.remove();
+  if (n) b.insertAdjacentHTML('beforeend', `<span class="bell-count">${n > 99 ? '99+' : n}</span>`);
+  b.setAttribute('aria-label', n ? `Notifications, ${n} unread` : 'Notifications');
+}
+
+function openNotifs() {
+  closeNotifs();
+  NOTIF.open = true; $('bell-btn')?.setAttribute('aria-expanded', 'true');
+  const p = notifPrefs();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="notif-panel" id="notif-panel" role="dialog" aria-label="Notifications">
+      <div class="notif-head"><h2>Notifications</h2>
+        <div class="btn-row"><button class="btn btn-ghost sm" id="n-read">Mark all read</button><button class="btn btn-ghost sm" id="n-clear">Clear</button></div></div>
+      <ul class="notif-list" id="notif-list"></ul>
+      <div class="notif-foot">
+        <label><input type="checkbox" id="n-sound" ${p.sound ? 'checked' : ''}> Sound</label>
+        <label title="Show a pop-up when the app is in the background"><input type="checkbox" id="n-popup" ${p.popup && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''}> Pop-ups on this device</label>
+        ${ME.role === 'owner' ? '<a href="#settings" id="n-settings" style="margin-left:auto">Who gets what</a>' : ''}
+      </div>
+    </div>`);
+  drawNotifList();
+  $('n-read').addEventListener('click', async () => {
+    const ids = NOTIF.list.filter(x => !x.read_at).map(x => x.id); if (!ids.length) return;
+    const now = new Date().toISOString(); NOTIF.list.forEach(x => { if (!x.read_at) x.read_at = now; });
+    drawBell(); drawNotifList();
+    await sb.from('notifications').update({ read_at: now }).in('id', ids);
+  });
+  $('n-clear').addEventListener('click', async e => {
+    const ids = NOTIF.list.filter(x => x.read_at).map(x => x.id);
+    if (!ids.length) return toast('Only read notifications are cleared. Nothing to clear yet.');
+    if (!confirmInline(e.currentTarget, 'Clear read?')) return;
+    NOTIF.list = NOTIF.list.filter(x => !x.read_at); drawNotifList();
+    await sb.from('notifications').delete().in('id', ids);
+  });
+  $('n-sound').addEventListener('change', e => { setNotifPrefs({ sound: e.target.checked }); if (e.target.checked) chime(); });
+  $('n-popup').addEventListener('change', async e => {
+    if (!e.target.checked) return setNotifPrefs({ popup: false });
+    if (!('Notification' in window)) { e.target.checked = false; return toast('This browser can’t show pop-ups. Install the app from the login page.', 'bad'); }
+    const r = await Notification.requestPermission();
+    if (r !== 'granted') { e.target.checked = false; setNotifPrefs({ popup: false }); return toast('Pop-ups are blocked for this site in the phone or browser settings.', 'bad'); }
+    setNotifPrefs({ popup: true }); toast('Pop-ups on for this device', 'good');
+  });
+  $('n-settings')?.addEventListener('click', () => { closeNotifs(); SETTINGS_JUMP = 'notif'; });
+  setTimeout(() => document.addEventListener('click', outsideNotif), 0);
+  document.addEventListener('keydown', escNotif);
+}
+function outsideNotif(e) { if (!e.target.closest('#notif-panel') && !e.target.closest('#bell-btn')) closeNotifs(); }
+function escNotif(e) { if (e.key === 'Escape') { closeNotifs(); $('bell-btn')?.focus(); } }
+function closeNotifs() {
+  NOTIF.open = false; $('bell-btn')?.setAttribute('aria-expanded', 'false');
+  $('notif-panel')?.remove();
+  document.removeEventListener('click', outsideNotif); document.removeEventListener('keydown', escNotif);
+}
+
+function drawNotifList() {
+  const ul = $('notif-list'); if (!ul) return;
+  if (NOTIF.ok === false) { ul.innerHTML = `<li class="notif-empty">${ME.role === 'owner' ? NOTIF_SETUP_MSG : 'Notifications aren’t set up yet.'}</li>`; return; }
+  if (!NOTIF.list.length) { ul.innerHTML = '<li class="notif-empty">You’re all caught up.</li>'; return; }
+  ul.innerHTML = NOTIF.list.map(n => `
+    <li class="notif ${n.read_at ? '' : 'unread'}" data-id="${n.id}" tabindex="0">
+      <span class="dot"></span>
+      <div class="notif-text"><strong>${esc(n.title)}</strong>${n.body ? `<p>${esc(n.body)}</p>` : ''}<time datetime="${n.created_at}">${notifAgo(n.created_at)}</time></div>
+      <button class="notif-x" data-x="${n.id}" aria-label="Remove">×</button>
+    </li>`).join('');
+  ul.querySelectorAll('.notif').forEach(li => {
+    const n = NOTIF.list.find(x => x.id === li.dataset.id);
+    const go = e => { if (e.target.closest('[data-x]')) return; goNotif(n); };
+    li.addEventListener('click', go);
+    li.addEventListener('keydown', e => { if (e.key === 'Enter') go(e); });
+  });
+  ul.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', async () => {
+    NOTIF.list = NOTIF.list.filter(x => x.id !== b.dataset.x); drawBell(); drawNotifList();
+    await sb.from('notifications').delete().eq('id', b.dataset.x);
+  }));
+}
+
+let SETTINGS_JUMP = null;
+async function goNotif(n) {
+  closeNotifs();
+  if (!n.read_at) { n.read_at = new Date().toISOString(); drawBell(); sb.from('notifications').update({ read_at: n.read_at }).eq('id', n.id).then(() => {}); }
+  const link = n.link || '';
+  if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
+  else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
+  else if (link === 'scans') { if (typeof openScanQueue === 'function') openScanQueue(); }
+  else if (link === 'leave') { TEAM.tab = 'leave'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
+  else if (link === 'staff') { TEAM.tab = 'today'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
+  else if (link) { location.hash === '#' + link ? route(true) : (location.hash = '#' + link); }
+}
+
+function startNotifs() {
+  loadNotifs();
+  const due = () => sb.rpc('notify_due').then(() => {}, () => {});
+  due();
+  clearInterval(NOTIF.timer);
+  NOTIF.timer = setInterval(() => { due(); loadNotifs(); }, 120000);   // also a safety net if live updates drop
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadNotifs(); });
+  try {
+    if (sb.channel && !window.__notifCh) {
+      window.__notifCh = sb.channel('gym-notifs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${ME.user.id}` }, () => loadNotifs()).subscribe();
+    }
+  } catch (_) {}
+}
+
+/* ---------- Settings → Notifications (administrator) ---------- */
+async function drawNotifSettings(box) {
+  const [{ data: st, error }, { data: staff }] = await Promise.all([
+    sb.from('notification_settings').select('*'),
+    sb.from('staff').select('id, full_name, role, section, active').eq('active', true).order('full_name'),
+  ]);
+  if (error) { box.innerHTML = `<h2>Notifications</h2><p class="muted">${NOTIF_SETUP_MSG}</p>`; return; }
+  const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
+  const people = (staff || []).sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
+  const set = Object.fromEntries((st || []).map(r => [r.kind, r]));
+  const gets = (kind, p) => {
+    const r = set[kind];
+    if (r?.people && (r.known || []).includes(p.id)) return r.people.includes(p.id);
+    return NOTIF_KINDS[kind][2] ? true : (NOTIF_DEFAULT_ROLES[kind] || []).includes(p.role);
+  };
+  box.innerHTML = `
+    <h2>Notifications</h2>
+    <p class="muted small">Choose which notifications each person gets on the bell. Untick a whole kind to switch it off for everyone. Gents/Ladies notifications only ever go to the receptionist of that section.</p>
+    <div class="ns-wrap"><table class="ns-table">
+      <thead><tr><th>Notification</th>${people.map(p => `<th>${esc(p.id === ME.user.id ? 'Me' : p.full_name.split(' ')[0])}<small>${ROLE_LABELS[p.role]}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}</small></th>`).join('')}</tr></thead>
+      <tbody>${Object.entries(NOTIF_KINDS).map(([k, [name, when, who]]) => {
+        const on = set[k]?.enabled !== false;
+        return `<tr data-kind="${k}" class="${on ? '' : 'off'}">
+          <td class="ns-kind"><b>${name}</b><span>${when}${who ? `. Only goes to ${who.toLowerCase()}.` : ''}</span>
+            <label class="switch"><input type="checkbox" data-on ${on ? 'checked' : ''}><span class="track"></span><span class="small">${on ? 'On' : 'Off'}</span></label></td>
+          ${people.map(p => `<td><input type="checkbox" data-p="${p.id}" aria-label="${esc(p.full_name)} gets ${name}" ${gets(k, p) ? 'checked' : ''} ${on ? '' : 'disabled'}></td>`).join('')}
+        </tr>`; }).join('')}</tbody>
+    </table></div>
+    <p class="muted small">New staff get the usual notifications for their role until you change their ticks here. Each person can also turn the sound and phone pop-ups on or off from their own bell.</p>
+    <div class="btn-row end"><button type="button" class="btn btn-ghost" id="ns-reset">Back to usual</button><button type="button" class="btn btn-primary" id="ns-save">Save notifications</button></div>`;
+  box.querySelectorAll('[data-on]').forEach(c => c.addEventListener('change', () => {
+    const tr = c.closest('tr'); tr.classList.toggle('off', !c.checked);
+    c.nextElementSibling.nextElementSibling.textContent = c.checked ? 'On' : 'Off';
+    tr.querySelectorAll('[data-p]').forEach(x => x.disabled = !c.checked);
+  }));
+  $('ns-reset').addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Reset all?')) return;
+    await busy(e.currentTarget, '…', async () => {
+      const { error } = await sb.from('notification_settings').delete().in('kind', Object.keys(NOTIF_KINDS));
+      if (error) return toast(errText(error), 'bad');
+      toast('Notifications back to the usual', 'good'); drawNotifSettings(box);
+    });
+  });
+  $('ns-save').addEventListener('click', async e => {
+    const rows = [...box.querySelectorAll('tr[data-kind]')].map(tr => ({
+      gym_id: ME.gym.id, kind: tr.dataset.kind, enabled: tr.querySelector('[data-on]').checked,
+      people: [...tr.querySelectorAll('[data-p]:checked')].map(x => x.dataset.p),
+      known: people.map(p => p.id),
+    }));
+    await busy(e.currentTarget, 'Saving…', async () => {
+      const { error } = await sb.from('notification_settings').upsert(rows, { onConflict: 'gym_id,kind' });
+      if (error) return toast(errText(error), 'bad');
+      toast('Notification settings saved', 'good');
+    });
+  });
+}
