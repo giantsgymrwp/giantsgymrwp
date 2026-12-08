@@ -61,9 +61,28 @@ function planForm(p) {
       ${p ? `<label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Show this plan at registration</label>` : ''}
       <p class="muted small">Changing a fee only affects new registrations and renewals. Existing members keep what they paid.</p>
       <p class="error" id="pl-err" role="alert" hidden></p>
-      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pl-save">Save plan</button></div>
+      <div class="btn-row end">
+        ${p ? '<button type="button" class="btn btn-ghost danger" id="pl-del" style="margin-right:auto">Delete plan</button>' : ''}
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pl-save">Save plan</button></div>
     </form>` });
   const form = body.querySelector('#plan-form');
+  body.querySelector('#pl-del')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (!confirmInline(btn, 'Tap again to delete')) return;
+    await busy(btn, 'Deleting…', async () => {
+      const { error } = await sb.from('plans').delete().eq('id', p.id);
+      if (!error) { MEM.plans = null; toast(`“${p.name}” deleted`, 'good'); closeModal(); return; }
+      if (error.code === '23503' || /foreign key|violates/i.test(error.message)) {
+        // Members have used this plan: keep it for their history, hide it from registration
+        const { error: e2 } = await sb.from('plans').update({ active: false }).eq('id', p.id);
+        if (e2) return toast(errText(e2), 'bad');
+        MEM.plans = null;
+        toast(`“${p.name}” is on members' records, so it was hidden instead. It won't appear at registration.`, 'good');
+        closeModal(); return;
+      }
+      toast(errText(error), 'bad');
+    });
+  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const f = form.elements, err = body.querySelector('#pl-err');
