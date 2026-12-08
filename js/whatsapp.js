@@ -45,6 +45,12 @@ Please note: {gym} timings are changing from [date]. New timings: [timings].
 {gym} will be closed on [date] for [reason]. We reopen on [date].
 
 {gym}`],
+  ['community', 'Community invite', `Assalam-o-Alaikum {name},
+
+Welcome to {gym}! 💪 Join our official WhatsApp community for gym timings, offers and announcements:
+{community}
+
+{gym}`],
   ['eid', 'Eid greetings', `Eid Mubarak {name}! 🌙
 
 Wishing you and your family a blessed Eid from all of us at {gym}.`],
@@ -89,6 +95,12 @@ const WA_URDU = {
 {gym} [تاریخ] کو [وجہ] کی وجہ سے بند رہے گا۔ ہم [تاریخ] کو دوبارہ کھلیں گے۔
 
 {gym}`],
+  community: ['کمیونٹی دعوت', `السلام علیکم {name}،
+
+{gym} میں خوش آمدید! 💪 جم کے اوقات، آفرز اور اعلانات کے لیے ہماری آفیشل واٹس ایپ کمیونٹی میں شامل ہوں:
+{community}
+
+{gym}`],
   eid: ['عید مبارک', `عید مبارک {name}! 🌙
 
 {gym} کی پوری ٹیم کی طرف سے آپ اور آپ کے اہلِ خانہ کو عید کی دلی مبارکباد۔`],
@@ -112,6 +124,7 @@ function waFill(body, m) {
     .replace(/\{plan\}/g, m.plan_name || (W.lang === 'ur' ? 'جم' : 'gym'))
     .replace(/\{end_date\}/g, m.end_date ? fmtDay(m.end_date) : (W.lang === 'ur' ? '[تاریخ]' : '[date]'))
     .replace(/\{due\}/g, money(m.balance || 0))
+    .replace(/\{community\}/g, communityUrl())
     .replace(/\{gym\}/g, ME.gym?.name || 'Giants Gym');
 }
 
@@ -124,7 +137,7 @@ const WA_GROUPS = [
   ['new', 'Joined in the last 30 days', m => m.status !== 'rejected' && m.join_date && m.join_date >= addDaysISO(todayISO(), -30)],
   ['everyone', 'Everyone', m => m.status !== 'rejected'],
 ];
-const TPL_FOR_GROUP = { expiring: 'renew', expired: 'expired', expired_all: 'expired', due: 'due', new: 'welcome' };
+const TPL_FOR_GROUP = { expiring: 'renew', expired: 'expired', expired_all: 'expired', due: 'due', new: 'community' };
 
 function waRecipients() {
   const g = WA_GROUPS.find(x => x[0] === W.f.status) || WA_GROUPS[0];
@@ -174,7 +187,7 @@ VIEWS.whatsapp = {
                 <button data-lang="en" aria-selected="${W.lang === 'en'}">English</button>
                 <button data-lang="ur" aria-selected="${W.lang === 'ur'}" class="urdu-btn">اردو</button></div></div>
             <div class="chips tpl-chips ${W.lang === 'ur' ? 'urdu' : ''}" id="wa-tpl">${WA_TEMPLATES.map(([k, l]) => `<button class="chip ${W.tpl === k ? 'on' : ''}" data-tpl="${k}">${tplLabel(k, l)}</button>`).join('')}</div>
-            <label>Write or edit the message. <span class="muted small"><b>{name}</b> = first name, <b>{plan}</b>, <b>{end_date}</b>, <b>{due}</b>, <b>{code}</b> = member no., <b>{gym}</b></span>
+            <label>Write or edit the message. <span class="muted small"><b>{name}</b> = first name, <b>{plan}</b>, <b>{end_date}</b>, <b>{due}</b>, <b>{code}</b> = member no., <b>{community}</b> = community link, <b>{gym}</b></span>
               <textarea id="wa-body" rows="9" ${W.lang === 'ur' ? 'dir="rtl" class="urdu"' : ''}>${esc(W.body)}</textarea></label>
             <h3 class="sub-h">Preview</h3>
             <div class="wa-bubble ${W.lang === 'ur' ? 'urdu' : ''}" id="wa-preview" ${W.lang === 'ur' ? 'dir="rtl"' : ''}></div>
@@ -306,6 +319,20 @@ async function drawWaHistory() {
   box.innerHTML = `<div class="panel"><h2>Recently sent</h2><ul class="hist">${[...groups.values()].slice(0, 8).map(g => `<li><span>
     <strong>${new Date(g.first.sent_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</strong> · ${g.n} member${g.n === 1 ? '' : 's'}<br>
     <span class="muted small" dir="auto">${esc(g.first.body.replace(/^(Assalam-o-Alaikum|Eid Mubarak|السلام علیکم|عید مبارک)[^\n]*\n*/, '').slice(0, 80))}…</span></span></li>`).join('')}</ul></div>`;
+}
+
+// The gym's WhatsApp community link (Settings, or the default in config.js)
+const communityUrl = () => (ME.gymRow?.whatsapp_community_url || GG_CONFIG.COMMUNITY_URL || '').trim();
+
+// Invite one member to the community: opens WhatsApp and logs the invite
+function communityInviteHref(mem) {
+  const num = waNumber(mem.phone); if (!num || !communityUrl()) return null;
+  return waHref(num, waFill(tplText('community'), mem));
+}
+function logCommunityInvite(mem) {
+  const num = waNumber(mem.phone); if (!num) return;
+  sb.from('whatsapp_messages').insert({ campaign_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    member_id: mem.member_id || mem.id, phone: num, body: waFill(tplText('community'), mem), sent_by: ME.user.id }).then(() => {});
 }
 
 // One member: open WhatsApp with a ready message (used on the member page)

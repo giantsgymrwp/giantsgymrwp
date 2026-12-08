@@ -605,3 +605,8 @@ textarea.urdu { line-height: 2.2; font-size: 1.05rem; text-align: right; }
 .tpl-chips.urdu .chip { font-size: .85rem; padding: .25rem .8rem; }
 .seg-sm button { padding: .4rem .8rem; font-size: .82rem; }
 .seg-sm .urdu-btn { font-size: .95rem; padding-top: .2rem; padding-bottom: .2rem; }
+
+/* Community invite */
+.community-btn { width: 100%; justify-content: center; gap: .55rem; margin-top: 1rem; padding: .9rem 1rem; font-size: 1rem; border-radius: 12px; }
+.community-btn svg { width: 22px; height: 22px; }
+.community-btn.done { background: rgba(37, 211, 102, .18); color: #25d366; }

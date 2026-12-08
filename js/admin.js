@@ -296,6 +296,12 @@ VIEWS.settings = {
             <span class="track"></span><span><strong>I approve every new registration</strong><br>
             <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you or a manager approve them. When off, they're active straight away.</span></span></label>
         </div>
+        <div class="panel">
+          <h2>WhatsApp community</h2>
+          <p class="muted small">New members get an invite to this link from the registration receipt and their member page.</p>
+          ${'whatsapp_community_url' in g ? `<label>Community link<input name="community" type="url" value="${esc(g.whatsapp_community_url || GG_CONFIG.COMMUNITY_URL || '')}" placeholder="https://chat.whatsapp.com/..." ${ME.role === 'owner' ? '' : 'disabled'}></label>`
+            : `<p><a href="${esc(GG_CONFIG.COMMUNITY_URL)}" target="_blank" rel="noopener">${esc(GG_CONFIG.COMMUNITY_URL)}</a></p><p class="muted small">To change it here, run <b>008_community_link.sql</b> in Supabase.</p>`}
+        </div>
         <div class="panel" ${ME.role === 'owner' ? '' : 'hidden'}>
           <h2>Gym</h2>
           <div class="grid2">
@@ -321,6 +327,11 @@ VIEWS.settings = {
           gents_open: f.gents_open.value || null, gents_close: f.gents_close.value || null,
           ladies_open: f.ladies_open.value || null, ladies_close: f.ladies_close.value || null,
         };
+        if (ME.role === 'owner' && f.community) {
+          const link = f.community.value.trim();
+          if (link && !/^https:\/\/chat\.whatsapp\.com\//.test(link)) return toast('The community link should start with https://chat.whatsapp.com/', 'bad');
+          upd.whatsapp_community_url = link || null;
+        }
         if (ME.role === 'owner') Object.assign(upd, {
           require_approval: f.require_approval.checked,
           name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null,

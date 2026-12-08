@@ -117,12 +117,14 @@ function drawList() {
 // =====================================================================
 async function openMember(id) {
   openModal({ title: 'Member', body: '<div class="charging"><span></span></div>', wide: true, onClose: loadMembers });
-  const [m, st, subs, pays] = await Promise.all([
+  const [m, st, subs, pays, inv] = await Promise.all([
     sb.from('members').select('*').eq('id', id).single(),
     sb.from('member_status').select('*').eq('member_id', id).maybeSingle(),
     sb.from('subscriptions').select('*, plans(name)').eq('member_id', id).eq('cancelled', false).order('end_date', { ascending: false }),
     sb.from('payments').select('*').eq('member_id', id).order('paid_at', { ascending: false }).limit(50),
+    sb.from('whatsapp_messages').select('sent_at').eq('member_id', id).ilike('body', '%chat.whatsapp.com%').order('sent_at', { ascending: false }).limit(1),
   ]);
+  const invitedAt = inv?.data?.[0]?.sent_at;
   if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
   const mem = m.data, s = st.data || {}, owner = isOwner();
   const age = mem.date_of_birth ? Math.floor((Date.now() - new Date(mem.date_of_birth)) / 3.15576e10) : null;
@@ -148,6 +150,7 @@ async function openMember(id) {
       <button class="btn btn-primary" id="m-renew">${s.subscription_id ? 'Renew / new plan' : 'Add a plan'}</button>
       ${Number(s.balance) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(s.balance)}</button>` : ''}
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
       <button class="btn btn-ghost" id="m-edit">Edit details</button>
       ${owner && mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove</button>` : ''}
       ${owner && !mem.active ? `<button class="btn btn-ghost" id="m-restore">Restore</button>` : ''}
@@ -157,6 +160,7 @@ async function openMember(id) {
       <div><dt>Phone</dt><dd>${mem.phone ? `<a href="tel:${esc(mem.phone)}">${esc(mem.phone)}</a>` : '—'}</dd></div>
       <div><dt>Date of birth</dt><dd>${mem.date_of_birth ? `${fmtDay(mem.date_of_birth)} (${age})` : '—'}</dd></div>
       <div><dt>Joined</dt><dd>${fmtDay(mem.join_date)}</dd></div>
+      <div><dt>WhatsApp community</dt><dd>${invitedAt ? `Invited ${new Date(invitedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '<span class="muted">Not invited yet</span>'}</dd></div>
       <div><dt>Emergency contact</dt><dd>${esc([mem.emergency_contact_name, mem.emergency_contact_phone].filter(Boolean).join(' · ') || '—')}</dd></div>
       ${mem.notes ? `<div class="full"><dt>Notes</dt><dd>${esc(mem.notes)}</dd></div>` : ''}
     </dl>
@@ -178,6 +182,7 @@ async function openMember(id) {
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
+  body.querySelector('#m-invite')?.addEventListener('click', () => { logCommunityInvite(mem); setTimeout(() => openMember(mem.id), 1500); });
   const setStatus = async (status, btn) => busy(btn, 'Saving…', async () => {
     const { error } = await sb.from('members').update({ registration_status: status }).eq('id', mem.id);
     if (error) return toast(errText(error), 'bad');
@@ -395,20 +400,28 @@ async function openRegistration() {
       };
       const { data, error } = await sb.rpc('register_member', args);
       if (error) return fail(errText(error));
-      showReceipt({ ...data, kind: 'register' }, 'Member registered');
+      showReceipt({ ...data, kind: 'register' }, 'Member registered', args.p_phone);
     });
   });
 }
 
-function showReceipt(r, title) {
+function showReceipt(r, title, phone) {
+  const mem = { ...r, phone };
+  const invite = communityInviteHref(mem);
   const b = setModal(`${title} <span class="tick">✓</span>`, `
     ${receiptHTML(r)}
+    ${invite ? `<a class="btn wa-go community-btn no-print" id="rc-invite" href="${esc(invite)}" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
+      Invite to WhatsApp community</a>` : ''}
     <div class="btn-row end no-print">
       <button class="btn btn-ghost" id="rc-open">Open member</button>
       <button class="btn btn-ghost" id="rc-print">Print receipt</button>
       <button class="btn btn-primary" data-close>Done</button>
     </div>`);
   b.querySelector('#rc-print').addEventListener('click', () => window.print());
+  b.querySelector('#rc-invite')?.addEventListener('click', e => {
+    logCommunityInvite(mem); e.currentTarget.classList.add('done'); e.currentTarget.lastChild.textContent = ' Community invite opened ✓';
+  });
   b.querySelector('#rc-open').addEventListener('click', () => openMember(r.member_id));
   toast(`${r.full_name} · ${r.member_code}`, 'good');
 }
@@ -463,7 +476,7 @@ async function openRenewal(mem, s) {
         p_amount: Number(form.amount.value || 0), p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
       });
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      showReceipt({ ...data, kind: 'renew' }, 'Membership renewed');
+      showReceipt({ ...data, kind: 'renew' }, 'Membership renewed', mem.phone);
     });
   });
 }
