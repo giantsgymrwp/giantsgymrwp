@@ -1,0 +1,262 @@
+// Owner screens: Plans & Fees, Staff logins, Settings
+
+// =====================================================================
+// Plans & Fees
+// =====================================================================
+VIEWS.plans = {
+  title: 'Plans & Fees',
+  async render(el) {
+    const [{ data: plans, error }, { data: gym }] = await Promise.all([
+      sb.from('plans').select('*').order('active', { ascending: false }).order('price'),
+      sb.from('gyms').select('id, admission_fee').eq('id', ME.gym.id).single(),
+    ]);
+    if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
+    el.innerHTML = `
+      <div class="grid-2 admin-grid">
+        <div class="panel">
+          <div class="panel-head"><h2>Membership plans</h2><button class="btn btn-primary sm" id="plan-add">＋ Add plan</button></div>
+          ${plans.length ? `<ul class="hist plans-list">${plans.map(p => `
+            <li class="${p.active ? '' : 'off'}">
+              <span><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="pill">Hidden</span>'}<br>
+                <span class="muted small">${planLength(p)}${p.includes_pt ? ' · with personal trainer' : ''}</span></span>
+              <span class="row-end"><b>${money(p.price)}</b><button class="btn btn-ghost sm" data-edit="${p.id}">Edit</button></span>
+            </li>`).join('')}</ul>`
+          : `<div class="empty-big"><strong>No plans yet</strong><span class="muted">Add your packages, e.g. Monthly, 3 Months, Monthly + Trainer.</span></div>`}
+        </div>
+        <div class="panel">
+          <h2>Admission fee</h2>
+          <p class="muted small">Charged once, when a new member registers. Not charged on renewals. Use 0 for none.</p>
+          <form id="adm-form" class="inline-form">
+            <input name="fee" type="number" min="0" step="1" value="${Number(gym?.admission_fee || 0)}" aria-label="Admission fee">
+            <button class="btn btn-primary sm" id="adm-save">Save</button>
+          </form>
+        </div>
+      </div>`;
+    el.querySelector('#plan-add').addEventListener('click', () => planForm(null));
+    el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => planForm(plans.find(p => p.id === b.dataset.edit))));
+    el.querySelector('#adm-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      await busy(el.querySelector('#adm-save'), 'Saving…', async () => {
+        const { error } = await sb.from('gyms').update({ admission_fee: Number(e.target.fee.value || 0) }).eq('id', ME.gym.id);
+        if (error) return toast(errText(error), 'bad');
+        ME.gymRow.admission_fee = Number(e.target.fee.value || 0);
+        toast('Admission fee saved', 'good');
+      });
+    });
+  },
+};
+
+function planForm(p) {
+  const unit = !p || p.duration_months ? 'months' : 'days';
+  const n = p ? (p.duration_months || p.duration_days) : 1;
+  const body = openModal({ title: p ? 'Edit plan' : 'Add plan', onClose: () => route(true), body: `
+    <form id="plan-form" class="form" novalidate>
+      <label>Plan name *<input name="name" value="${esc(p?.name || '')}" placeholder="e.g. Monthly, 3 Months, Monthly + Trainer" required></label>
+      <div class="grid2">
+        <label>Length *<input name="n" type="number" min="1" step="1" value="${n}" required></label>
+        <label>&nbsp;<select name="unit"><option value="months" ${unit === 'months' ? 'selected' : ''}>Months</option><option value="days" ${unit === 'days' ? 'selected' : ''}>Days</option></select></label>
+      </div>
+      <label>Fee (${GG_CONFIG.CURRENCY}) *<input name="price" type="number" min="0" step="1" value="${p ? Number(p.price) : ''}" required></label>
+      <label class="check"><input type="checkbox" name="pt" ${p?.includes_pt ? 'checked' : ''}> Includes a personal trainer</label>
+      ${p ? `<label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Show this plan at registration</label>` : ''}
+      <p class="muted small">Changing a fee only affects new registrations and renewals. Existing members keep what they paid.</p>
+      <p class="error" id="pl-err" role="alert" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pl-save">Save plan</button></div>
+    </form>` });
+  const form = body.querySelector('#plan-form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = form.elements, err = body.querySelector('#pl-err');
+    const num = Math.max(1, Math.round(Number(f.n.value || 0)));
+    if (!f.name.value.trim() || !f.price.value) { err.textContent = 'Enter a name and a fee.'; err.hidden = false; return; }
+    const row = {
+      name: f.name.value.trim(), price: Number(f.price.value), includes_pt: f.pt.checked,
+      duration_months: f.unit.value === 'months' ? num : null,
+      duration_days: f.unit.value === 'months' ? num * 30 : num,
+    };
+    if (p) row.active = f.active.checked; else row.gym_id = ME.gym.id;
+    await busy(body.querySelector('#pl-save'), 'Saving…', async () => {
+      const { error } = p ? await sb.from('plans').update(row).eq('id', p.id) : await sb.from('plans').insert(row);
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      MEM.plans = null; toast('Plan saved', 'good'); closeModal();
+    });
+  });
+}
+
+// =====================================================================
+// Staff logins
+// =====================================================================
+const ROLE_NAMES = { owner: 'Owner', front_desk: 'Receptionist', trainer: 'Trainer' };
+
+VIEWS.staff = {
+  title: 'Staff',
+  async render(el) {
+    const { data: staff, error } = await sb.from('staff').select('*').order('role').order('full_name');
+    if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
+    el.innerHTML = `
+      <div class="panel">
+        <div class="panel-head"><h2>Staff logins</h2><button class="btn btn-primary sm" id="st-add">＋ Add login</button></div>
+        <ul class="hist staff-list">${staff.map(s => `
+          <li class="${s.active ? '' : 'off'}">
+            <span class="who"><span class="avatar ${s.section ? 'sec-' + s.section : ''}">${esc(initials(s.full_name))}</span>
+              <span><strong>${esc(s.full_name)}</strong>${s.id === ME.user.id ? ' <span class="muted small">(you)</span>' : ''}<br>
+              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : s.role === 'owner' ? ' · both sections' : ''}</span>
+              <span class="muted small">${s.email ? ' · ' + esc(s.email) : ''}</span></span></span>
+            <span class="row-end">${s.active ? '' : '<span class="pill pill-red">Access off</span>'}
+              ${s.id !== ME.user.id ? `<button class="btn btn-ghost sm" data-edit="${s.id}">Manage</button>` : ''}</span>
+          </li>`).join('')}</ul>
+        <p class="muted small">Receptionists only see members of their own section, and only during that section's hours (set in Settings).</p>
+      </div>`;
+    el.querySelector('#st-add').addEventListener('click', addStaffForm);
+    el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => manageStaff(staff.find(s => s.id === b.dataset.edit))));
+  },
+};
+
+function staffFields(s = {}) {
+  const role = s.role || 'front_desk';
+  return `
+    <div class="grid2">
+      <label>Role<select name="role">
+        <option value="front_desk" ${role === 'front_desk' ? 'selected' : ''}>Receptionist</option>
+        <option value="trainer" ${role === 'trainer' ? 'selected' : ''}>Trainer</option></select></label>
+      <label>Section<select name="section">
+        <option value="gents" ${s.section === 'gents' ? 'selected' : ''}>Gents</option>
+        <option value="ladies" ${s.section === 'ladies' ? 'selected' : ''}>Ladies</option>
+        <option value="" ${role === 'trainer' && !s.section ? 'selected' : ''}>Both (trainers only)</option></select></label>
+    </div>`;
+}
+
+function addStaffForm() {
+  const body = openModal({ title: 'Add a staff login', onClose: () => route(true), body: `
+    <form id="st-form" class="form" novalidate autocomplete="off">
+      <label>Full name *<input name="full_name" required placeholder="e.g. Sana Bibi"></label>
+      ${staffFields()}
+      <label>Login email *<input name="email" type="email" required placeholder="name@example.com" autocomplete="off"></label>
+      <label>Password *<input name="password" type="text" minlength="8" required placeholder="At least 8 characters" autocomplete="new-password"></label>
+      <p class="muted small">Give these details to the staff member. They log in on the same page as you.</p>
+      <p class="error" id="st-err" role="alert" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="st-save">Create login</button></div>
+    </form>` });
+  const form = body.querySelector('#st-form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = form.elements, err = body.querySelector('#st-err');
+    const fail = m => { err.innerHTML = m; err.hidden = false; };
+    if (f.role.value === 'front_desk' && !f.section.value) return fail('Choose Gents or Ladies for a receptionist.');
+    await busy(body.querySelector('#st-save'), 'Creating…', async () => {
+      const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: {
+        action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value, password: f.password.value,
+        role: f.role.value, section: f.section.value || null } });
+      if (error || data?.error) {
+        let msg = data?.error;
+        if (!msg && error?.context?.json) { try { msg = (await error.context.json()).error; } catch (_) {} }
+        if (!msg && /Failed to send|not found|404|FunctionsFetchError|FunctionsHttpError/i.test(`${error?.name} ${error?.message}`))
+          msg = 'The staff-login function isn’t set up in Supabase yet. See the setup steps (deploy <b>gym-staff-admin</b>).';
+        return fail(msg || esc(errText(error)));
+      }
+      toast(`Login created for ${titleCase(f.full_name.value)}`, 'good'); closeModal();
+    });
+  });
+}
+
+function manageStaff(s) {
+  const body = openModal({ title: esc(s.full_name), onClose: () => route(true), body: `
+    <form id="ms-form" class="form" novalidate>
+      <label>Full name<input name="full_name" value="${esc(s.full_name)}"></label>
+      ${staffFields(s)}
+      <label class="check"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}> Access on <span class="muted small">(turn off when someone leaves; their records stay)</span></label>
+      <p class="error" id="ms-err" role="alert" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ms-save">Save</button></div>
+    </form>
+    <form id="pw-form" class="form pw-form" novalidate autocomplete="off">
+      <h3 class="sub-h">Set a new password</h3>
+      <div class="inline-form"><input name="password" type="text" minlength="8" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password">
+      <button class="btn btn-ghost sm" id="pw-save">Change</button></div>
+    </form>` });
+  const form = body.querySelector('#ms-form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = form.elements, err = body.querySelector('#ms-err');
+    if (f.role.value === 'front_desk' && !f.section.value) { err.textContent = 'Choose Gents or Ladies for a receptionist.'; err.hidden = false; return; }
+    await busy(body.querySelector('#ms-save'), 'Saving…', async () => {
+      const { error } = await sb.from('staff').update({ full_name: f.full_name.value.trim(), role: f.role.value, section: f.section.value || null, active: f.active.checked }).eq('id', s.id);
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      toast('Saved', 'good'); closeModal();
+    });
+  });
+  body.querySelector('#pw-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pw = e.target.password.value;
+    if (pw.length < 8) return toast('The password must be at least 8 characters.', 'bad');
+    await busy(body.querySelector('#pw-save'), 'Saving…', async () => {
+      const { data, error } = await sb.functions.invoke('gym-staff-admin', { body: { action: 'reset_password', id: s.id, password: pw } });
+      if (error || data?.error) return toast(data?.error || 'Couldn’t change the password. Is the gym-staff-admin function set up?', 'bad');
+      e.target.reset(); toast(`New password set for ${s.full_name}`, 'good');
+    });
+  });
+}
+
+// =====================================================================
+// Settings: section timings, approval, gym name
+// =====================================================================
+VIEWS.settings = {
+  title: 'Settings',
+  async render(el) {
+    const { data: g, error } = await sb.from('gyms').select('*').eq('id', ME.gym.id).single();
+    if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
+    const t = v => (v || '').slice(0, 5);
+    const hoursRow = s => `
+      <div class="hours-row">
+        <span class="sec-badge sec-${s}">${SECTION_LABEL[s]}</span>
+        <label>Opens<input type="time" name="${s}_open" value="${t(g[s + '_open'])}"></label>
+        <label>Closes<input type="time" name="${s}_close" value="${t(g[s + '_close'])}"></label>
+        <button type="button" class="btn btn-ghost sm" data-clear="${s}">No limit</button>
+      </div>`;
+    el.innerHTML = `
+      <form id="set-form" class="settings">
+        <div class="panel">
+          <h2>Section timings</h2>
+          <p class="muted small">Each receptionist can open the app only during their own section's hours. Leave blank for no limit. Hours past midnight (e.g. 6 pm to 1 am) work too. You can always use the app.</p>
+          ${hoursRow('gents')}${hoursRow('ladies')}
+        </div>
+        <div class="panel">
+          <h2>New registrations</h2>
+          <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''}>
+            <span class="track"></span><span><strong>I approve every new registration</strong><br>
+            <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you approve them. When off, they're active straight away.</span></span></label>
+        </div>
+        <div class="panel">
+          <h2>Gym</h2>
+          <div class="grid2">
+            <label>Gym name<input name="name" value="${esc(g.name)}"></label>
+            <label>Phone<input name="phone" value="${esc(g.phone || '')}"></label>
+          </div>
+          <label>Address<input name="address" value="${esc(g.address || '')}"></label>
+        </div>
+        <div class="btn-row end"><button class="btn btn-primary" id="set-save">Save settings</button></div>
+      </form>`;
+    const form = el.querySelector('#set-form');
+    form.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
+      form.elements[b.dataset.clear + '_open'].value = ''; form.elements[b.dataset.clear + '_close'].value = '';
+    }));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = form.elements;
+      for (const s of ['gents', 'ladies']) {
+        if (!!f[s + '_open'].value !== !!f[s + '_close'].value) return toast(`Set both opening and closing time for ${SECTION_LABEL[s]}, or neither.`, 'bad');
+      }
+      await busy(el.querySelector('#set-save'), 'Saving…', async () => {
+        const upd = {
+          gents_open: f.gents_open.value || null, gents_close: f.gents_close.value || null,
+          ladies_open: f.ladies_open.value || null, ladies_close: f.ladies_close.value || null,
+          require_approval: f.require_approval.checked,
+          name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null,
+        };
+        const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
+        if (error) return toast(errText(error), 'bad');
+        Object.assign(ME.gymRow, upd); $('gym-name').textContent = upd.name;
+        toast('Settings saved', 'good');
+      });
+    });
+  },
+};

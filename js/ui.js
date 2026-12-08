@@ -1,0 +1,147 @@
+// Shared UI helpers: modal windows, toasts, small formatters
+const $ = id => document.getElementById(id);
+const VIEWS = {};            // screens register themselves here: VIEWS.members = { title, render }
+const ME = {};               // filled in by the app shell: identity, role, section, desk status
+
+const SECTION_LABEL = { gents: 'Gents', ladies: 'Ladies' };
+const METHOD_LABEL = { cash: 'Cash', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function addDaysISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+function addMonthsISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, d));
+  if (t.getUTCDate() !== d) t.setUTCDate(0);   // e.g. 31 Jan + 1 month -> 28/29 Feb
+  return t.toISOString().slice(0, 10);
+}
+// Same rule as the database: months are calendar months, end date is inclusive
+function planEnd(plan, startISO) {
+  return plan.duration_months ? addDaysISO(addMonthsISO(startISO, plan.duration_months), -1)
+                              : addDaysISO(startISO, plan.duration_days - 1);
+}
+function planLength(p) {
+  if (p.duration_months) return p.duration_months === 1 ? '1 month' : `${p.duration_months} months`;
+  return p.duration_days === 1 ? '1 day' : `${p.duration_days} days`;
+}
+function fmtDay(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function fmtTime(t) {
+  if (!t) return '';
+  const [h, m] = String(t).split(':').map(Number);
+  return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+function titleCase(s) { return String(s || '').toLowerCase().replace(/(^|\s|-)\S/g, c => c.toUpperCase()); }
+function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+function statusPill(status, daysLeft) {
+  switch (status) {
+    case 'expired':       return `<span class="pill pill-red">Expired${daysLeft != null ? ` ${Math.abs(daysLeft)}d ago` : ''}</span>`;
+    case 'expiring_soon': return `<span class="pill pill-yellow">${daysLeft === 0 ? 'Ends today' : `${daysLeft}d left`}</span>`;
+    case 'active':        return `<span class="pill pill-green">Active</span>`;
+    case 'pending':       return `<span class="pill pill-blue">Awaiting approval</span>`;
+    case 'rejected':      return `<span class="pill pill-red">Rejected</span>`;
+    case 'no_plan':       return `<span class="pill">No plan</span>`;
+    default:              return `<span class="pill">${esc(status)}</span>`;
+  }
+}
+
+// Friendlier wording for database errors
+function errText(e) {
+  const m = (e && (e.message || e.error || e)) + '';
+  if (/row-level security/i.test(m)) return "You don't have permission to do that (or your section is closed right now).";
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'No internet connection. Check your connection and try again.';
+  return m;
+}
+
+// ---------- Toast ----------
+function toast(msg, tone = '') {
+  let box = $('toasts');
+  if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = `toast ${tone}`; t.textContent = msg;
+  box.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3200);
+}
+
+// ---------- Modal ----------
+let modalReturnFocus = null;
+function openModal({ title, body, wide = false, onClose = null }) {
+  closeModal(true);
+  modalReturnFocus = document.activeElement;
+  const wrap = document.createElement('div');
+  wrap.id = 'modal';
+  wrap.className = 'modal-wrap';
+  wrap.innerHTML = `
+    <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal-head">
+        <h2 id="modal-title">${title}</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </header>
+      <div class="modal-body" id="modal-body">${body}</div>
+    </div>`;
+  wrap._onClose = onClose;
+  document.body.appendChild(wrap);
+  document.body.classList.add('modal-open');
+  wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
+  setTimeout(() => wrap.querySelector('input:not([type=hidden]):not([disabled]), select, textarea, button:not([data-close])')?.focus(), 60);
+  return wrap.querySelector('#modal-body');
+}
+function setModal(title, body) {
+  const m = $('modal'); if (!m) return null;
+  if (title) m.querySelector('#modal-title').innerHTML = title;
+  const b = m.querySelector('#modal-body'); b.innerHTML = body; b.scrollTop = 0;
+  return b;
+}
+function closeModal(silent = false) {
+  const m = $('modal'); if (!m) return;
+  const cb = m._onClose;
+  m.remove();
+  document.body.classList.remove('modal-open');
+  if (!silent && cb) cb();
+  modalReturnFocus?.focus?.();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal')) closeModal(); });
+
+// Busy state for a button while something saves
+async function busy(btn, label, fn) {
+  const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = label;
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+// ---------- Receipt (printable) ----------
+function receiptHTML(r) {
+  const total = Number(r.price || 0) + Number(r.admission_fee || 0);
+  const now = new Date();
+  return `
+  <div class="receipt print-area" id="receipt">
+    <div class="rc-head">
+      <img src="assets/giants-gym-logo.jpg" alt="">
+      <div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>${r.kind === 'renew' ? 'Renewal' : 'Registration'} receipt</span></div>
+      <div class="rc-no">${r.receipt_no ? `No. ${esc(r.receipt_no)}` : ''}<span>${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>
+    </div>
+    <dl class="rc-rows">
+      <div><dt>Member</dt><dd>${esc(r.full_name)} <span class="muted">${esc(r.member_code || '')}</span></dd></div>
+      <div><dt>Section</dt><dd>${SECTION_LABEL[r.section] || ''}</dd></div>
+      ${r.plan_name ? `<div><dt>Plan</dt><dd>${esc(r.plan_name)}</dd></div>
+      <div><dt>Period</dt><dd>${fmtDay(r.start_date)} – ${fmtDay(r.end_date)}</dd></div>
+      <div><dt>Plan fee</dt><dd>${money(r.price)}</dd></div>
+      ${Number(r.admission_fee) ? `<div><dt>Admission fee</dt><dd>${money(r.admission_fee)}</dd></div>` : ''}
+      <div class="rc-total"><dt>Total</dt><dd>${money(total)}</dd></div>
+      <div><dt>Paid${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}</dt><dd>${money(r.paid)}</dd></div>
+      ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
+    </dl>
+    ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the owner\'s approval.</p>' : ''}
+    <p class="rc-foot">Received by ${esc(ME.name || '')} · Thank you for training with us</p>
+  </div>`;
+}

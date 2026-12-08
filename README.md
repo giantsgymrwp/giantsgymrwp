@@ -13,3 +13,10 @@ Gym management + member fitness plans app for Giants Gym (built multi-gym ready)
 - `css/style.css` – Giants Gym black/yellow theme
 
 No build step: plain HTML/JS. Host free on Vercel or Netlify (framework: "Other", no build command, output folder: root).
+
+## Phase 2: Ladies / Gents sections, staff logins, registration
+1. Supabase → SQL Editor → run `supabase/003_sections_and_registration.sql`.
+2. Supabase → Edge Functions → Deploy a new function → Via Editor → name it `gym-staff-admin`,
+   paste `supabase/functions/gym-staff-admin/index.ts`, Deploy.
+3. In the app (owner): Plans & Fees → add plans and the admission fee; Staff → add the gents and
+   ladies receptionist logins; Settings → set each section's hours and the approval switch.

@@ -1,0 +1,544 @@
+// Members: Gents / Ladies sections, search, registration, renewal, payments
+const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null };
+
+const canWrite = () => ME.role === 'owner' || ME.role === 'front_desk';
+const isOwner = () => ME.role === 'owner';
+const mySections = () => (ME.role === 'front_desk' && ME.section) ? [ME.section] : ['gents', 'ladies'];
+
+async function loadPlans(force = false) {
+  if (MEM.plans && !force) return MEM.plans;
+  const { data, error } = await sb.from('plans').select('*').eq('active', true).order('price');
+  if (error) throw error;
+  return (MEM.plans = data || []);
+}
+
+// =====================================================================
+// List screen
+// =====================================================================
+VIEWS.members = {
+  title: 'Members',
+  async render(el) {
+    const secs = mySections();
+    if (!secs.includes(MEM.section)) {
+      let saved = null; try { saved = sessionStorage.getItem('gg-sec'); } catch (_) {}
+      MEM.section = secs.includes(saved) ? saved : secs[0];
+    }
+    el.innerHTML = `
+      <div class="mem-top">
+        ${secs.length > 1
+          ? `<div class="seg" role="tablist" aria-label="Section">${secs.map(s => `
+              <button role="tab" data-sec="${s}" aria-selected="${s === MEM.section}">${SECTION_LABEL[s]} <span class="seg-n" id="n-${s}"></span></button>`).join('')}</div>`
+          : `<span class="sec-badge sec-${MEM.section}">${SECTION_LABEL[MEM.section]} section</span>`}
+        ${canWrite() ? `<button class="btn btn-primary" id="new-reg">＋ New registration</button>` : ''}
+      </div>
+      <div class="mem-tools">
+        <input type="search" id="mem-q" placeholder="Search name, phone or member no." value="${esc(MEM.q)}" aria-label="Search members">
+        <div class="chips" id="mem-chips" role="group" aria-label="Filter"></div>
+      </div>
+      <div class="panel list-panel" id="mem-list"><div class="charging"><span></span></div></div>`;
+
+    el.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => {
+      MEM.section = b.dataset.sec; try { sessionStorage.setItem('gg-sec', MEM.section); } catch (_) {}
+      el.querySelectorAll('[data-sec]').forEach(x => x.setAttribute('aria-selected', x === b));
+      loadMembers();
+    }));
+    $('new-reg')?.addEventListener('click', () => openRegistration());
+    $('mem-q').addEventListener('input', debounce(e => { MEM.q = e.target.value; drawList(); }, 150));
+    await loadMembers();
+  },
+};
+
+async function loadMembers() {
+  const list = $('mem-list'); if (!list) return;
+  list.innerHTML = '<div class="charging"><span></span></div>';
+  const [rows, counts] = await Promise.all([
+    sb.from('member_status').select('*').eq('section', MEM.section).order('full_name').limit(2000),
+    Promise.all(mySections().map(s => sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('section', s).neq('status', 'rejected'))),
+  ]);
+  if (rows.error) { list.innerHTML = `<p class="empty">${esc(errText(rows.error))}</p>`; return; }
+  MEM.rows = rows.data || [];
+  mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count ?? ''; });
+  drawList();
+}
+
+const FILTERS = [
+  ['all', 'All', r => r.status !== 'rejected'],
+  ['active', 'Active', r => r.status === 'active' || r.status === 'expiring_soon'],
+  ['expiring', 'Ending soon', r => r.status === 'expiring_soon'],
+  ['expired', 'Expired', r => r.status === 'expired' || r.status === 'no_plan'],
+  ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
+  ['pending', 'Awaiting approval', r => r.status === 'pending'],
+];
+
+function drawList() {
+  const list = $('mem-list'); if (!list) return;
+  const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(fn).length]));
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => id !== 'pending' || counts.pending).map(([id, label]) =>
+    `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
+  $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
+
+  const fn = (FILTERS.find(f => f[0] === MEM.filter) || FILTERS[0])[2];
+  const q = MEM.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  const rows = MEM.rows.filter(fn).filter(r => !q
+    || r.full_name.toLowerCase().includes(q)
+    || (r.member_code || '').toLowerCase().includes(q)
+    || (qd.length >= 3 && (r.phone || '').includes(qd)));
+
+  if (!rows.length) {
+    list.innerHTML = MEM.rows.length
+      ? `<p class="empty">No members match.</p>`
+      : `<div class="empty-big"><strong>No ${SECTION_LABEL[MEM.section].toLowerCase()} members yet</strong>
+           <span class="muted">${canWrite() ? 'Tap “New registration” to add the first one.' : ''}</span></div>`;
+    return;
+  }
+  list.innerHTML = `
+    <table class="table mem-table">
+      <thead><tr><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th></tr></thead>
+      <tbody>${rows.map((r, i) => `
+        <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
+          <td><div class="who"><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
+              <span><strong>${esc(r.full_name)}</strong><br><span class="muted small">${esc(r.member_code || '')}</span></span></div></td>
+          <td class="hide-sm">${esc(r.phone || '—')}</td>
+          <td class="hide-sm">${esc(r.plan_name || '—')}</td>
+          <td class="nowrap">${fmtDay(r.end_date)}</td>
+          <td>${statusPill(r.status, r.days_left)}</td>
+          <td class="num nowrap">${Number(r.balance) > 0 ? `<span class="due">${money(r.balance)}</span>` : '<span class="muted">—</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  list.querySelectorAll('.row-link').forEach(tr => {
+    tr.addEventListener('click', () => openMember(tr.dataset.id));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMember(tr.dataset.id); } });
+  });
+}
+
+// =====================================================================
+// Member details
+// =====================================================================
+async function openMember(id) {
+  openModal({ title: 'Member', body: '<div class="charging"><span></span></div>', wide: true, onClose: loadMembers });
+  const [m, st, subs, pays] = await Promise.all([
+    sb.from('members').select('*').eq('id', id).single(),
+    sb.from('member_status').select('*').eq('member_id', id).maybeSingle(),
+    sb.from('subscriptions').select('*, plans(name)').eq('member_id', id).eq('cancelled', false).order('end_date', { ascending: false }),
+    sb.from('payments').select('*').eq('member_id', id).order('paid_at', { ascending: false }).limit(50),
+  ]);
+  if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
+  const mem = m.data, s = st.data || {}, owner = isOwner();
+  const age = mem.date_of_birth ? Math.floor((Date.now() - new Date(mem.date_of_birth)) / 3.15576e10) : null;
+
+  const body = setModal(esc(mem.full_name), `
+    <div class="mem-head">
+      <span class="avatar big sec-${mem.section}">${esc(initials(mem.full_name))}</span>
+      <div>
+        <div class="muted">${esc(mem.member_code || '')} · ${SECTION_LABEL[mem.section]}${mem.active ? '' : ' · <span class="due">Removed</span>'}</div>
+        <div class="mem-status">${statusPill(s.status || 'no_plan', s.days_left)}
+          ${Number(s.balance) > 0 ? `<span class="pill pill-red">Due ${money(s.balance)}</span>` : ''}</div>
+      </div>
+    </div>
+
+    ${mem.registration_status === 'pending' && owner ? `
+      <div class="hint approve-box">
+        <span><strong>New registration awaiting your approval.</strong></span>
+        <span class="btn-row"><button class="btn btn-primary" id="m-approve">Approve</button><button class="btn btn-ghost" id="m-reject">Reject</button></span>
+      </div>` : ''}
+
+    ${canWrite() && mem.registration_status !== 'rejected' ? `
+    <div class="btn-row wrap">
+      <button class="btn btn-primary" id="m-renew">${s.subscription_id ? 'Renew / new plan' : 'Add a plan'}</button>
+      ${Number(s.balance) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(s.balance)}</button>` : ''}
+      <button class="btn btn-ghost" id="m-edit">Edit details</button>
+      ${owner && mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove</button>` : ''}
+      ${owner && !mem.active ? `<button class="btn btn-ghost" id="m-restore">Restore</button>` : ''}
+    </div>` : ''}
+
+    <dl class="facts">
+      <div><dt>Phone</dt><dd>${mem.phone ? `<a href="tel:${esc(mem.phone)}">${esc(mem.phone)}</a>` : '—'}</dd></div>
+      <div><dt>Date of birth</dt><dd>${mem.date_of_birth ? `${fmtDay(mem.date_of_birth)} (${age})` : '—'}</dd></div>
+      <div><dt>Joined</dt><dd>${fmtDay(mem.join_date)}</dd></div>
+      <div><dt>Emergency contact</dt><dd>${esc([mem.emergency_contact_name, mem.emergency_contact_phone].filter(Boolean).join(' · ') || '—')}</dd></div>
+      ${mem.notes ? `<div class="full"><dt>Notes</dt><dd>${esc(mem.notes)}</dd></div>` : ''}
+    </dl>
+
+    <h3 class="sub-h">Plans</h3>
+    ${(subs.data || []).length ? `<ul class="hist">${subs.data.map(x => `
+      <li><span><strong>${esc(x.plans?.name || 'Plan')}</strong><br><span class="muted small">${fmtDay(x.start_date)} – ${fmtDay(x.end_date)}</span></span>
+          <span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span></li>`).join('')}</ul>`
+      : '<p class="muted">No plans yet.</p>'}
+
+    <h3 class="sub-h">Payments</h3>
+    ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => `
+      <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span><br>
+          <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
+          <span class="muted small">No. ${esc(p.receipt_no)}</span></li>`).join('')}</ul>`
+      : '<p class="muted">No payments yet.</p>'}
+  `);
+
+  body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
+  body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
+  body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
+  const setStatus = async (status, btn) => busy(btn, 'Saving…', async () => {
+    const { error } = await sb.from('members').update({ registration_status: status }).eq('id', mem.id);
+    if (error) return toast(errText(error), 'bad');
+    toast(status === 'approved' ? 'Registration approved' : 'Registration rejected', status === 'approved' ? 'good' : '');
+    openMember(mem.id);
+  });
+  body.querySelector('#m-approve')?.addEventListener('click', e => setStatus('approved', e.currentTarget));
+  body.querySelector('#m-reject')?.addEventListener('click', e => setStatus('rejected', e.currentTarget));
+  const setActive = async (active, btn) => {
+    if (!active && !confirmInline(btn, 'Tap again to remove')) return;
+    await busy(btn, 'Saving…', async () => {
+      const { error } = await sb.from('members').update({ active }).eq('id', mem.id);
+      if (error) return toast(errText(error), 'bad');
+      toast(active ? 'Member restored' : 'Member removed'); active ? openMember(mem.id) : closeModal();
+    });
+  };
+  body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
+  body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
+}
+
+// Two-tap confirm without a browser dialog
+function confirmInline(btn, label) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = '1'; const old = btn.textContent; btn.textContent = label;
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 3000);
+  return false;
+}
+
+// =====================================================================
+// Shared form parts: plan picker, fees, payment
+// =====================================================================
+function planPickerHTML(plans, selected) {
+  if (!plans.length) return `<div class="hint">No membership plans yet. ${isOwner() ? 'Add them under <a href="#plans" data-close>Plans &amp; Fees</a>.' : 'Ask the owner to add plans.'}</div>`;
+  return `<div class="plan-pick" role="radiogroup" aria-label="Plan">${plans.map(p => `
+    <label class="plan-card"><input type="radio" name="plan" value="${p.id}" ${p.id === selected ? 'checked' : ''}>
+      <span><strong>${esc(p.name)}</strong><span class="muted small">${planLength(p)}${p.includes_pt ? ' · with trainer' : ''}</span></span>
+      <b>${money(p.price)}</b></label>`).join('')}</div>`;
+}
+
+function paymentHTML() {
+  return `
+    <div class="grid2">
+      <label>Amount received<input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
+      <div><span class="lbl">Method</span>
+        <div class="chips tight" role="radiogroup" aria-label="Payment method">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `
+          <label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div>
+      </div>
+    </div>
+    <p class="bal-line" id="bal-line"></p>`;
+}
+
+// Keeps end date, totals and balance up to date as the form changes
+function wireFees(form, { admission = 0, startFixed = null } = {}) {
+  const owner = isOwner();
+  const get = n => form.elements[n];
+  let amountTouched = false;
+  get('amount')?.addEventListener('input', () => { amountTouched = true; update(); });
+
+  function update() {
+    const plan = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value);
+    const start = get('start')?.value || startFixed || todayISO();
+    const out = form.querySelector('#fees');
+    if (!plan) { out.innerHTML = ''; form.querySelector('#bal-line').textContent = ''; return; }
+    if (!owner) { if (get('price')) get('price').value = plan.price; }
+    else if (get('price') && (!get('price').dataset.touched)) get('price').value = plan.price;
+    const price = Number(get('price')?.value || plan.price);
+    const adm = Number(get('admission')?.value ?? admission) || 0;
+    const total = price + adm;
+    out.innerHTML = `
+      <div class="fee-row"><span>Ends</span><b>${fmtDay(planEnd(plan, start))}</b></div>
+      <div class="fee-row"><span>Plan fee</span><b>${money(price)}</b></div>
+      ${adm ? `<div class="fee-row"><span>Admission fee</span><b>${money(adm)}</b></div>` : ''}
+      <div class="fee-row total"><span>Total</span><b>${money(total)}</b></div>`;
+    if (!amountTouched && get('amount')) get('amount').value = total;
+    const paid = Number(get('amount')?.value || 0);
+    form.querySelector('#bal-line').innerHTML = paid < total ? `Balance due: <b class="due">${money(total - paid)}</b>`
+      : paid > total ? `<span class="due">More than the total. Check the amount.</span>` : 'Paid in full';
+  }
+  form.addEventListener('change', update);
+  form.addEventListener('input', e => { if (e.target.name === 'price' || e.target.name === 'admission') { e.target.dataset.touched = 1; update(); } });
+  update();
+  return update;
+}
+
+// =====================================================================
+// New registration
+// =====================================================================
+async function openRegistration() {
+  const secs = mySections();
+  const sec = secs.includes(MEM.section) ? MEM.section : secs[0];
+  openModal({ title: 'New registration', body: '<div class="charging"><span></span></div>', wide: true, onClose: loadMembers });
+  let plans = [];
+  try { plans = await loadPlans(true); } catch (e) { setModal(null, `<p class="error">${esc(errText(e))}</p>`); return; }
+  const admission = Number(ME.gymRow?.admission_fee || 0);
+  const owner = isOwner();
+
+  const body = setModal('New registration', `
+    <form id="reg-form" class="form" novalidate autocomplete="off">
+      ${secs.length > 1 ? `
+        <div class="seg seg-full" role="radiogroup" aria-label="Section">${secs.map(s => `
+          <label><input type="radio" name="section" value="${s}" ${s === sec ? 'checked' : ''}><span>${SECTION_LABEL[s]}</span></label>`).join('')}</div>`
+        : `<input type="hidden" name="section" value="${sec}"><span class="sec-badge sec-${sec}">${SECTION_LABEL[sec]} section</span>`}
+
+      <div class="grid2">
+        <label>Full name *<input name="full_name" required autocapitalize="words" placeholder="e.g. Ali Raza"></label>
+        <label>Phone *<input name="phone" type="tel" inputmode="tel" required placeholder="03xx xxxxxxx"></label>
+      </div>
+      <div id="prev-box" aria-live="polite"></div>
+
+      <div class="grid3">
+        <label>Date of birth<input name="dob" type="date" max="${todayISO()}"></label>
+        <label>Emergency contact<input name="em_name" placeholder="Name"></label>
+        <label>Emergency phone<input name="em_phone" type="tel" inputmode="tel"></label>
+      </div>
+
+      <details class="health">
+        <summary>Health form <span class="muted small">Private: only the owner and the member's trainer can see it</span></summary>
+        <div class="grid2">
+          <label>Blood pressure<input name="bp" placeholder="e.g. 120/80"></label>
+          <label>Medications<input name="meds"></label>
+          <label>Medical conditions<textarea name="conditions" rows="2" placeholder="Diabetes, asthma, heart problems…"></textarea></label>
+          <label>Injuries / surgeries<textarea name="injuries" rows="2" placeholder="Back pain, knee surgery…"></textarea></label>
+        </div>
+      </details>
+
+      <h3 class="sub-h">Membership</h3>
+      ${planPickerHTML(plans, plans[0]?.id)}
+      ${plans.length ? `
+      <div class="grid2 fee-grid">
+        <div>
+          <label>Start date<input name="start" type="date" value="${todayISO()}"></label>
+          ${owner ? `<div class="grid2 tight">
+            <label>Plan fee<input name="price" type="number" min="0" step="1"></label>
+            <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${admission}"></label></div>` : ''}
+        </div>
+        <div class="fees" id="fees"></div>
+      </div>
+      <h3 class="sub-h">Payment</h3>
+      ${paymentHTML()}` : '<div id="fees"></div><p id="bal-line"></p>'}
+
+      <label>Notes<textarea name="notes" rows="2" placeholder="Anything the gym should know"></textarea></label>
+      ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The owner will approve this registration before it becomes active.</p>' : ''}
+      <p class="error" id="reg-err" role="alert" hidden></p>
+      <div class="btn-row end">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="reg-save">Register member</button>
+      </div>
+    </form>`);
+
+  const form = body.querySelector('#reg-form');
+  if (plans.length) wireFees(form, { admission });
+
+  // ---- Previous member lookup (same section) ----
+  const prevBox = body.querySelector('#prev-box');
+  const lookup = debounce(async () => {
+    const name = form.full_name.value.trim().replace(/[,()%*\\]/g, ' ').trim();
+    const digits = form.phone.value.replace(/\D/g, '');
+    const section = form.querySelector('[name=section]:checked, [name=section][type=hidden]').value;
+    const ors = [];
+    if (name.length >= 3) ors.push(`full_name.ilike.%${name}%`);
+    if (digits.length >= 4) ors.push(`phone.ilike.%${digits.slice(-7)}%`);
+    if (!ors.length) { prevBox.innerHTML = ''; return; }
+    const { data } = await sb.from('members').select('id, full_name, member_code, phone, active, registration_status')
+      .eq('section', section).or(ors.join(',')).limit(5);
+    if (!data?.length) { prevBox.innerHTML = ''; return; }
+    const { data: st } = await sb.from('member_status').select('member_id, status, days_left, plan_name, end_date').in('member_id', data.map(d => d.id));
+    const stMap = Object.fromEntries((st || []).map(x => [x.member_id, x]));
+    const samePhone = digits.length >= 10 && data.find(d => (d.phone || '').endsWith(digits.slice(-10)));
+    prevBox.innerHTML = `
+      <div class="prev ${samePhone ? 'strong' : ''}">
+        <strong>${samePhone ? `This phone number already belongs to ${esc(samePhone.full_name)}` : 'Already a member? Found in your records:'}</strong>
+        <ul>${data.map(d => {
+          const x = stMap[d.id];
+          return `<li>
+            <span><b>${esc(d.full_name)}</b> <span class="muted small">${esc(d.member_code || '')} · ${esc(d.phone || '')}</span><br>
+              <span class="small">${x ? `${statusPill(x.status, x.days_left)} ${x.plan_name ? `${esc(x.plan_name)}, ends ${fmtDay(x.end_date)}` : ''}` : '<span class="muted">Removed member</span>'}</span></span>
+            <button type="button" class="btn btn-ghost sm" data-renew="${d.id}">Renew this member</button></li>`; }).join('')}</ul>
+      </div>`;
+    prevBox.querySelectorAll('[data-renew]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.dataset.renew;
+      const [{ data: mem }, { data: s }] = await Promise.all([
+        sb.from('members').select('*').eq('id', id).single(),
+        sb.from('member_status').select('*').eq('member_id', id).maybeSingle()]);
+      openRenewal(mem, s || {});
+    }));
+  }, 300);
+  form.full_name.addEventListener('input', lookup);
+  form.phone.addEventListener('input', lookup);
+  form.querySelectorAll('[name=section]').forEach(r => r.addEventListener('change', lookup));
+  form.full_name.addEventListener('blur', () => { form.full_name.value = titleCase(form.full_name.value.trim().replace(/\s+/g, ' ')); });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#reg-err'); err.hidden = true;
+    const f = form.elements;
+    const fail = msg => { err.textContent = msg; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
+    if (!f.full_name.value.trim()) return fail('Enter the member’s name.');
+    if (f.phone.value.replace(/\D/g, '').length < 10) return fail('Enter a full phone number (e.g. 0300 1234567).');
+    const plan = form.querySelector('[name=plan]:checked')?.value || null;
+    if (plans.length && !plan) return fail('Choose a membership plan.');
+
+    await busy(body.querySelector('#reg-save'), 'Saving…', async () => {
+      const args = {
+        p_full_name: titleCase(f.full_name.value.trim()), p_phone: f.phone.value.trim(),
+        p_section: form.querySelector('[name=section]:checked, [name=section][type=hidden]').value,
+        p_date_of_birth: f.dob.value || null,
+        p_emergency_name: f.em_name.value || null, p_emergency_phone: f.em_phone.value || null, p_notes: f.notes.value || null,
+        p_blood_pressure: f.bp.value || null, p_conditions: f.conditions.value || null,
+        p_injuries: f.injuries.value || null, p_medications: f.meds.value || null,
+        p_plan: plan, p_start: f.start?.value || null,
+        p_price: owner && f.price ? Number(f.price.value) : null,
+        p_admission: owner && f.admission ? Number(f.admission.value) : null,
+        p_amount: f.amount ? Number(f.amount.value || 0) : 0,
+        p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
+      };
+      const { data, error } = await sb.rpc('register_member', args);
+      if (error) return fail(errText(error));
+      showReceipt({ ...data, kind: 'register' }, 'Member registered');
+    });
+  });
+}
+
+function showReceipt(r, title) {
+  const b = setModal(`${title} <span class="tick">✓</span>`, `
+    ${receiptHTML(r)}
+    <div class="btn-row end no-print">
+      <button class="btn btn-ghost" id="rc-open">Open member</button>
+      <button class="btn btn-ghost" id="rc-print">Print receipt</button>
+      <button class="btn btn-primary" data-close>Done</button>
+    </div>`);
+  b.querySelector('#rc-print').addEventListener('click', () => window.print());
+  b.querySelector('#rc-open').addEventListener('click', () => openMember(r.member_id));
+  toast(`${r.full_name} · ${r.member_code}`, 'good');
+}
+
+// =====================================================================
+// Renewal (returning or continuing member)
+// =====================================================================
+async function openRenewal(mem, s) {
+  if (!$('modal')) openModal({ title: 'Renew', body: '', wide: true, onClose: loadMembers });
+  let plans = [];
+  try { plans = await loadPlans(true); } catch (e) { setModal(null, `<p class="error">${esc(errText(e))}</p>`); return; }
+  const owner = isOwner();
+  const running = s.end_date && s.days_left >= 0;
+  const start = running ? addDaysISO(s.end_date, 1) : todayISO();
+  const current = plans.find(p => p.name === s.plan_name)?.id || plans[0]?.id;
+
+  const body = setModal(`Renew · ${esc(mem.full_name)}`, `
+    <form id="ren-form" class="form" novalidate>
+      <div class="mem-mini"><span class="avatar sec-${mem.section}">${esc(initials(mem.full_name))}</span>
+        <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${esc(mem.member_code || '')}</span><br>
+        <span class="small">${s.plan_name ? `Last plan: ${esc(s.plan_name)}, ${running ? 'ends' : 'ended'} ${fmtDay(s.end_date)}` : 'No plan yet'}</span>
+        ${Number(s.balance) > 0 ? `<br><span class="small due">Unpaid from last plan: ${money(s.balance)}</span>` : ''}</span></div>
+      ${planPickerHTML(plans, current)}
+      ${plans.length ? `
+      <div class="grid2 fee-grid">
+        <div>
+          <label>Start date<input name="start" type="date" value="${start}"></label>
+          ${running ? `<p class="muted small">Starts the day after the current plan ends, so no days are lost.</p>` : ''}
+          ${owner ? `<label>Plan fee<input name="price" type="number" min="0" step="1"></label>` : ''}
+        </div>
+        <div class="fees" id="fees"></div>
+      </div>
+      <h3 class="sub-h">Payment</h3>
+      ${paymentHTML()}` : ''}
+      <p class="error" id="ren-err" role="alert" hidden></p>
+      <div class="btn-row end">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="ren-save" ${plans.length ? '' : 'disabled'}>Renew membership</button>
+      </div>
+    </form>`);
+  const form = body.querySelector('#ren-form');
+  if (plans.length) wireFees(form, { admission: 0 });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#ren-err'); err.hidden = true;
+    const plan = form.querySelector('[name=plan]:checked')?.value;
+    if (!plan) { err.textContent = 'Choose a plan.'; err.hidden = false; return; }
+    await busy(body.querySelector('#ren-save'), 'Saving…', async () => {
+      const { data, error } = await sb.rpc('renew_member', {
+        p_member: mem.id, p_plan: plan, p_start: form.start.value || null,
+        p_price: owner && form.price ? Number(form.price.value) : null,
+        p_amount: Number(form.amount.value || 0), p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
+      });
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      showReceipt({ ...data, kind: 'renew' }, 'Membership renewed');
+    });
+  });
+}
+
+// =====================================================================
+// Collect an unpaid balance
+// =====================================================================
+function openCollect(mem, s) {
+  const body = setModal(`Collect payment · ${esc(mem.full_name)}`, `
+    <form id="pay-form" class="form" novalidate>
+      <p>Balance due on <strong>${esc(s.plan_name || 'current plan')}</strong>: <b class="due">${money(s.balance)}</b></p>
+      ${paymentHTML()}
+      <p class="error" id="pay-err" role="alert" hidden></p>
+      <div class="btn-row end">
+        <button type="button" class="btn btn-ghost" id="pay-back">Back</button>
+        <button type="submit" class="btn btn-primary" id="pay-save">Save payment</button>
+      </div>
+    </form>`);
+  const form = body.querySelector('#pay-form');
+  form.amount.value = Number(s.balance);
+  body.querySelector('#bal-line').textContent = '';
+  body.querySelector('#pay-back').addEventListener('click', () => openMember(mem.id));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const amt = Number(form.amount.value || 0), err = body.querySelector('#pay-err');
+    if (amt <= 0) { err.textContent = 'Enter the amount received.'; err.hidden = false; return; }
+    await busy(body.querySelector('#pay-save'), 'Saving…', async () => {
+      const { data, error } = await sb.from('payments').insert({
+        gym_id: mem.gym_id, member_id: mem.id, subscription_id: s.subscription_id, amount: amt,
+        method: form.querySelector('[name=method]:checked').value, received_by: ME.user.id, note: 'Balance payment',
+      }).select().single();
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      toast(`${money(amt)} received · Receipt ${data.receipt_no}`, 'good');
+      openMember(mem.id);
+    });
+  });
+}
+
+// =====================================================================
+// Edit member details
+// =====================================================================
+function openEdit(mem) {
+  const owner = isOwner();
+  const body = setModal(`Edit · ${esc(mem.full_name)}`, `
+    <form id="ed-form" class="form" novalidate>
+      <div class="grid2">
+        <label>Full name *<input name="full_name" value="${esc(mem.full_name)}" required></label>
+        <label>Phone<input name="phone" type="tel" value="${esc(mem.phone || '')}"></label>
+        <label>Date of birth<input name="dob" type="date" value="${esc(mem.date_of_birth || '')}"></label>
+        ${owner ? `<label>Section<select name="section">${['gents', 'ladies'].map(s => `<option value="${s}" ${s === mem.section ? 'selected' : ''}>${SECTION_LABEL[s]}</option>`).join('')}</select></label>` : '<span></span>'}
+        <label>Emergency contact<input name="em_name" value="${esc(mem.emergency_contact_name || '')}"></label>
+        <label>Emergency phone<input name="em_phone" type="tel" value="${esc(mem.emergency_contact_phone || '')}"></label>
+      </div>
+      <label>Notes<textarea name="notes" rows="2">${esc(mem.notes || '')}</textarea></label>
+      <p class="error" id="ed-err" role="alert" hidden></p>
+      <div class="btn-row end">
+        <button type="button" class="btn btn-ghost" id="ed-back">Back</button>
+        <button type="submit" class="btn btn-primary" id="ed-save">Save changes</button>
+      </div>
+    </form>`);
+  const form = body.querySelector('#ed-form');
+  body.querySelector('#ed-back').addEventListener('click', () => openMember(mem.id));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#ed-err'); err.hidden = true;
+    const f = form.elements;
+    if (!f.full_name.value.trim()) { err.textContent = 'Enter a name.'; err.hidden = false; return; }
+    const upd = {
+      full_name: titleCase(f.full_name.value.trim()), phone: f.phone.value.trim() || null, date_of_birth: f.dob.value || null,
+      emergency_contact_name: f.em_name.value.trim() || null, emergency_contact_phone: f.em_phone.value.trim() || null, notes: f.notes.value.trim() || null,
+    };
+    if (owner && f.section.value !== mem.section) { upd.section = f.section.value; upd.gender = f.section.value === 'ladies' ? 'female' : 'male'; }
+    await busy(body.querySelector('#ed-save'), 'Saving…', async () => {
+      const { error } = await sb.from('members').update(upd).eq('id', mem.id);
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      toast('Details saved', 'good'); openMember(mem.id);
+    });
+  });
+}
