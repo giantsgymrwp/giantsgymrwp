@@ -231,7 +231,7 @@ async function showScanForm({ img, parsed, scan = null }) {
           <div class="fees" id="fees"></div>
         </div>
         <h3 class="sub-h">Payment ${v('total') ? `<span class="muted small">· total on paper: ${money(v('total'))}</span>` : ''}</h3>
-        ${paymentHTML()}` : '<div id="fees"></div><p id="bal-line"></p>'}
+        ${paymentHTML({ discount: true })}` : '<div id="fees"></div><p id="bal-line"></p>'}
         <div class="grid2">
           <label>Paper ${parsed.kind === 'membership_form' ? 'form' : 'receipt'} no. ${flag('form_no')}<input name="form_no" value="${esc(v('form_no'))}"></label>
           <label>Notes<input name="notes" value="${esc(F.notes?.value || '')}"></label>
@@ -305,7 +305,10 @@ async function showScanForm({ img, parsed, scan = null }) {
     if (plans.length && !plan) return fail('Choose the membership plan that’s ticked on the form.');
     const em = f.emergency.value.trim(), emNum = /\d{7}/.test(em);
     await busy(body.querySelector('#sc-save'), 'Saving…', async () => {
-      const { data, error } = await sb.rpc('register_member', {
+      const pl = (MEM.plans || []).find(p => p.id === plan), price = Number(f.price?.value || pl?.price || 0);
+      const total = price - Math.min(formDiscount(form), price) + (Number(f.admission?.value ?? ME.gymRow?.admission_fee) || 0);
+      const { data, error } = await rpcFees('register_member', {
+        ...(plan ? feeArgs(form, total) : {}),
         p_full_name: titleCase(f.full_name.value.trim()), p_phone: f.phone.value.trim(),
         p_section: form.querySelector('[name=section]:checked, [name=section][type=hidden]').value,
         p_date_of_birth: f.dob.value || null,

@@ -137,11 +137,12 @@ function receiptHTML(r) {
       <div><dt>Section</dt><dd>${SECTION_LABEL[r.section] || ''}</dd></div>
       ${r.plan_name ? `<div><dt>Plan</dt><dd>${esc(r.plan_name)}</dd></div>
       <div><dt>Period</dt><dd>${fmtDay(r.start_date)} – ${fmtDay(r.end_date)}</dd></div>
-      <div><dt>Plan fee</dt><dd>${money(r.price)}</dd></div>
+      <div><dt>Plan fee</dt><dd>${money(Number(r.price) + Number(r.discount || 0))}</dd></div>
+      ${Number(r.discount) ? `<div><dt>Discount</dt><dd>− ${money(r.discount)}</dd></div>` : ''}
       ${Number(r.admission_fee) ? `<div><dt>Admission fee</dt><dd>${money(r.admission_fee)}</dd></div>` : ''}
       <div class="rc-total"><dt>Total</dt><dd>${money(total)}</dd></div>
       <div><dt>Paid${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}</dt><dd>${money(r.paid)}</dd></div>
-      ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
+      ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${fmtDay(r.due_by)})` : ''}</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
     </dl>
     ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the administrator\'s approval.</p>' : ''}
     <p class="rc-foot">Received by ${esc(ME.name || '')} · Thank you for training with us</p>

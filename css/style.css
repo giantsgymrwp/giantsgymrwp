@@ -949,3 +949,11 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 
 /* never let the slid-away page make the screen scroll sideways (tablets, split screen) */
 @media (max-width: 860px) { .shell.menu-on { overflow-x: clip; } html:has(.shell.menu-on), html:has(.shell.menu-on) body { overflow-x: clip; } }
+
+/* Discount + part payment */
+.disc-row, .pay-kind { display: grid; gap: .4rem; margin-bottom: .8rem; }
+.disc-row .lbl, .pay-kind .lbl { font-size: .85rem; color: var(--muted); }
+.disc-other { max-width: 200px; }
+.pay-kind .seg { justify-self: start; }
+.fee-row.disc b { color: var(--green); }
+.due-by { max-width: 320px; }

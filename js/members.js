@@ -2,7 +2,9 @@
 const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null };
 
 const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
-const isOwner = () => isBossRole(ME.role);   // owner or manager: discounts, approvals, plans
+const isOwner = () => isBossRole(ME.role);
+// everything a member still owes (all memberships, once 014 is run)
+const owedOf = s => Math.max(Number(s?.total_owed) || 0, Number(s?.balance) || 0);   // owner or manager: discounts, approvals, plans
 const mySections = () => (ME.role === 'front_desk' && ME.section) ? [ME.section] : ['gents', 'ladies'];
 
 async function loadPlans(force = false) {
@@ -145,7 +147,7 @@ async function openMember(id) {
       <div>
         <div class="muted">${esc(mem.member_code || '')} · ${SECTION_LABEL[mem.section]}${mem.active ? '' : ' · <span class="due">Removed</span>'}</div>
         <div class="mem-status">${statusPill(s.status || 'no_plan', s.days_left)}
-          ${Number(s.balance) > 0 ? `<span class="pill pill-red">Due ${money(s.balance)}</span>` : ''}</div>
+          ${owedOf(s) > 0 ? `<span class="pill pill-red">Due ${money(owedOf(s))}${s.balance_due_date ? ` · by ${fmtDay(s.balance_due_date)}` : ''}</span>` : ''}</div>
       </div>
     </div>
 
@@ -158,7 +160,7 @@ async function openMember(id) {
     ${canWrite() && mem.registration_status !== 'rejected' ? `
     <div class="btn-row wrap">
       <button class="btn btn-primary" id="m-renew">${s.subscription_id ? 'Renew / new plan' : 'Add a plan'}</button>
-      ${Number(s.balance) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(s.balance)}</button>` : ''}
+      ${owedOf(s) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(owedOf(s))}</button>` : ''}
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
       <button class="btn btn-ghost" id="m-edit">Edit details</button>
@@ -252,8 +254,18 @@ function planPickerHTML(plans, selected) {
       <b>${money(p.price)}</b></label>`).join('')}</div>`;
 }
 
-function paymentHTML() {
+function paymentHTML({ discount = false, kind = true } = {}) {
+  const boss = isOwner();
   return `
+    ${discount ? `<div class="disc-row"><span class="lbl">Discount</span>
+      <div class="chips tight" role="radiogroup" aria-label="Discount">${[0, 100, 200, 300].map(d => `
+        <label class="chip"><input type="radio" name="disc" value="${d}" ${d === 0 ? 'checked' : ''}>${d ? 'Rs ' + d : 'None'}</label>`).join('')}
+        ${boss ? `<label class="chip"><input type="radio" name="disc" value="other">Other</label>` : ''}</div>
+      ${boss ? `<input name="disc_other" type="number" min="0" step="50" placeholder="Discount in Rs" class="disc-other" hidden>` : ''}
+    </div>` : ''}
+    ${kind ? `<div class="pay-kind"><span class="lbl">Paying</span>
+      <div class="seg" role="radiogroup" aria-label="Paying"><button type="button" data-paykind="full" aria-selected="true">Full amount</button><button type="button" data-paykind="part" aria-selected="false">Part now, rest later</button></div>
+    </div>` : ''}
     <div class="grid2">
       <label>Amount received<input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
       <div><span class="lbl">Method</span>
@@ -261,15 +273,38 @@ function paymentHTML() {
           <label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div>
       </div>
     </div>
+    <label class="due-by" hidden>Rest to be paid by <span class="muted small">(optional: shows in Fees Due)</span><input name="due_by" type="date" min="${todayISO()}" value="${addDaysISO(todayISO(), 7)}"></label>
     <p class="bal-line" id="bal-line"></p>`;
+}
+// discount chosen in the form (Rs)
+function formDiscount(form) {
+  const v = form.querySelector('[name=disc]:checked')?.value || '0';
+  return v === 'other' ? Math.max(0, Number(form.elements.disc_other?.value || 0)) : Number(v);
 }
 
 // Keeps end date, totals and balance up to date as the form changes
 function wireFees(form, { admission = 0, startFixed = null } = {}) {
   const owner = isOwner();
   const get = n => form.elements[n];
-  let amountTouched = false;
-  get('amount')?.addEventListener('input', () => { amountTouched = true; update(); });
+  let part = false;
+  const setPart = on => {
+    part = on;
+    form.querySelectorAll('[data-paykind]').forEach(b => b.setAttribute('aria-selected', (b.dataset.paykind === 'part') === on));
+    const dueBy = form.querySelector('.due-by'); if (dueBy) dueBy.hidden = !on;
+    if (on) { get('amount').value = ''; get('amount').focus(); }
+    update();
+  };
+  form.querySelectorAll('[data-paykind]').forEach(b => b.addEventListener('click', () => setPart(b.dataset.paykind === 'part')));
+  let curTotal = 0;
+  get('amount')?.addEventListener('input', () => {
+    part = Number(get('amount').value || 0) !== curTotal;   // typing a different amount means part payment
+    form.querySelectorAll('[data-paykind]').forEach(b => b.setAttribute('aria-selected', (b.dataset.paykind === 'part') === part));
+    const d = form.querySelector('.due-by'); if (d) d.hidden = !part;
+    update();
+  });
+  form.querySelectorAll('[name=disc]').forEach(r => r.addEventListener('change', () => {
+    const o = get('disc_other'); if (o) { o.hidden = r.value !== 'other' || !r.checked; if (!o.hidden) o.focus(); }
+  }));
 
   function update() {
     const plan = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value);
@@ -279,22 +314,40 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     if (!owner) { if (get('price')) get('price').value = plan.price; }
     else if (get('price') && (!get('price').dataset.touched)) get('price').value = plan.price;
     const price = Number(get('price')?.value || plan.price);
+    const disc = Math.min(formDiscount(form), price);
     const adm = Number(get('admission')?.value ?? admission) || 0;
-    const total = price + adm;
+    const total = price - disc + adm; curTotal = total;
     out.innerHTML = `
       <div class="fee-row"><span>Ends</span><b>${fmtDay(planEnd(plan, start))}</b></div>
       <div class="fee-row"><span>Plan fee</span><b>${money(price)}</b></div>
+      ${disc ? `<div class="fee-row disc"><span>Discount</span><b>− ${money(disc)}</b></div>` : ''}
       ${adm ? `<div class="fee-row"><span>Admission fee</span><b>${money(adm)}</b></div>` : ''}
       <div class="fee-row total"><span>Total</span><b>${money(total)}</b></div>`;
-    if (!amountTouched && get('amount')) get('amount').value = total;
+    if (!part && get('amount')) get('amount').value = total;
     const paid = Number(get('amount')?.value || 0);
-    form.querySelector('#bal-line').innerHTML = paid < total ? `Balance due: <b class="due">${money(total - paid)}</b>`
-      : paid > total ? `<span class="due">More than the total. Check the amount.</span>` : 'Paid in full';
+    form.querySelector('#bal-line').innerHTML = paid > total ? `<span class="due">More than the total. Check the amount.</span>`
+      : paid < total ? `Paying ${money(paid)} now · <b class="due">${money(total - paid)} left to pay</b>${part && get('due_by')?.value ? ` by ${fmtDay(get('due_by').value)}` : ''}`
+      : '✓ Paid in full';
   }
   form.addEventListener('change', update);
-  form.addEventListener('input', e => { if (e.target.name === 'price' || e.target.name === 'admission') { e.target.dataset.touched = 1; update(); } });
+  form.addEventListener('input', e => { if (['price', 'admission', 'disc_other', 'due_by'].includes(e.target.name)) { if (e.target.name !== 'due_by' && e.target.name !== 'disc_other') e.target.dataset.touched = 1; update(); } });
   update();
   return update;
+}
+
+// Call register / renew; works before 014_part_payment_discount.sql is run (without discount and pay-by date)
+async function rpcFees(name, args) {
+  let r = await sb.rpc(name, args);
+  if (r.error && /function|p_discount|p_due_by|schema cache/i.test(r.error.message) && (args.p_discount != null || args.p_due_by != null)) {
+    const { p_discount, p_due_by, ...rest } = args;
+    if (p_discount) return { error: { message: 'To give discounts here, run 014_part_payment_discount.sql in Supabase first.' } };
+    r = await sb.rpc(name, rest);
+  }
+  return r;
+}
+function feeArgs(form, total) {
+  const paid = Number(form.elements.amount?.value || 0);
+  return { p_discount: formDiscount(form) || 0, p_due_by: paid < total && !form.querySelector('.due-by')?.hidden ? (form.elements.due_by?.value || null) : null };
 }
 
 // =====================================================================
@@ -351,7 +404,7 @@ async function openRegistration() {
         <div class="fees" id="fees"></div>
       </div>
       <h3 class="sub-h">Payment</h3>
-      ${paymentHTML()}` : '<div id="fees"></div><p id="bal-line"></p>'}
+      ${paymentHTML({ discount: true })}` : '<div id="fees"></div><p id="bal-line"></p>'}
 
       <label>Notes<textarea name="notes" rows="2" placeholder="Anything the gym should know"></textarea></label>
       ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The administrator or manager will approve this registration before it becomes active.</p>' : ''}
@@ -364,6 +417,11 @@ async function openRegistration() {
 
   const form = body.querySelector('#reg-form');
   if (plans.length) wireFees(form, { admission });
+  const regTotal = () => {
+    const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value); if (!pl) return 0;
+    const price = Number(form.elements.price?.value || pl.price);
+    return price - Math.min(formDiscount(form), price) + (Number(form.elements.admission?.value ?? admission) || 0);
+  };
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
 
   // ---- Previous member lookup (same section) ----
@@ -429,7 +487,9 @@ async function openRegistration() {
         p_amount: f.amount ? Number(f.amount.value || 0) : 0,
         p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
       };
-      const { data, error } = await sb.rpc('register_member', args);
+      if (plan) Object.assign(args, feeArgs(form, regTotal()));
+      if (args.p_amount > regTotal() && plan) return fail('The amount received is more than the total.');
+      const { data, error } = await rpcFees('register_member', args);
       if (error) return fail(errText(error));
       showReceipt({ ...data, kind: 'register' }, 'Member registered', args.p_phone);
     });
@@ -475,7 +535,7 @@ async function openRenewal(mem, s) {
       <div class="mem-mini"><span class="avatar sec-${mem.section}">${esc(initials(mem.full_name))}</span>
         <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${esc(mem.member_code || '')}</span><br>
         <span class="small">${s.plan_name ? `Last plan: ${esc(s.plan_name)}, ${running ? 'ends' : 'ended'} ${fmtDay(s.end_date)}` : 'No plan yet'}</span>
-        ${Number(s.balance) > 0 ? `<br><span class="small due">Unpaid from last plan: ${money(s.balance)}</span>` : ''}</span></div>
+        ${owedOf(s) > 0 ? `<br><span class="small due">Still owed from before: ${money(owedOf(s))} (collect it separately)</span>` : ''}</span></div>
       <div class="plan-box">${planPickerHTML(offered, current)}</div>
       ${plans.length ? `
       <div class="grid2 fee-grid">
@@ -487,7 +547,7 @@ async function openRenewal(mem, s) {
         <div class="fees" id="fees"></div>
       </div>
       <h3 class="sub-h">Payment</h3>
-      ${paymentHTML()}` : ''}
+      ${paymentHTML({ discount: true })}` : ''}
       <p class="error" id="ren-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
@@ -501,11 +561,15 @@ async function openRenewal(mem, s) {
     const err = body.querySelector('#ren-err'); err.hidden = true;
     const plan = form.querySelector('[name=plan]:checked')?.value;
     if (!plan) { err.textContent = 'Choose a plan.'; err.hidden = false; return; }
+    const pl = (MEM.plans || []).find(p => p.id === plan);
+    const price = Number(form.price?.value || pl?.price || 0), total = price - Math.min(formDiscount(form), price);
+    if (Number(form.amount.value || 0) > total) { err.textContent = 'The amount received is more than the fee.'; err.hidden = false; return; }
     await busy(body.querySelector('#ren-save'), 'Saving…', async () => {
-      const { data, error } = await sb.rpc('renew_member', {
+      const { data, error } = await rpcFees('renew_member', {
         p_member: mem.id, p_plan: plan, p_start: form.start.value || null,
         p_price: owner && form.price ? Number(form.price.value) : null,
         p_amount: Number(form.amount.value || 0), p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
+        ...feeArgs(form, total),
       });
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       showReceipt({ ...data, kind: 'renew' }, 'Membership renewed', mem.phone);
@@ -519,8 +583,11 @@ async function openRenewal(mem, s) {
 function openCollect(mem, s) {
   const body = setModal(`Collect payment · ${esc(mem.full_name)}`, `
     <form id="pay-form" class="form" novalidate>
-      <p>Balance due on <strong>${esc(s.plan_name || 'current plan')}</strong>: <b class="due">${money(s.balance)}</b></p>
-      ${paymentHTML()}
+      ${Number(s.total_owed) > Number(s.balance)
+        ? `<p>Total still owed: <b class="due">${money(s.total_owed)}</b> <span class="muted small">(${money(s.balance)} on ${esc(s.plan_name || 'the current plan')}, the rest from earlier memberships; the oldest is paid off first)</span></p>`
+        : `<p>Balance due on <strong>${esc(s.plan_name || 'current plan')}</strong>: <b class="due">${money(s.balance)}</b></p>`}
+      ${s.balance_due_date ? `<p class="muted small">They said they'd pay by ${fmtDay(s.balance_due_date)}.</p>` : ''}
+      ${paymentHTML({ kind: false })}
       <p class="error" id="pay-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" id="pay-back">Back</button>
@@ -528,20 +595,42 @@ function openCollect(mem, s) {
       </div>
     </form>`);
   const form = body.querySelector('#pay-form');
-  form.amount.value = Number(s.balance);
-  body.querySelector('#bal-line').textContent = '';
+  const owed = Math.max(Number(s.total_owed) || 0, Number(s.balance) || 0);
+  form.amount.value = owed;
+  const line = body.querySelector('#bal-line');
+  const showLeft = () => { const a = Number(form.amount.value || 0); line.innerHTML = a > owed ? '<span class="due">More than what is owed. Check the amount.</span>' : a < owed ? `<b class="due">${money(owed - a)}</b> will still be owed` : '✓ Clears everything owed'; };
+  form.amount.addEventListener('input', showLeft); showLeft();
   body.querySelector('#pay-back').addEventListener('click', () => openMember(mem.id));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const amt = Number(form.amount.value || 0), err = body.querySelector('#pay-err');
     if (amt <= 0) { err.textContent = 'Enter the amount received.'; err.hidden = false; return; }
+    if (amt > owed) { err.textContent = 'That is more than what is owed.'; err.hidden = false; return; }
     await busy(body.querySelector('#pay-save'), 'Saving…', async () => {
-      const { data, error } = await sb.from('payments').insert({
-        gym_id: mem.gym_id, member_id: mem.id, subscription_id: s.subscription_id, amount: amt,
-        method: form.querySelector('[name=method]:checked').value, received_by: ME.user.id, note: 'Balance payment',
-      }).select().single();
-      if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      toast(`${money(amt)} received · Receipt ${data.receipt_no}`, 'good');
+      // pay off the oldest unpaid membership first
+      let parts = [{ sub: s.subscription_id, amt }];
+      if (Number(s.total_owed) > Number(s.balance)) {
+        const [{ data: subs }, { data: pays }] = await Promise.all([
+          sb.from('subscriptions').select('id, price, admission_fee, start_date, cancelled').eq('member_id', mem.id).order('start_date'),
+          sb.from('payments').select('subscription_id, amount').eq('member_id', mem.id)]);
+        const paid = {}; (pays || []).forEach(p => { paid[p.subscription_id] = (paid[p.subscription_id] || 0) + Number(p.amount); });
+        let left = amt; parts = [];
+        for (const x of (subs || []).filter(x => !x.cancelled)) {
+          const due = Number(x.price) + Number(x.admission_fee) - (paid[x.id] || 0);
+          if (due > 0 && left > 0) { const take = Math.min(due, left); parts.push({ sub: x.id, amt: take }); left -= take; }
+        }
+        if (left > 0) parts.push({ sub: s.subscription_id, amt: left });
+      }
+      const method = form.querySelector('[name=method]:checked').value, nos = [];
+      for (const pt of parts) {
+        const { data, error } = await sb.from('payments').insert({
+          gym_id: mem.gym_id, member_id: mem.id, subscription_id: pt.sub, amount: pt.amt,
+          method, received_by: ME.user.id, note: 'Balance payment',
+        }).select().single();
+        if (error) { err.textContent = errText(error); err.hidden = false; return; }
+        nos.push(data.receipt_no);
+      }
+      toast(`${money(amt)} received · Receipt ${nos.join(', ')}`, 'good');
       openMember(mem.id);
     });
   });

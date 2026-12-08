@@ -24,8 +24,9 @@ function planPrice(m) {
   const p = FEES.plans.find(x => x.name === m.plan_name && (!x.section || !m.section || x.section === m.section)) || FEES.plans.find(x => x.name === m.plan_name);
   return p ? Number(p.price) : 0;
 }
+const feeOwed = m => Math.max(Number(m.total_owed) || 0, Number(m.balance) || 0);
 function feeAmount(m, tab) {
-  const bal = Math.max(0, Number(m.balance) || 0);
+  const bal = feeOwed(m);
   return tab === 'balance' ? bal : planPrice(m) + bal;
 }
 
@@ -77,10 +78,11 @@ function feeLists() {
   const out = Object.fromEntries(FEE_TABS.map(([k]) => [k, []]));
   FEES.rows.filter(match).forEach(m => {
     const g = feeGroup(m, t); if (g) out[g].push(m);
-    if (Number(m.balance) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance.push(m);
+    if (feeOwed(m) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance.push(m);
   });
   out.overdue.sort((a, b) => b.days_left - a.days_left);            // most recently ended first
-  out.balance.sort((a, b) => Number(b.balance) - Number(a.balance));
+  // pay-by date passed first, then soonest pay-by date, then biggest amount
+  out.balance.sort((a, b) => (a.balance_due_date || '9999').localeCompare(b.balance_due_date || '9999') || feeOwed(b) - feeOwed(a));
   return out;
 }
 
@@ -119,13 +121,14 @@ function lastReminder(m) {
 
 function feeMessageKey(m) { return FEES.tab === 'balance' ? 'due' : 'fee'; }
 function feeMessage(m) {
-  const fee = planPrice(m), bal = Math.max(0, Number(m.balance) || 0);
-  return waFill(tplText(feeMessageKey(m)), { ...m, fee: fee + bal });
+  const fee = planPrice(m), bal = feeOwed(m);
+  return waFill(tplText(feeMessageKey(m)), { ...m, fee: fee + bal, balance: bal });
 }
 
 function feeCard(m, i = 0) {
   const t = todayISO(), d = m.days_left, tab = FEES.tab, amt = feeAmount(m, tab), num = waNumber(m.phone);
-  const badge = tab === 'balance' ? `<span class="pill pill-red">${money(m.balance)} owed</span>`
+  const badge = tab === 'balance' ? (m.balance_due_date && m.balance_due_date < t ? `<span class="pill pill-red">Pay-by date passed</span>`
+      : m.balance_due_date ? `<span class="pill pill-yellow">Pay by ${fmtDay(m.balance_due_date)}</span>` : `<span class="pill pill-red">${money(feeOwed(m))} owed</span>`)
     : d < 0 ? `<span class="pill pill-red">${-d} day${d === -1 ? '' : 's'} overdue</span>`
     : d === 0 ? '<span class="pill pill-yellow">Due today</span>'
     : `<span class="pill">${d === 1 ? 'Tomorrow' : `In ${d} days`}</span>`;
@@ -142,9 +145,11 @@ function feeCard(m, i = 0) {
     <div class="fee-facts">
       <span><span class="muted">Plan</span> ${esc(m.plan_name || '–')}</span>
       <span><span class="muted">${d < 0 ? 'Ended' : 'Ends'}</span> ${m.end_date ? fmtDay(m.end_date) : '–'}</span>
-      <span><span class="muted">${tab === 'balance' ? 'Owed' : 'Fee'}</span> <b>${amt ? money(amt) : '–'}</b>${tab !== 'balance' && Number(m.balance) > 0 ? ` <span class="muted small">(incl. ${money(m.balance)} owed)</span>` : ''}</span>
+      <span><span class="muted">${tab === 'balance' ? 'Still owed' : 'Fee'}</span> <b class="${tab === 'balance' ? 'due' : ''}">${amt ? money(amt) : '–'}</b>${tab !== 'balance' && feeOwed(m) > 0 ? ` <span class="muted small">(incl. ${money(feeOwed(m))} owed)</span>` : ''}</span>
       <span><span class="muted">Phone</span> ${m.phone ? `<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>` : 'none'}</span>
     </div>
+    ${tab === 'balance' && Number(m.discount) ? `<p class="muted small" style="margin:0">Got a ${money(m.discount)} discount</p>` : ''}
+    ${tab === 'balance' && m.balance_due_date && !promise ? `<p class="fee-promise">Said at the desk they'll pay the rest by <b>${fmtDay(m.balance_due_date)}</b>${m.balance_due_date < t ? ' <span class="due">(passed)</span>' : ''}</p>` : ''}
     ${promise ? `<p class="fee-promise">Said they'll pay on <b>${fmtDay(promise.promise_date)}</b>${promise.promise_date < t ? ' <span class="due">(passed)</span>' : ''}</p>` : ''}
     ${r ? `<p class="fee-last">✓ ${howWord[r.how]} ${when(r.sent_at)} by ${esc(by(r.sent_by))}${r.note ? ` · “${esc(r.note)}”` : ''}</p>` : ''}
     <div class="fee-actions">
@@ -214,7 +219,7 @@ function feeCounts(rows) {
   rows.forEach(m => {
     const g = feeGroup(m); if (g && g in out) out[g]++;
     if (g === 'today' || g === 'week') out.weekAmt += planPrice(m);
-    if (Number(m.balance) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance++;
+    if (feeOwed(m) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance++;
   });
   return out;
 }
