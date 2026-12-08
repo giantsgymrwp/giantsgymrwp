@@ -271,41 +271,56 @@ function revealShell() {
 // Mobile menu: open with the button or a swipe from the left edge;
 // close by tapping outside, swiping it back to the left, or Esc.
 function wireMobileMenu() {
-  const sb_ = $('sidebar'), scrim = $('scrim');
+  const sb_ = $('sidebar'), scrim = $('scrim'), shell = $('shell'), main = document.querySelector('.main');
+  let offTimer;
+  // clip the shrinking page to what is on screen, so it looks like a card with rounded corners
+  const prepare = () => {
+    clearTimeout(offTimer);
+    shell.style.setProperty('--clip-top', scrollY + 'px');
+    shell.style.setProperty('--clip-bot', Math.max(0, main.offsetHeight - scrollY - innerHeight) + 'px');
+    shell.classList.add('menu-on');
+  };
+  const isOpen = () => shell.classList.contains('menu-open');
   const setOpen = open => {
+    if (innerWidth > 860) open = false;
+    if (open) { prepare(); void main.offsetWidth; }
+    shell.classList.toggle('menu-open', open);
     sb_.classList.toggle('open', open); scrim.classList.toggle('on', open);
     $('menu-btn').setAttribute('aria-expanded', open);
+    sb_.toggleAttribute('inert', innerWidth <= 860 && !open);
+    if (!open) offTimer = setTimeout(() => { if (!isOpen()) shell.classList.remove('menu-on'); }, 520);
   };
-  $('menu-btn').addEventListener('click', () => setOpen(!sb_.classList.contains('open')));
+  $('menu-btn').addEventListener('click', () => setOpen(!isOpen()));
   scrim.addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sb_.classList.contains('open') && !$('modal')) setOpen(false); });
-  window.closeMenu = () => setOpen(false);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen() && !$('modal')) setOpen(false); });
+  window.closeMenu = () => { if (isOpen()) setOpen(false); };
+  const fit = () => { if (innerWidth > 860) { shell.classList.remove('menu-open', 'menu-on'); sb_.removeAttribute('inert'); } else if (!isOpen()) sb_.setAttribute('inert', ''); };
+  addEventListener('resize', fit); fit();
 
-  let x0 = null, y0 = 0, dx = 0, mode = null;   // mode: 'close' (dragging the open menu) or 'open' (edge swipe)
-  const W = () => sb_.offsetWidth;
+  // swipe: from the left edge to open, left anywhere to close
+  let x0 = null, y0 = 0, dx = 0, mode = null, moved = false;
+  const W = () => sb_.offsetWidth || 232;
   document.addEventListener('touchstart', e => {
     if (innerWidth > 860 || $('modal')) return;
     const t = e.touches[0];
-    if (sb_.classList.contains('open')) mode = 'close';
+    if (isOpen()) mode = 'close';
     else if (t.clientX < 24) mode = 'open';
     else return;
-    x0 = t.clientX; y0 = t.clientY; dx = 0;
+    x0 = t.clientX; y0 = t.clientY; dx = 0; moved = false;
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (x0 === null) return;
     const t = e.touches[0];
     dx = t.clientX - x0;
-    if (Math.abs(t.clientY - y0) > Math.abs(dx) && Math.abs(dx) < 10) return;   // vertical scroll, leave it
-    sb_.classList.add('dragging');
-    const off = mode === 'close' ? Math.min(0, dx) : Math.min(0, -W() + Math.max(0, dx));
-    sb_.style.transform = `translateX(${off}px)`;
-    scrim.classList.add('on'); scrim.style.opacity = String(1 + off / W());
+    if (!moved && Math.abs(t.clientY - y0) > Math.abs(dx)) { x0 = null; return; }   // vertical scroll, leave it
+    if (!moved) { moved = true; if (mode === 'open') prepare(); shell.classList.add('dragging'); }
+    const p = mode === 'close' ? 1 + Math.min(0, dx) / W() : Math.max(0, Math.min(dx, W())) / W();
+    shell.style.setProperty('--p', p.toFixed(3));
   }, { passive: true });
   document.addEventListener('touchend', () => {
-    if (x0 === null) return;
-    sb_.classList.remove('dragging'); sb_.style.transform = ''; scrim.style.opacity = '';
-    if (mode === 'close') setOpen(!(dx < -50));
-    else setOpen(dx > 50);
+    if (x0 === null || !moved) { x0 = null; return; }
+    shell.classList.remove('dragging'); shell.style.removeProperty('--p');
+    if (mode === 'close') setOpen(!(dx < -50)); else setOpen(dx > 50);
     x0 = null; mode = null;
   });
 }

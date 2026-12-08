@@ -876,3 +876,31 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .switch { position: relative; } .switch input { width: 1px; height: 1px; }
 .foot-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .foot-btns .btn { padding: .6rem .4rem; font-size: .82rem; line-height: 1.2; }
+
+/* ===== Phone menu: "Lift away" — the page shrinks into a card and slides right, the menu is underneath ===== */
+@media (max-width: 860px) {
+  .shell { --p: 0; --slide: min(232px, 70vw); --menu-bg: #050506; }
+  html[data-theme="light"] .shell { --menu-bg: #e2e2da; }
+  .shell.menu-open { --p: 1; }
+  .shell.menu-on { background: var(--menu-bg); }
+  .sidebar, .sidebar.open { position: fixed; left: 0; top: 0; bottom: 0; height: 100%; z-index: 1; width: var(--slide); box-shadow: none; border-right: 0;
+    background: var(--menu-bg); transform: translateX(calc((1 - var(--p)) * -34px)); opacity: var(--p);
+    transition: transform .5s cubic-bezier(.2, .9, .3, 1), opacity .35s; visibility: hidden; }
+  .shell.menu-on .sidebar { visibility: visible; }
+  .shell.enter .sidebar { animation: none; }
+  .main { position: relative; z-index: 2; background: var(--bg); min-height: 100vh;
+    transform: translateX(calc(var(--p) * var(--slide))) scale(calc(1 - var(--p) * .16));
+    transition: transform .5s cubic-bezier(.2, .9, .3, 1), clip-path .5s cubic-bezier(.2, .9, .3, 1), filter .5s; will-change: transform; }
+  .shell.menu-on .main { clip-path: inset(var(--clip-top, 0px) 0 var(--clip-bot, 0px) 0 round calc(var(--p) * 24px));
+    transform-origin: 0 calc(var(--clip-top, 0px) + 50vh);
+    filter: drop-shadow(-12px 0 30px rgba(0, 0, 0, calc(var(--p) * .55))); }
+  html[data-theme="light"] .shell.menu-on .main { filter: drop-shadow(-10px 0 26px rgba(0, 0, 0, calc(var(--p) * .18))); }
+  .shell.dragging .main, .shell.dragging .sidebar { transition: none; }
+  /* tapping the card closes the menu */
+  .scrim { left: calc(var(--slide) - 10px); z-index: 3; background: transparent !important; }
+  /* menu items rise in one after another */
+  .shell.menu-open .nav-item, .shell.menu-open .sidebar-brand, .shell.menu-open .sidebar-foot { animation: lift-in .38s calc(.12s + var(--i, 0) * .035s) cubic-bezier(.2, .9, .3, 1) both; }
+  .shell.menu-open .sidebar-brand { --i: 0; } .shell.menu-open .sidebar-foot { --i: 12; }
+}
+@keyframes lift-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .main, .sidebar { transition-duration: .01s !important; } .shell.menu-open .nav-item { animation: none !important; } }
