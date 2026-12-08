@@ -610,3 +610,36 @@ textarea.urdu { line-height: 2.2; font-size: 1.05rem; text-align: right; }
 .community-btn { width: 100%; justify-content: center; gap: .55rem; margin-top: 1rem; padding: .9rem 1rem; font-size: 1rem; border-radius: 12px; }
 .community-btn svg { width: 22px; height: 22px; }
 .community-btn.done { background: rgba(37, 211, 102, .18); color: #25d366; }
+
+/* ===== Scanning paper forms ===== */
+.btn .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: .2rem; }
+.btn-reset { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.modal.xwide { max-width: 1120px; }
+.scan-start ul.tips { color: var(--muted); margin: .6rem 0 1.2rem; padding-left: 1.2rem; line-height: 1.8; }
+.file-btn { display: inline-flex; align-items: center; cursor: pointer; margin: 0; }
+.scan-progress { display: grid; justify-items: center; gap: .6rem; padding: 2.5rem 0; text-align: center; }
+.scan-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr); gap: 1.25rem; align-items: start; }
+.scan-photo { position: sticky; top: 0; display: grid; gap: .5rem; }
+.scan-photo img { width: 100%; max-height: 70vh; object-fit: contain; background: #fff; border-radius: 12px; cursor: zoom-in; transition: transform .2s; transform-origin: top left; }
+.scan-photo img.zoomed { max-height: none; transform: scale(1.8); cursor: zoom-out; position: relative; z-index: 2; box-shadow: 0 10px 40px rgba(0, 0, 0, .7); }
+.scan-form .legend { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; margin-top: 0; }
+.flag { display: inline-block; font-size: .68rem; font-weight: 700; border-radius: 999px; padding: .05rem .5rem; margin-left: .3rem; vertical-align: 1px; border: 1px solid; }
+.flag-ok { color: var(--green); border-color: rgba(61, 220, 132, .45); }
+.flag-check { color: var(--brand-ink); background: var(--brand); border-color: var(--brand); }
+.flag-missing { color: var(--muted); border-color: var(--border); }
+.scan-form input.f-check { border-color: var(--brand); box-shadow: 0 0 0 1px rgba(255, 230, 0, .35); }
+.scan-form input.f-missing { border-style: dashed; }
+.scan-form input.f-ok { border-color: rgba(61, 220, 132, .45); }
+.send-check { margin-top: .6rem; }
+.scan-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #fff; flex: none; }
+.scan-strip { display: flex; gap: .8rem; flex-wrap: wrap; }
+.scan-card { display: grid; gap: .3rem; width: 140px; text-decoration: none; color: var(--muted); }
+.scan-card img { width: 140px; height: 100px; object-fit: cover; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
+@media (max-width: 860px) {
+  .scan-grid { grid-template-columns: 1fr; }
+  .scan-photo { position: static; }
+  .scan-photo img { max-height: 45vh; }
+  .scan-photo img.zoomed { transform: scale(1.5); }
+  .mem-top .btn-row { width: 100%; }
+  .mem-top .btn-row .btn { flex: 1; justify-content: center; }
+}

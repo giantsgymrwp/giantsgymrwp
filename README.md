@@ -30,3 +30,8 @@ Run `supabase/006_staff_management.sql` in the SQL Editor. Then Staff → Attend
 
 ## WhatsApp
 Run `supabase/007_whatsapp.sql` in the SQL Editor (keeps a log of messages sent).
+
+## Scanning paper receipts / membership forms
+Run `supabase/009_paper_forms.sql` (creates the private `paper-forms` photo storage and the review list).
+Members → Scan paper form. Text is read in the browser (Tesseract, free); unclear fields are flagged,
+and staff can send a form to the administrator to check.

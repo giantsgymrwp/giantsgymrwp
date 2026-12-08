@@ -147,6 +147,9 @@ async function renderStaffDashboard() {
     </div>`;
   }
   if (isBossRole(role)) {
+    const { count: sc } = await sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check');
+    if (sc) setupHint += `<a class="hint hint-link" href="#members" onclick="setTimeout(openScanQueue, 400)">
+      <strong>${sc} paper form${sc === 1 ? '' : 's'} sent to you to check</strong><span>Check now →</span></a>`;
     const { count: lv } = await sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending');
     if (lv) setupHint += `<a class="hint hint-link" href="#staff" onclick="TEAM.tab='leave'">
       <strong>${lv} staff leave request${lv === 1 ? '' : 's'} waiting</strong><span>Review →</span></a>`;

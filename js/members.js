@@ -29,8 +29,11 @@ VIEWS.members = {
           ? `<div class="seg" role="tablist" aria-label="Section">${secs.map(s => `
               <button role="tab" data-sec="${s}" aria-selected="${s === MEM.section}">${SECTION_LABEL[s]} <span class="seg-n" id="n-${s}"></span></button>`).join('')}</div>`
           : `<span class="sec-badge sec-${MEM.section}">${SECTION_LABEL[MEM.section]} section</span>`}
-        ${canWrite() ? `<button class="btn btn-primary" id="new-reg">＋ New registration</button>` : ''}
+        ${canWrite() ? `<span class="btn-row"><button class="btn btn-ghost" id="scan-form">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Scan paper form</button><button class="btn btn-primary" id="new-reg">＋ New registration</button></span>` : ''}
       </div>
+      <div id="scan-hint"></div>
       <div class="mem-tools">
         <input type="search" id="mem-q" placeholder="Search name, phone or member no." value="${esc(MEM.q)}" aria-label="Search members">
         <div class="chips" id="mem-chips" role="group" aria-label="Filter"></div>
@@ -43,6 +46,13 @@ VIEWS.members = {
       loadMembers();
     }));
     $('new-reg')?.addEventListener('click', () => openRegistration());
+    $('scan-form')?.addEventListener('click', openScan);
+    if (isBossRole(ME.role)) sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check').then(({ count }) => {
+      if (count && $('scan-hint')) {
+        $('scan-hint').innerHTML = `<button class="hint hint-link btn-reset" id="scan-queue"><strong>${count} paper form${count === 1 ? '' : 's'} sent to you to check</strong><span>Check now →</span></button>`;
+        $('scan-queue').addEventListener('click', openScanQueue);
+      }
+    });
     $('mem-q').addEventListener('input', debounce(e => { MEM.q = e.target.value; drawList(); }, 150));
     await loadMembers();
   },
@@ -162,6 +172,9 @@ async function openMember(id) {
       <div><dt>Joined</dt><dd>${fmtDay(mem.join_date)}</dd></div>
       <div><dt>WhatsApp community</dt><dd>${invitedAt ? `Invited ${new Date(invitedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '<span class="muted">Not invited yet</span>'}</dd></div>
       <div><dt>Emergency contact</dt><dd>${esc([mem.emergency_contact_name, mem.emergency_contact_phone].filter(Boolean).join(' · ') || '—')}</dd></div>
+      ${mem.father_name ? `<div><dt>Father's name</dt><dd>${esc(mem.father_name)}</dd></div>` : ''}
+      ${mem.cnic ? `<div><dt>CNIC</dt><dd>${esc(mem.cnic)}</dd></div>` : ''}
+      ${mem.address ? `<div class="full"><dt>Address</dt><dd>${esc(mem.address)}</dd></div>` : ''}
       ${mem.notes ? `<div class="full"><dt>Notes</dt><dd>${esc(mem.notes)}</dd></div>` : ''}
     </dl>
 
@@ -180,6 +193,7 @@ async function openMember(id) {
   `);
 
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
+  memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
   body.querySelector('#m-invite')?.addEventListener('click', () => { logCommunityInvite(mem); setTimeout(() => openMember(mem.id), 1500); });
