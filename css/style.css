@@ -1322,3 +1322,19 @@ html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="l
   .rc-phone .rc-swap { margin: 0; width: 30px; height: 30px; }
   .rc-phone .rc-head { font-size: 0; } .rc-phone .rc-head small, .rc-phone .rc-head button { font-size: .78rem; }
 }
+
+/* Notifications must be on: covers the app until allowed */
+.notif-gate { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 1.2rem;
+  background: rgba(5, 5, 5, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ps-fade .25s ease both; }
+.ng-card { width: min(420px, 100%); max-height: calc(100dvh - 2.4rem); overflow: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 1.6rem 1.4rem 1.3rem; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.ng-bell { width: 68px; height: 68px; margin: 0 auto .8rem; border-radius: 50%; display: grid; place-items: center; color: var(--brand-ink, #111);
+  background: linear-gradient(135deg, #ffe600, #ffb800); animation: bell-ring 1.6s 0.4s ease-in-out 2; }
+.ng-card h2 { margin: 0 0 .2rem; }
+.ng-body { text-align: left; margin: 1rem 0 1.2rem; font-size: .95rem; line-height: 1.5; }
+.ng-body p { margin: 0 0 .6rem; }
+.ng-body ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.ng-btns { display: grid; gap: .5rem; }
+.n-device { font-size: .85rem; color: var(--muted); }
+.n-device.ok { color: var(--green); }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-14deg); } 50% { transform: rotate(0); } }

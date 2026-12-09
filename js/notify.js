@@ -29,7 +29,87 @@ function setupTopTools() {
   });
   $('bell-btn').addEventListener('click', e => { e.stopPropagation(); NOTIF.open ? closeNotifs() : openNotifs(); });
   startNotifs();
+  requireNotifPermission();
 }
+
+/* ---------- Notifications must be allowed on every device ----------
+   The app stays covered until this phone / computer allows notifications. */
+const NOTIF_DEVICE = (() => {
+  const ua = navigator.userAgent;
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  return { ios, installed, android: /android/i.test(ua), supported: 'Notification' in window };
+})();
+function notifState() { return NOTIF_DEVICE.supported ? Notification.permission : 'unsupported'; }
+function requireNotifPermission() {
+  const st = notifState();
+  $('notif-gate')?.remove();
+  if (st === 'granted') return;
+  const D = NOTIF_DEVICE;
+  const bellSvg = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+  let body;
+  if (st === 'unsupported' && D.ios && !D.installed) {
+    body = `<p>On iPhone, notifications work only from the installed app.</p>
+      <ol><li>Tap the <b>Share</b> button <span aria-hidden="true">(square with an arrow)</span> in Safari.</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Giants Gym</b> from your home screen, log in and tap <b>Allow</b>.</li></ol>`;
+  } else if (st === 'unsupported') {
+    body = `<p>This browser can’t show notifications. Open the app in <b>Google Chrome</b> (or install it from the login page) and allow notifications.</p>`;
+  } else if (st === 'denied') {
+    body = `<p>Notifications are <b>blocked</b> for this app. Turn them on, then tap <b>Check again</b>.</p>
+      ${D.ios ? `<ol><li>Open the iPhone <b>Settings</b> → <b>Notifications</b>.</li><li>Find <b>Giants Gym</b> and switch on <b>Allow Notifications</b>.</li></ol>`
+      : D.android ? `<ol><li>Tap the <b>⋮</b> menu (or the lock / settings icon beside the web address) → <b>Site settings</b> or <b>App info</b>.</li><li>Tap <b>Notifications</b> and choose <b>Allow</b>.</li></ol>`
+      : `<ol><li>Click the <b>lock / settings icon</b> at the left of the web address.</li><li>Set <b>Notifications</b> to <b>Allow</b>.</li></ol>`}`;
+  } else {
+    body = `<p>Allow notifications so new members, payments to check, tasks and fee reminders reach you on this ${D.android || D.ios ? 'phone' : 'device'}, even when the app is in the background.</p>`;
+  }
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="notif-gate" id="notif-gate" role="dialog" aria-modal="true" aria-labelledby="ng-title">
+      <div class="ng-card">
+        <div class="ng-bell">${bellSvg}</div>
+        <h2 id="ng-title">Turn on notifications</h2>
+        <p class="muted small">Required to use the app on this ${D.android || D.ios ? 'phone' : 'device'}.</p>
+        <div class="ng-body">${body}</div>
+        <div class="ng-btns">
+          ${st === 'default' ? '<button class="btn btn-primary" id="ng-allow">Allow notifications</button>' : ''}
+          ${st === 'denied' ? '<button class="btn btn-primary" id="ng-check">Check again</button>' : ''}
+          <button class="btn btn-ghost" id="ng-logout" type="button">Log out</button>
+        </div>
+      </div>
+    </div>`);
+  $('ng-allow')?.addEventListener('click', async () => {
+    let r = 'default';
+    try { r = await Notification.requestPermission(); } catch (_) {}
+    if (r === 'granted') {
+      setNotifPrefs({ popup: true });
+      testNotif();
+      toast('Notifications on for this device', 'good');
+    }
+    requireNotifPermission();
+  });
+  $('ng-check')?.addEventListener('click', () => {
+    if (notifState() === 'granted') { setNotifPrefs({ popup: true }); requireNotifPermission(); toast('Notifications on', 'good'); }
+    else location.reload();   // some browsers only pick up the change after a reload
+  });
+  $('ng-logout').addEventListener('click', () => logout());
+}
+// If permission is changed while the app is open (e.g. in Settings), react to it
+try { navigator.permissions?.query({ name: 'notifications' }).then(ps => { ps.onchange = () => { if (window.ME?.user) requireNotifPermission(); }; }).catch(() => {}); } catch (_) {}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && window.ME?.user && $('notif-gate')) requireNotifPermission(); });
+
+// Tapped a phone / computer notification: open what it's about
+navigator.serviceWorker?.addEventListener('message', e => {
+  if (e.data?.type !== 'notif-open') return;
+  const n = NOTIF.list.find(x => x.id === e.data.id) || { link: e.data.link, read_at: 1 };
+  goNotif(n);
+});
+function sysNotif(title, opts) {
+  try {
+    if (navigator.serviceWorker?.controller) return navigator.serviceWorker.ready.then(r => r.showNotification(title, opts));
+    new Notification(title, opts).onclick = () => window.focus();
+  } catch (_) {}
+}
+function testNotif() { sysNotif(`${ME.gym?.name || 'Giants Gym'}: notifications are on`, { body: 'You’ll get alerts here on this device.', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'gg-test' }); }
 
 /* ---------- notifications ---------- */
 const NOTIF = { list: [], ok: null, seen: new Set(), first: true, open: false, timer: null };
@@ -105,12 +185,10 @@ function announce(fresh) {
   const b = $('bell-btn'); if (b) { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }
   const n = fresh[0];
   toast(fresh.length > 1 ? `${fresh.length} new notifications` : `${n.title}${n.body ? ': ' + n.body : ''}`, 'good');
-  if (p.popup && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+  if (document.hidden && notifState() === 'granted') {
     fresh.slice(0, 3).forEach(x => {
       try {
-        const opts = { body: x.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: x.id };
-        if (navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(r => r.showNotification(x.title, opts));
-        else new Notification(x.title, opts).onclick = () => { window.focus(); goNotif(x); };
+        sysNotif(x.title, { body: x.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: x.id, data: { link: x.link || '', id: x.id } });
       } catch (_) {}
     });
   }
@@ -135,7 +213,7 @@ function openNotifs() {
       <ul class="notif-list" id="notif-list"></ul>
       <div class="notif-foot">
         <label><input type="checkbox" id="n-sound" ${p.sound ? 'checked' : ''}> Sound</label>
-        <label title="Show a pop-up when the app is in the background"><input type="checkbox" id="n-popup" ${p.popup && 'Notification' in window && Notification.permission === 'granted' ? 'checked' : ''}> Pop-ups on this device</label>
+        <span class="n-device ${notifState() === 'granted' ? 'ok' : ''}">${notifState() === 'granted' ? '✓ On for this device' : 'Off for this device'}</span>
         ${ME.role === 'owner' ? '<a href="#settings" id="n-settings" style="margin-left:auto">Who gets what</a>' : ''}
       </div>
     </div>`);
@@ -154,13 +232,6 @@ function openNotifs() {
     await sb.from('notifications').delete().in('id', ids);
   });
   $('n-sound').addEventListener('change', e => { setNotifPrefs({ sound: e.target.checked }); if (e.target.checked) chime(); });
-  $('n-popup').addEventListener('change', async e => {
-    if (!e.target.checked) return setNotifPrefs({ popup: false });
-    if (!('Notification' in window)) { e.target.checked = false; return toast('This browser can’t show pop-ups. Install the app from the login page.', 'bad'); }
-    const r = await Notification.requestPermission();
-    if (r !== 'granted') { e.target.checked = false; setNotifPrefs({ popup: false }); return toast('Pop-ups are blocked for this site in the phone or browser settings.', 'bad'); }
-    setNotifPrefs({ popup: true }); toast('Pop-ups on for this device', 'good');
-  });
   $('n-settings')?.addEventListener('click', () => { closeNotifs(); SETTINGS_JUMP = 'notif'; });
   setTimeout(() => document.addEventListener('click', outsideNotif), 0);
   document.addEventListener('keydown', escNotif);
