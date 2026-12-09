@@ -20,12 +20,42 @@ const NAV = [
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(1); return d; }
 
+// Menu icons (simple line icons) and groups
+const NAV_ICON = {
+  members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  fees: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3"/>',
+  payments: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  whatsapp: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5Z"/>',
+  attendance: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  inventory: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
+  mywork: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/>',
+  plans: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 12v4"/>',
+  analysis: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+};
+const NAV_GROUPS = [
+  ['Front desk', ['members', 'fees', 'payments', 'whatsapp', 'attendance']],
+  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts']],
+  ['Manage', ['plans', 'staff', 'analysis', 'settings']],
+];
+const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
+
 function renderNav(role) {
-  $('nav').innerHTML = NAV.filter(n => n.roles.includes(role) && !n.logo).map((n, i) => `
-    <a style="--i:${i}" href="#${n.id}" data-view="${n.id}" class="nav-item ${n.ready ? '' : 'disabled'}"
-       ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
-      <span>${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
-    </a>`).join('');
+  let i = 0;
+  const mine = NAV.filter(n => n.roles.includes(role) && !n.logo);
+  $('nav').innerHTML = NAV_GROUPS.map(([title, ids]) => {
+    const items = ids.map(id => mine.find(n => n.id === id)).filter(Boolean)
+      .sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0));
+    if (!items.length) return '';
+    return `<div class="nav-group"><span class="nav-title" style="--i:${i++}">${title}</span>${items.map(n => `
+      <a style="--i:${i++}" href="#${n.id}" data-view="${n.id}" class="nav-item ${n.ready ? '' : 'disabled'}"
+         ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
+        ${navIcon(n.id)}<span class="nav-label">${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
+      </a>`).join('')}</div>`;
+  }).join('');
   if (!$('nav').dataset.wired) {
     $('nav').dataset.wired = 1;
     $('nav').addEventListener('click', e => {
@@ -354,6 +384,7 @@ function setupShell(me) {
     $('me-role').textContent = 'No access';
     $('nav').innerHTML = '';
   }
+  const av = $('me-avatar'); if (av) av.textContent = initials($('me-name').textContent || '?');
 }
 
 // Receptionist outside their section's hours

@@ -54,13 +54,16 @@
       </a>
       <nav id="nav"></nav>
       <div class="sidebar-foot">
-        <div class="me">
-          <strong id="me-name"></strong>
-          <span class="badge" id="me-role"></span>
+        <div class="me-card">
+          <span class="me-avatar" id="me-avatar" aria-hidden="true"></span>
+          <div class="me">
+            <strong id="me-name"></strong>
+            <span class="badge" id="me-role"></span>
+          </div>
         </div>
         <div class="foot-btns">
-          <button class="btn btn-ghost" type="button" id="pw-btn">Change password</button>
-          <button class="btn btn-ghost" type="button" onclick="logout()">Log out</button>
+          <button class="btn btn-ghost" type="button" id="pw-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Password</button>
+          <button class="btn btn-ghost" type="button" onclick="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</button>
         </div>
       </div>
     </aside>
