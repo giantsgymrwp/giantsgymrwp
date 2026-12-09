@@ -128,8 +128,8 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 .logo-wrap .login-logo { position: relative; z-index: 2; display: block; animation: ps-drop .6s cubic-bezier(.5, 0, .75, 0) both; }
 @keyframes ps-drop { 0% { transform: translateY(-55vh) scale(1.7); opacity: 0 } 70% { opacity: 1 } 100% { transform: none } }
 .shock { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--brand); opacity: 0; z-index: 1; pointer-events: none; }
-.shock.s1 { animation: ps-shock .9s .58s ease-out both; }
-.shock.s2 { animation: ps-shock 1.1s .7s ease-out both; border-width: 2px; }
+.shock.s1 { animation: ps-shock .9s .58s ease-out forwards; }
+.shock.s2 { animation: ps-shock 1.1s .7s ease-out forwards; border-width: 2px; }
 @keyframes ps-shock { 0% { transform: scale(1); opacity: .9 } 100% { transform: scale(3.4); opacity: 0 } }
 .orbit { position: absolute; inset: -12px; border-radius: 50%; border: 2px dashed rgba(255, 230, 0, .55); z-index: 1; animation: ps-fade .4s 1.1s both, ps-spin 14s linear infinite; }
 .glow { position: absolute; inset: -6px; border-radius: 50%; box-shadow: 0 0 34px 6px rgba(255, 230, 0, .35); animation: ps-fade .4s 1s both, ps-pulse 2.4s 1.4s ease-in-out infinite; }
