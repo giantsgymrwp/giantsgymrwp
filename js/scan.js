@@ -229,11 +229,23 @@ async function showScanForm({ img, parsed, scan = null }) {
         <label>Address ${flag('address')}<input name="address" value="${esc(v('address'))}" class="f-${F.address?.flag || 'missing'}"></label>
         <div id="sc-prev" aria-live="polite"></div>
 
-        <h3 class="sub-h">Membership ${v('duration') ? `<span class="muted small">· written: “${esc(v('duration'))}”</span>` : ''}</h3>
-        <div class="plan-box">${planPickerHTML(plansFor(sec, plans), planId)}</div>
+        <section class="md-card">
+          <h3 class="sub-h">Membership details</h3>
+          <div class="grid2">
+            <label>Gym receipt no. ${flag('form_no')}<input name="form_no" inputmode="numeric" value="${esc(v('form_no'))}" class="f-${F.form_no?.flag || 'missing'}"></label>
+            <label>Date of start ${flag('date')}<input name="start" type="date" value="${esc(v('date') || todayISO())}" class="f-${F.date?.flag || 'missing'}"></label>
+            <label>Name<input id="md-name" readonly tabindex="-1" placeholder="from the details above"></label>
+            <label>Contact<input id="md-phone" readonly tabindex="-1" placeholder="from the details above"></label>
+          </div>
+          <span class="lbl">Membership plan ${v('duration') ? `<span class="muted small">· written on the form: “${esc(v('duration'))}”</span>` : ''}</span>
+          <div class="plan-box">${planPickerHTML(plansFor(sec, plans), planId)}</div>
+          ${plans.length ? `<div class="grid2">
+            <label>Duration<input id="md-duration" readonly tabindex="-1"></label>
+            <div><span class="lbl">Mode of payment</span>${methodChipsHTML()}</div>
+          </div>` : ''}
+        </section>
         ${plans.length ? `<div class="grid2 fee-grid">
           <div>
-            <label>Start date ${flag('date')}<input name="start" type="date" value="${esc(v('date') || todayISO())}" class="f-${F.date?.flag || 'missing'}"></label>
             ${boss ? `<div class="grid2 tight"><label>Plan fee<input name="price" type="number" min="0" step="1"></label>
               <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${Number(ME.gymRow?.admission_fee || 0)}"></label></div>` : ''}
             ${waiveAdmHTML(Number(ME.gymRow?.admission_fee || 0))}
@@ -241,11 +253,8 @@ async function showScanForm({ img, parsed, scan = null }) {
           <div class="fees" id="fees"></div>
         </div>
         <h3 class="sub-h">Payment ${v('total') ? `<span class="muted small">· total on paper: ${money(v('total'))}</span>` : ''}</h3>
-        ${paymentHTML({ discount: true })}` : '<div id="fees"></div><p id="bal-line"></p>'}
-        <div class="grid2">
-          <label>Paper ${parsed.kind === 'membership_form' ? 'form' : 'receipt'} no. ${flag('form_no')}<input name="form_no" value="${esc(v('form_no'))}"></label>
-          <label>Notes<input name="notes" value="${esc(F.notes?.value || '')}"></label>
-        </div>
+        ${paymentHTML({ discount: true, method: false })}` : '<div id="fees"></div><p id="bal-line"></p>'}
+        <label>Notes<input name="notes" value="${esc(F.notes?.value || '')}"></label>
         <div class="send-check" id="sc-note-box" hidden>
           <label>What should the administrator check?<textarea name="note" rows="2" placeholder="e.g. can't read the phone number, plan not ticked"></textarea></label>
         </div>
@@ -260,6 +269,7 @@ async function showScanForm({ img, parsed, scan = null }) {
   $('modal').querySelector('.modal').classList.add('xwide');
   const form = body.querySelector('#sc-form');
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
+  wireMdMirror(form);
   makeZoomable(body.querySelector('#sc-frame'));
   if (plans.length) {
     wireFees(form, { admission: Number(ME.gymRow?.admission_fee || 0) });

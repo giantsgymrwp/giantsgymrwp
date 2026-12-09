@@ -498,6 +498,19 @@ async function openWaivers() {
   b.querySelectorAll('[data-openm]').forEach(x => x.addEventListener('click', () => openMember(x.dataset.openm)));
 }
 
+// Membership details: name, contact and duration follow what's typed / picked elsewhere in the form
+function wireMdMirror(form) {
+  const q = sel => form.querySelector(sel);
+  const mirror = () => {
+    if (q('#md-name')) q('#md-name').value = titleCase(form.full_name.value.trim());
+    if (q('#md-phone')) q('#md-phone').value = form.phone.value.trim();
+    const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value), d = q('#md-duration');
+    const st = form.start?.value || todayISO();
+    if (d) d.value = pl ? `${planLength(pl)} · ${fmtDay(st)} – ${fmtDay(planEnd(pl, st))}` : '';
+  };
+  form.addEventListener('input', mirror); form.addEventListener('change', mirror); mirror();
+}
+
 // Gym's own paper receipt number: its own column (021) or, before that is run, in the notes
 async function savePaperNo(memberId, no, notes) {
   const { error } = await sb.from('members').update({ paper_receipt_no: no }).eq('id', memberId);
@@ -629,13 +642,7 @@ async function openRegistration() {
     return price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(form.elements.admission?.value ?? admission) || 0));
   };
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
-  const mirror = () => {
-    $('md-name').value = titleCase(form.full_name.value.trim());
-    $('md-phone').value = form.phone.value.trim();
-    const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value), d = $('md-duration');
-    if (d) d.value = pl ? `${planLength(pl)} · ${fmtDay(form.start.value || todayISO())} – ${fmtDay(planEnd(pl, form.start.value || todayISO()))}` : '';
-  };
-  form.addEventListener('input', mirror); form.addEventListener('change', mirror); mirror();
+  wireMdMirror(form);
 
   // ---- Previous member lookup (same section) ----
   const prevBox = body.querySelector('#prev-box');
