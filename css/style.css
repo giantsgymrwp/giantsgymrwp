@@ -1338,3 +1338,12 @@ html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="l
 .n-device { font-size: .85rem; color: var(--muted); }
 .n-device.ok { color: var(--green); }
 @keyframes bell-ring { 0%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-14deg); } 50% { transform: rotate(0); } }
+
+/* Day pass: Gents / Ladies */
+.daypass-btn .dp-sec { font-size: .68em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-left: .45rem; padding: .1rem .4rem; border-radius: 6px; background: rgba(0, 0, 0, .14); vertical-align: middle; }
+.dp-seg { margin-bottom: .2rem; }
+.dp-seg small { opacity: .75; font-weight: 600; margin-left: .25rem; }
+.dp-prices { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; }
+.dp-prices label { display: grid; gap: .25rem; font-size: .85rem; flex: 1 1 120px; }
+.dp-prices .hint { flex-basis: 100%; }
+.dp-lbl { display: inline-flex; align-items: center; gap: .4rem; }

@@ -628,30 +628,50 @@ async function uploadPhoto(file, folder) {
 }
 
 /* ======================= Day pass (quick sale from the big yellow button) ======================= */
-const dayPassPrice = () => Number(ME.gymRow?.day_pass_price || 0);
-function dayPassBtn(extra = '') {
+// Gents and Ladies each have their own day pass price (026_day_pass_sections.sql).
+// Receptionists sell for their own section; the administrator / manager pick one (remembered).
+function dayPassPrice(sec = dayPassSec()) {
+  const g = ME.gymRow || {};
+  const v = sec === 'ladies' && g.day_pass_price_ladies != null ? g.day_pass_price_ladies : g.day_pass_price;
+  return Number(v || 0);
+}
+function dayPassSec() {
+  if (!isBossRole(ME.role)) return ME.section === 'ladies' ? 'ladies' : 'gents';
+  try { const v = localStorage.getItem('gg-dp-sec'); if (v === 'gents' || v === 'ladies') return v; } catch (_) {}
+  return (typeof MEM !== 'undefined' && MEM.section) || 'gents';
+}
+function setDayPassSec(sec) { try { localStorage.setItem('gg-dp-sec', sec); } catch (_) {} }
+function dayPassBtn(extra = '', sec = dayPassSec()) {
+  const price = dayPassPrice(sec), boss = isBossRole(ME.role);
   return `<button type="button" class="btn daypass-btn ${extra}" data-daypass>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 5v14" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2.5"/></svg>
-    <span>Day pass${dayPassPrice() ? ` <b>${money(dayPassPrice())}</b>` : ''}</span></button>`;
+    <span>Day pass${boss || extra.includes('static') ? `<small class="dp-sec">${SECTION_LABEL[sec]}</small>` : ''}${price ? ` <b>${money(price)}</b>` : ''}</span></button>`;
+}
+function redrawDayPassBtns() {
+  document.querySelectorAll('[data-daypass]').forEach(b => {
+    const extra = [...b.classList].filter(c => !['btn', 'daypass-btn'].includes(c)).join(' ');
+    b.outerHTML = dayPassBtn(extra);
+  });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-daypass]')) openDayPass(); });
 
 function openDayPass() {
-  const boss = isBossRole(ME.role), price = dayPassPrice();
-  const secs = boss ? ['gents', 'ladies'] : [ME.section].filter(Boolean);
+  const boss = isBossRole(ME.role);
+  let sec = dayPassSec(), price = dayPassPrice(sec);
   const body = openModal({ title: 'Day pass', body: `
     <form id="dp-form" class="form daypass-form" novalidate autocomplete="off">
       <div class="dp-head">
-        <div class="dp-ticket">${dayPassBtn('static').replace('data-daypass', '')}</div>
+        <div class="dp-ticket">${dayPassBtn('static', sec).replace('data-daypass', '')}</div>
         <p class="muted small">For a visitor training just for today. Saved in Payments → Other income${price ? '' : boss ? '. Set the usual price in Plans & Fees' : ''}.</p>
       </div>
+      ${boss ? `<div class="seg dp-seg" role="radiogroup" aria-label="Section">${['gents', 'ladies'].map(s2 => `<label><input type="radio" name="sec" value="${s2}" ${s2 === sec ? 'checked' : ''}><span>${SECTION_LABEL[s2]} <small>${dayPassPrice(s2) ? money(dayPassPrice(s2)) : 'no price'}</small></span></label>`).join('')}</div>`
+        : `<input type="hidden" name="sec" value="${sec}">`}
       <div class="grid2">
         <label>Visitor’s name<input name="name" maxlength="80" placeholder="e.g. Ali Raza"></label>
         <label>Phone <span class="muted small">(for a WhatsApp receipt)</span><input name="phone" type="tel" maxlength="20" placeholder="0300 1234567"></label>
       </div>
       <div class="grid2">
-        ${secs.length > 1 ? `<div><span class="lbl">Section</span><div class="chips tight">${secs.map((s, i) => `<label class="chip"><input type="radio" name="sec" value="${s}" ${i === 0 ? 'checked' : ''}>${SECTION_LABEL[s]}</label>`).join('')}</div></div>`
-          : `<input type="hidden" name="sec" value="${secs[0] || ''}"><div><span class="lbl">Section</span><p style="margin:.3rem 0">${SECTION_LABEL[secs[0]] || '–'}</p></div>`}
+        ${boss ? '' : `<div><span class="lbl">Section</span><p style="margin:.3rem 0">${SECTION_LABEL[sec]}</p></div>`}
         <div><span class="lbl">How many people</span><div class="qty"><button type="button" data-q="-1" aria-label="Fewer">−</button><input name="qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" data-q="1" aria-label="More">+</button></div></div>
       </div>
       <label>Amount *<input name="amount" type="number" min="1" step="1" inputmode="numeric" value="${price || ''}" ${!boss && price ? 'readonly' : ''}>
@@ -663,6 +683,13 @@ function openDayPass() {
     </form>` });
   const f = body.querySelector('#dp-form');
   const setQty = q => { q = Math.max(1, Math.min(20, q || 1)); f.qty.value = q; if (price) f.amount.value = price * q; };
+  // Administrator / manager: switch between Gents and Ladies
+  f.querySelectorAll('.dp-seg input').forEach(r => r.addEventListener('change', () => {
+    sec = r.value; price = dayPassPrice(sec); setDayPassSec(sec);
+    f.querySelector('.dp-ticket').innerHTML = dayPassBtn('static', sec).replace('data-daypass', '');
+    if (price) setQty(Number(f.qty.value)); else f.amount.value = '';
+    redrawDayPassBtns();
+  }));
   body.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => setQty(Number(f.qty.value) + Number(b.dataset.q))));
   f.qty.addEventListener('input', () => setQty(Number(f.qty.value)));
   f.querySelectorAll('[name=method]').forEach(r => r.addEventListener('change', () => { f.querySelector('.dp-ref').hidden = f.method.value === 'cash'; }));
@@ -672,7 +699,6 @@ function openDayPass() {
     e.preventDefault();
     const amt = Number(f.amount.value || 0), qty = Number(f.qty.value || 1), name = f.name.value.trim(), phone = f.phone.value.trim();
     if (amt <= 0) return toast('Enter the amount', 'bad');
-    const sec = (f.querySelector('[name=sec]:checked') || f.sec)?.value || null;
     await busy($('dp-save'), 'Saving…', async () => {
       const row = { kind: 'day_pass', description: `Day pass${qty > 1 ? ' ×' + qty : ''}${name ? ' · ' + name : ''}`, amount: amt, method: f.method.value,
         section: sec, txn_ref: f.ref.value.trim() || null, received_by: ME.user.id, visitor_name: name || null, visitor_phone: phone || null };
@@ -691,10 +717,12 @@ function openDayPass() {
 // "3 sold today" under the dashboard button
 async function refreshDayPassCount() {
   const el = $('dp-today'); if (!el) return;
-  let q = sb.from('sales').select('amount, description').eq('kind', 'day_pass').gte('sold_at', dayStart(todayISO()));
+  let q = sb.from('sales').select('amount, description, section').eq('kind', 'day_pass').gte('sold_at', dayStart(todayISO()));
   if (!isBossRole(ME.role)) q = q.eq('received_by', ME.user.id);
   const { data, error } = await q;
   if (error) { el.textContent = ''; return; }
-  const n = data.reduce((t, x) => t + (Number((x.description || '').match(/×(\d+)/)?.[1]) || 1), 0);
-  el.textContent = n ? `${n} day pass${n === 1 ? '' : 'es'} today · ${money(data.reduce((t, x) => t + Number(x.amount), 0))}` : 'None sold today yet';
+  const cnt = list => list.reduce((t, x) => t + (Number((x.description || '').match(/×(\d+)/)?.[1]) || 1), 0);
+  const n = cnt(data);
+  const split = isBossRole(ME.role) && n ? ` (Gents ${cnt(data.filter(x => x.section !== 'ladies'))} · Ladies ${cnt(data.filter(x => x.section === 'ladies'))})` : '';
+  el.textContent = n ? `${n} day pass${n === 1 ? '' : 'es'} today${split} · ${money(data.reduce((t, x) => t + Number(x.amount), 0))}` : 'None sold today yet';
 }

@@ -42,9 +42,11 @@ VIEWS.plans = {
         </div>
         <div class="panel">
           <h2>Day pass</h2>
-          <p class="muted small">Price for one visitor training for one day. Receptionists sell it from the yellow <b>Day pass</b> button; it shows in Payments → Other income.</p>
-          ${'day_pass_price' in (gym || {}) ? `<form id="dp-price-form" class="inline-form">
-            <input name="fee" type="number" min="0" step="50" value="${Number(gym.day_pass_price || 0)}" aria-label="Day pass price">
+          <p class="muted small">Price for one visitor training for one day. Each receptionist sells their own section’s day pass from the yellow <b>Day pass</b> button; it shows in Payments → Other income.</p>
+          ${'day_pass_price' in (gym || {}) ? `<form id="dp-price-form" class="dp-prices">
+            <label><span class="dp-lbl"><span class="sec-dot sec-gents"></span> Gents</span><input name="fee" type="number" min="0" step="50" value="${Number(gym.day_pass_price || 0)}" aria-label="Gents day pass price"></label>
+            ${'day_pass_price_ladies' in gym ? `<label><span class="dp-lbl"><span class="sec-dot sec-ladies"></span> Ladies</span><input name="fee_l" type="number" min="0" step="50" value="${Number(gym.day_pass_price_ladies ?? gym.day_pass_price ?? 0)}" aria-label="Ladies day pass price"></label>`
+              : '<p class="hint small">Run <b>026_day_pass_sections.sql</b> in Supabase to set a separate Ladies price.</p>'}
             <button class="btn btn-primary sm" id="dp-price-save">Save</button>
           </form>` : '<p class="hint small">Run <b>016_day_pass.sql</b> in Supabase to set the price here.</p>'}
         </div>
@@ -64,10 +66,11 @@ VIEWS.plans = {
     el.querySelector('#dp-price-form')?.addEventListener('submit', async e => {
       e.preventDefault();
       await busy(el.querySelector('#dp-price-save'), 'Saving…', async () => {
-        const v = Number(e.target.fee.value || 0);
-        const { error } = await sb.from('gyms').update({ day_pass_price: v }).eq('id', ME.gym.id);
+        const upd = { day_pass_price: Number(e.target.fee.value || 0) };
+        if (e.target.fee_l) upd.day_pass_price_ladies = Number(e.target.fee_l.value || 0);
+        const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
         if (error) return toast(errText(error), 'bad');
-        ME.gymRow.day_pass_price = v; toast('Day pass price saved', 'good');
+        Object.assign(ME.gymRow, upd); toast('Day pass prices saved', 'good');
       });
     });
   },
