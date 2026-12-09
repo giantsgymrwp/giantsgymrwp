@@ -188,6 +188,8 @@ async function renderStaffDashboard() {
 
   // Things someone should act on
   const att = [];
+  const oneName = rows.filter(m => singleName(m.full_name));
+  if (oneName.length) att.push([`${oneName.length} member${oneName.length === 1 ? ' has' : 's have'} only one name: add the full name (${oneName.slice(0, 2).map(m => m.full_name).join(', ')}${oneName.length > 2 ? ' +' + (oneName.length - 2) : ''})`, '#members', "MEM.filter='onename'"]);
   const needDetails = rows.filter(m => m.details_pending);
   if (needDetails.length) att.push([`${needDetails.length} member${needDetails.length === 1 ? '' : 's'} need${needDetails.length === 1 ? 's' : ''} details filled in: ${needDetails.slice(0, 2).map(m => m.full_name).join(', ')}${needDetails.length > 2 ? ' +' + (needDetails.length - 2) : ''}`, '#members', "MEM.filter='incomplete'"]);
   if (waivers?.count) att.push([`${waivers.count} admission fee switch-off${waivers.count === 1 ? '' : 's'} to approve`, '#dashboard', 'event.preventDefault();openWaivers()']);

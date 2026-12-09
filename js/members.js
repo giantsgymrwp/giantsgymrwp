@@ -5,6 +5,18 @@ const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
 const isOwner = () => isBossRole(ME.role);
 // everything a member still owes (all memberships, once 014 is run)
 const owedOf = s => Math.max(Number(s?.total_owed) || 0, Number(s?.balance) || 0);   // owner or manager: discounts, approvals, plans
+// A full name has at least two words (first and last name)
+const singleName = n => (n || '').trim().split(/\s+/).filter(Boolean).length < 2;
+// Under a name box: warn while typing; on save, a one-word name is stopped unless ticked as really one name
+function wireFullName(form, input) {
+  if (!input) return () => true;
+  input.insertAdjacentHTML('afterend', `<div class="name-warn" hidden><span>⚠ Write the full name (first and last name).</span>
+    <label class="check small"><input type="checkbox" class="one-name-ok"> This person really has only one name</label></div>`);
+  const box = input.nextElementSibling;
+  const upd = () => { box.hidden = !input.value.trim() || !singleName(input.value); input.classList.toggle('f-check', !box.hidden); };
+  input.addEventListener('input', upd); input.addEventListener('blur', upd); upd();
+  return () => !singleName(input.value) || box.querySelector('.one-name-ok').checked;
+}
 const mySections = () => (ME.role === 'front_desk' && ME.section) ? [ME.section] : ['gents', 'ladies'];
 
 async function loadPlans(force = false) {
@@ -204,14 +216,15 @@ const FILTERS = [
   ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
   ['pending', 'Awaiting approval', r => r.status === 'pending'],
   ['incomplete', 'Needs details', r => r.details_pending && r.status !== 'removed'],
+  ['onename', 'Full name missing', r => singleName(r.full_name) && r.status !== 'removed'],
   ['removed', 'Removed', r => r.status === 'removed'],
 ];
 
 function drawList() {
   const list = $('mem-list'); if (!list) return;
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(fn).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete)).map(([id, label]) =>
-    `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
+    `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
   const rows = filteredMembers();
@@ -232,7 +245,7 @@ function drawList() {
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong><br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}</span></span></div></td>
+              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}</span></span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
@@ -282,6 +295,10 @@ async function openMember(id) {
         <span class="btn-row"><button class="btn btn-primary" id="m-approve">Approve</button><button class="btn btn-ghost" id="m-reject">Reject</button></span>
       </div>` : ''}
 
+    ${singleName(mem.full_name) && mem.active ? `<div class="approve-bar details-bar">
+        <span><strong>Only one name</strong><br><span class="muted small">Add the member’s full name (first and last name).</span></span>
+        ${ME.role === 'owner' ? '<span class="btn-row"><button class="btn btn-primary" id="m-fullname">Add full name</button></span>' : '<span class="muted small">The administrator can change it.</span>'}
+      </div>` : ''}
     ${mem.details_pending ? `<div class="approve-bar details-bar">
         <span><strong>Details still to fill in</strong><br><span class="muted small">Missing: ${[!mem.phone && 'phone', !s.subscription_id && 'membership plan', !mem.date_of_birth && 'date of birth', !mem.emergency_contact_phone && 'emergency contact'].filter(Boolean).join(', ') || 'nothing important'}. Use <b>Edit details</b> and <b>Add a plan</b>.</span></span>
         <span class="btn-row">${ME.role === 'owner' ? '<button class="btn btn-primary" id="m-fill">Fill in details</button><button class="btn btn-ghost" id="m-complete">Mark complete</button>' : '<span class="muted small">The administrator fills these in.</span>'}</span>
@@ -358,6 +375,7 @@ async function openMember(id) {
   body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
   body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
   body.querySelector('#m-fill')?.addEventListener('click', () => openEdit(mem));
+  body.querySelector('#m-fullname')?.addEventListener('click', () => { openEdit(mem); setTimeout(() => { const i = document.querySelector('#ed-form [name=full_name]'); i?.focus(); i?.select(); }, 50); });
   body.querySelector('#m-complete')?.addEventListener('click', e => busy(e.currentTarget, '…', async () => {
     const { error } = await sb.from('members').update({ details_pending: false }).eq('id', mem.id);
     if (error) return toast(errText(error), 'bad');
@@ -833,6 +851,7 @@ async function openRegistration() {
 
   const form = body.querySelector('#reg-form');
   if (plans.length) wireFees(form, { admission });
+  const fullNameOk = wireFullName(form, form.full_name);
   const nameOnly = () => !!form.elements.name_only?.checked;
   form.elements.name_only?.addEventListener('change', () => {
     form.querySelectorAll('.reg-rest').forEach(x => { x.hidden = nameOnly(); });
@@ -892,6 +911,7 @@ async function openRegistration() {
     const f = form.elements;
     const fail = msg => { err.textContent = msg; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
     if (!f.full_name.value.trim()) return fail('Enter the member’s name.');
+    if (!fullNameOk()) { f.full_name.focus(); return fail('Write the member’s full name (first and last name), or tick “only one name”.'); }
     if (nameOnly()) {
       await busy(body.querySelector('#reg-save'), 'Saving…', async () => {
         const { data, error } = await sb.rpc('register_member', { p_full_name: titleCase(f.full_name.value.trim()), p_phone: null,
@@ -1112,12 +1132,14 @@ function openEdit(mem) {
       </div>
     </form>`);
   const form = body.querySelector('#ed-form');
+  const fullNameOk = wireFullName(form, form.full_name);
   body.querySelector('#ed-back').addEventListener('click', () => openMember(mem.id));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const err = body.querySelector('#ed-err'); err.hidden = true;
     const f = form.elements;
     if (!f.full_name.value.trim()) { err.textContent = 'Enter a name.'; err.hidden = false; return; }
+    if (!fullNameOk()) { err.textContent = 'Write the full name (first and last name), or tick “only one name”.'; err.hidden = false; return; }
     const upd = {
       full_name: titleCase(f.full_name.value.trim()), phone: f.phone.value.trim() || null, date_of_birth: f.dob.value || null,
       emergency_contact_name: f.em_name.value.trim() || null, emergency_contact_phone: f.em_phone.value.trim() || null, notes: f.notes.value.trim() || null,

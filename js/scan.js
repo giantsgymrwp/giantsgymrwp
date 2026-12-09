@@ -268,6 +268,7 @@ async function showScanForm({ img, parsed, scan = null }) {
   const form = body.querySelector('#sc-form');
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
   wireMdMirror(form);
+  const fullNameOk = wireFullName(form, form.full_name);
   makeZoomable(body.querySelector('#sc-frame'));
   if (plans.length) {
     wireFees(form, { admission: Number(ME.gymRow?.admission_fee || 0) });
@@ -318,6 +319,7 @@ async function showScanForm({ img, parsed, scan = null }) {
     e.preventDefault(); err.hidden = true;
     const f = form.elements;
     if (!f.full_name.value.trim()) return fail('Enter the member’s name (read it from the photo).');
+    if (!fullNameOk()) { f.full_name.focus(); return fail('Write the member’s full name (first and last name), or tick “only one name”.'); }
     if (f.phone.value.replace(/\D/g, '').length < 10) return fail('Enter a full phone number (e.g. 0300 1234567). If you can’t read it, send it to the administrator to check.');
     const plan = form.querySelector('[name=plan]:checked')?.value || null;
     if (plans.length && !plan) return fail('Choose the membership plan that’s ticked on the form.');

@@ -1261,3 +1261,7 @@ html[data-theme="light"] .nav-item.active { background: linear-gradient(90deg, r
 #nav { padding-right: .35rem; }
 .nav-badge { box-shadow: none; }
 @media (max-width: 860px) { .nav-item .soon { display: none; } .sidebar { box-sizing: border-box; } }
+.name-warn { display: grid; gap: .2rem; margin-top: .35rem; font-size: .82rem; color: #ffb800; }
+.name-warn[hidden] { display: none; }
+.name-warn .check { color: var(--muted); font-weight: 500; margin: 0; }
+.pill.tiny { font-size: .62rem; padding: .02rem .4rem; vertical-align: 2px; }
