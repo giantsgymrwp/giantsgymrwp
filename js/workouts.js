@@ -202,8 +202,8 @@ async function openPtSettings(m, done, fresh = false) {
     <form id="pt-form" class="form" novalidate>
       <label class="switch"><input type="checkbox" name="pt" ${on ? 'checked' : ''}><span class="track"></span>
         <span><strong>Personal training</strong><br><span class="muted small">Trainers can make workout plans for this member (you approve them).</span></span></label>
-      <label>Trainer<select name="trainer"><option value="">Any trainer of the ${SECTION_LABEL[m.section] || ''} section</option>
-        ${trainers.map(t => `<option value="${t.id}" ${t.id === m.pt_trainer ? 'selected' : ''}>${esc(t.full_name)} (${ROLE_LABELS[t.role]}${t.section ? ' · ' + SECTION_LABEL[t.section] : ''})</option>`).join('')}</select></label>
+      <label>Trainer <span class="muted small">(only this trainer sees the member)</span><select name="trainer"><option value="">No trainer yet</option>
+        ${trainers.map((t, i) => `<option value="${t.id}" ${t.id === m.pt_trainer || (!m.pt_trainer && fresh && t.role === 'trainer' && !trainers.slice(0, i).some(x => x.role === 'trainer')) ? 'selected' : ''}>${esc(t.full_name)} (${ROLE_LABELS[t.role]}${t.section ? ' · ' + SECTION_LABEL[t.section] : ''})</option>`).join('')}</select></label>
       <fieldset class="pt-access"><legend>The member can see in their login</legend>
         ${WK_ACCESS.map(([k, l]) => `<label class="check"><input type="checkbox" name="acc_${k}" ${acc[k] ?? (fresh && k === 'workout') ? 'checked' : ''}> ${l}</label>`).join('')}
         <p class="muted small">Only approved plans are ever shown. Member logins come in a later step; these switches are kept ready.</p>

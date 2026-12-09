@@ -151,6 +151,7 @@ async function countRows(query) {
 }
 
 async function renderStaffDashboard() {
+  if (ME.role === 'trainer' && typeof renderTrainerDashboard === 'function') return renderTrainerDashboard();
   const role = ME.role, boss = isBossRole(role), desk = role === 'front_desk', canSeeMoney = boss || desk;
   const now = new Date(), t = todayISO(), dom = now.getDate();
   const m0 = startOfMonth(), lm0 = new Date(m0); lm0.setMonth(m0.getMonth() - 1);
