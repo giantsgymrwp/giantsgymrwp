@@ -49,7 +49,8 @@ async function loadAnalysis(per) {
   const [pays, subs, mems, plans, status, pay] = await Promise.all([
     anaAll(() => sb.from('payments').select('amount, method, paid_at, note, subscription_id, member_id').gte('paid_at', new Date(r.prevFrom + 'T00:00:00').toISOString()).order('paid_at')),
     anaAll(() => sb.from('subscriptions').select('id, member_id, plan_id, start_date, end_date, price, admission_fee, created_at, cancelled').gte('end_date', earliest).order('start_date')),
-    anaAll(() => sb.from('members').select('id, section, join_date, active, registration_status, created_at')),
+    anaAll(() => sb.from('members').select('id, section, join_date, active, registration_status, created_at, paper_receipt_date'))
+      .catch(() => anaAll(() => sb.from('members').select('id, section, join_date, active, registration_status, created_at'))),
     sb.from('plans').select('id, name, price, duration_days, duration_months, includes_pt, active').then(x => x.data || []),
     anaAll(() => sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, end_date, days_left, balance, plan_name, subscription_id')),
     owner ? sb.from('staff_pay').select('staff_id, monthly_salary').then(x => x.error ? null : x.data) : Promise.resolve(null),
@@ -59,6 +60,7 @@ async function loadAnalysis(per) {
     sb.from('sales').select('amount, kind, sold_at').gte('sold_at', new Date(r.prevFrom + 'T00:00:00').toISOString()).then(x => x.error ? [] : x.data),
     sb.from('expenses').select('amount, category, spent_on').gte('spent_on', r.prevFrom).then(x => x.error ? [] : x.data),
   ]);
+  anaBackDate(pays, subs, mems);
   const a = anaCompute(r, { pays, subs: subs.filter(s => !s.cancelled), mems, plans, status, pay });
   const inRange = (day, f, t) => day >= f && day <= t;
   const sum = (list, f, t, dayOf) => list.filter(x => inRange(dayOf(x), f, t)).reduce((t2, x) => t2 + Number(x.amount), 0);
@@ -75,6 +77,33 @@ async function loadAnalysis(per) {
   return a;
 }
 
+// Old paper records typed in later: count them on the receipt date, not the day they were entered.
+// Receipt date = the gym receipt date saved on the member (first membership), otherwise the
+// membership's start date when that is before the day it was entered.
+function anaBackDate(pays, subs, mems) {
+  const memById = new Map(mems.map(m => [m.id, m]));
+  const first = new Map();
+  subs.forEach(s => { const f = first.get(s.member_id); if (!f || s.created_at < f.created_at) first.set(s.member_id, s); });
+  const subById = new Map();
+  subs.forEach(s => {
+    const entered = localDay(s.created_at), m = memById.get(s.member_id);
+    let day = entered;
+    if (first.get(s.member_id)?.id === s.id && m?.paper_receipt_date) day = m.paper_receipt_date;
+    else if (s.start_date && s.start_date < entered) day = s.start_date;
+    s.day = day > entered ? entered : day;
+    subById.set(s.id, s);
+  });
+  pays.forEach(p => {
+    const entered = localDay(p.paid_at), sub = subById.get(p.subscription_id);
+    // only the payment taken when the membership was entered moves with it
+    p.day = sub && localDay(sub.created_at) === entered ? sub.day : entered;
+  });
+  mems.forEach(m => {
+    const f = first.get(m.id), cands = [m.join_date, m.paper_receipt_date, f?.day].filter(Boolean);
+    m.join_date = cands.sort()[0] || m.join_date;
+  });
+}
+
 function anaCompute(r, d) {
   const memById = new Map(d.mems.map(m => [m.id, m]));
   const subById = new Map(d.subs.map(s => [s.id, s]));
@@ -86,12 +115,12 @@ function anaCompute(r, d) {
   const kindOf = p => { const n = (p.note || '').split(' · ')[0]; return /renew/i.test(n) ? 'renew' : /registration/i.test(n) ? 'join' : 'other'; };
 
   function period(from, to) {
-    const ps = d.pays.filter(p => { const day = localDay(p.paid_at); return day >= from && day <= to; });
+    const ps = d.pays.filter(p => { const day = p.day || localDay(p.paid_at); return day >= from && day <= to; });
     const revenue = ps.reduce((t2, p) => t2 + Number(p.amount), 0);
     const by = (fn) => { const m = new Map(); ps.forEach(p => { const k = fn(p); m.set(k, (m.get(k) || 0) + Number(p.amount)); }); return m; };
     const payers = new Set(ps.map(p => p.member_id)).size;
     const joined = d.mems.filter(m => m.join_date >= from && m.join_date <= to && m.registration_status !== 'rejected');
-    const created = d.subs.filter(s => { const day = localDay(s.created_at); return day >= from && day <= to; });
+    const created = d.subs.filter(s => { const day = s.day || localDay(s.created_at); return day >= from && day <= to; });
     const renewals = created.filter(s => (subsByMember.get(s.member_id) || [])[0]?.id !== s.id);
     // Memberships that ended in this period (and are over): did the member renew?
     const endTo = to < t ? to : addDaysISO(t, -1);
@@ -118,7 +147,7 @@ function anaCompute(r, d) {
   // Weekly revenue for the chart (by kind)
   const weeks = [];
   for (let s = r.from; s <= r.to; s = addDaysISO(s, 7)) weeks.push({ from: s, to: addDaysISO(s, 6) > r.to ? r.to : addDaysISO(s, 6), join: 0, renew: 0, other: 0 });
-  d.pays.forEach(p => { const day = localDay(p.paid_at); const w = weeks.find(x => day >= x.from && day <= x.to); if (w) w[kindOf(p)] += Number(p.amount); });
+  d.pays.forEach(p => { const day = p.day || localDay(p.paid_at); const w = weeks.find(x => day >= x.from && day <= x.to); if (w) w[kindOf(p)] += Number(p.amount); });
   // Active members at the end of each week
   const activeOn = day => { let n = 0; for (const [mid, list] of subsByMember) { const m = memById.get(mid); if (!m || m.registration_status !== 'approved' || !m.active) continue; if (list.some(s => s.start_date <= day && s.end_date >= day)) n++; } return n; };
   const activeSeries = weeks.map(w => ({ day: w.to, n: activeOn(w.to) }));
@@ -138,7 +167,7 @@ function anaCompute(r, d) {
   });
   const lapsedValue = lapsed.reduce((t2, s) => t2 + priceOf(s), 0);
   const payroll = d.pay ? d.pay.reduce((t2, p) => t2 + Number(p.monthly_salary || 0), 0) : null;
-  const partial = !d.pays.some(p => localDay(p.paid_at) <= r.prevTo) && !d.mems.some(m => m.join_date <= r.prevTo);
+  const partial = !d.pays.some(p => (p.day || localDay(p.paid_at)) <= r.prevTo) && !d.mems.some(m => m.join_date <= r.prevTo);
 
   const a = { r, cur, prev, weeks, activeSeries, active: active.length, activeG: active.filter(s => s.section === 'gents').length, activeL: active.filter(s => s.section === 'ladies').length,
     dues, duesTotal, lapsed, lapsedValue, upcoming, forecast, payroll, partial };
