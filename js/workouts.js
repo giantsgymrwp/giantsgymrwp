@@ -604,15 +604,15 @@ function planHTMLForPrint(p) {
     .scale-l { display: flex; justify-content: space-between; font-size: 9.5px; color: #6c6d75; }
     .stop { color: #b42323; font-weight: 700; }
     .sign { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; border-top: 3px solid #ffd400; padding-top: 10px; margin-top: 6px; }
-    .sup b.nm { font-size: 15px; display: block; } .sup .tt { color: #b88a00; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; font-size: 10px; }
+    .sup b.nm { font-size: 14px; display: block; } .sup .tt { color: #b88a00; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; font-size: 9.5px; display: block; margin-bottom: 3px; }
     .creds { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .creds span { border: 1px solid #e0e0e6; border-radius: 99px; padding: 2px 8px; font-size: 10px; font-weight: 600; background: #fafafb; }
     .clinic { font-size: 10.5px; color: #55565e; } .clinic b { color: #15161a; }
     .sigline { align-self: end; text-align: center; } .sigline .ln { border-bottom: 1.5px solid #15161a; min-height: 34px; margin-bottom: 4px; font-family: 'Brush Script MT', cursive; font-size: 22px; color: #1b3a8a; display: flex; align-items: flex-end; justify-content: center; }
     .sigline .ln img { max-height: 62px; max-width: 100%; margin-bottom: -6px; }
-    .clogo { height: 54px; width: auto; flex: none; } .sup { display: flex; gap: 12px; align-items: flex-start; } .sup > div { min-width: 0; }
+    .clogo { height: 44px; width: auto; flex: none; } .sup { display: flex; gap: 12px; align-items: flex-start; } .sup > div { min-width: 0; }
     .closing { break-inside: avoid; page-break-inside: avoid; }
-    .consult { margin-top: 10px; display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 10px 14px; background: linear-gradient(90deg, #0d0d0f, #23242a); color: #fff; break-inside: avoid; }
-    .consult .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #ffd400; color: #15161a; display: grid; place-items: center; font-size: 17px; font-weight: 900; }
+    .consult { margin-top: 10px; display: flex; align-items: center; gap: 10px; border-radius: 10px; padding: 7px 12px; background: linear-gradient(90deg, #0d0d0f, #23242a); color: #fff; break-inside: avoid; }
+    .consult .ic { flex: none; width: 26px; height: 26px; font-size: 14px !important; border-radius: 50%; background: #ffd400; color: #15161a; display: grid; place-items: center; font-size: 17px; font-weight: 900; }
     .consult b.ph { color: #ffd400; font-size: 14px; letter-spacing: .03em; white-space: nowrap; } .consult small { color: #b9bac1; display: block; }
     .sigline small { color: #6c6d75; }
     .foot { margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; color: #8a8b93; font-size: 9.5px; border-top: 1px solid #eee; padding-top: 6px; }
@@ -651,15 +651,14 @@ function planHTMLForPrint(p) {
       <p style="margin:0" class="stop">Chest pain or tightness · dizziness or faintness · unusual breathlessness · sharp or shooting joint pain · palpitations</p></div>
   </div>
   <div class="closing"><div class="sign">
-    <div class="sup">${clinicLogo ? `<img class="clogo" src="${esc(clinicLogo)}" alt="">` : ''}<div><span class="tt">${esc(sup.title || 'Medical supervisor')}</span><b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
-      ${creds.length ? `<div class="creds">${creds.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
-      ${sup.reg_no ? `<div class="clinic">Reg. no. <b>${esc(sup.reg_no)}</b></div>` : ''}
-      ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b>${sup.clinic_address ? ' · ' + esc(sup.clinic_address) : ''}${sup.clinic_phone ? ' · ☎ ' + esc(sup.clinic_phone) : ''}</div>` : ''}
-      ${p.review_note ? `<div class="clinic" style="margin-top:6px">Note: “${esc(p.review_note)}”</div>` : ''}</div></div>
-    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small>Reviewed and approved${approvedOn ? ' on ' + approvedOn : ''}<br>Trainer: ${esc(realName(p.members?.pt_trainer || p.created_by) || '–')}</small></div>
+    <div class="sup">${clinicLogo ? `<img class="clogo" src="${esc(clinicLogo)}" alt="">` : ''}<div>
+      <b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
+      <span class="tt">${esc(sup.title || 'Medical supervisor')}</span>
+      ${creds.length ? `<div class="clinic">${creds.map(esc).join(' · ')}</div>` : ''}
+      ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b></div>` : ''}</div></div>
+    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small>Approved${approvedOn ? ' ' + approvedOn : ''}</small></div>
   </div>
-  ${consult ? `<div class="consult"><span class="ic">✚</span><div>For a quick consultation, please contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b>
-    <small>${esc(sup.clinic || '')}${sup.clinic_address ? ' · ' + esc(sup.clinic_address) : ''} · pain, injuries, nutrition and medical questions about your training</small></div></div>` : ''}
+  ${consult ? `<div class="consult"><span class="ic">✚</span><div>For a quick consultation, contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b></div></div>` : ''}
   <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div></div>
   </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
 }
