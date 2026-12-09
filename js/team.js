@@ -525,7 +525,9 @@ async function teamQR(body) {
 VIEWS.mywork = { title: 'My work', render: el => renderMine(el) };
 
 async function renderMine(el) {
-  const t = todayISO(), ym = t.slice(0, 7), from = [ym + '-01', addDaysISO(t, -40)].sort()[0], to = addDaysISO(t, 13);
+  const t = todayISO(), ym = t.slice(0, 7);
+  TEAM.myCal = TEAM.myCal || ym;
+  const from = [ym + '-01', addDaysISO(t, -40), TEAM.myCal + '-01'].sort()[0], to = addDaysISO(t, 13);
   let D, duty;
   try { [D, duty] = await Promise.all([loadTeamSelf(from, to), sb.rpc('staff_on_duty')]); }
   catch (e) { el.innerHTML = isMissing(e) ? SETUP_MSG : `<p class="error">${esc(errText(e))}</p>`; return; }
@@ -551,6 +553,12 @@ async function renderMine(el) {
         <ul class="hist">${week.map(w => `<li><strong>${shortDay(w.iso)}</strong>
           <span>${w.lv && w.sh ? '<span class="pill pill-blue">Leave</span>' : w.sh ? `${hm(w.sh.start)} – ${hm(w.sh.end)}${w.sh.changed ? ' <span class="pill pill-yellow">changed</span>' : ''}` : '<span class="muted">Off</span>'}</span></li>`).join('')}</ul>
       </section>
+      <section class="panel hr-cal-panel">
+        <div class="panel-head"><h2>My calendar</h2>
+          <span class="hr-cal-nav"><button class="icon-btn sm" id="mc-prev" aria-label="Previous month">‹</button><b>${new Date(TEAM.myCal + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</b>
+            <button class="icon-btn sm" id="mc-next" aria-label="Next month" ${TEAM.myCal >= ym ? 'disabled' : ''}>›</button></span></div>
+        ${typeof hrCalendar === 'function' ? hrCalendar(me, TEAM.myCal, D, null, true) : ''}
+      </section>
       <section class="panel"><h2>My attendance · ${monthLabel(ym)}</h2>
         <div class="stats mini">${[['Present', m.present + m.late], ['Late', m.late], ['Absent', m.absent], ['Leave', m.leave + m.unpaid]].map(([k, v]) => statCard(k, v)).join('')}</div>
         <ul class="hist">${m.days.filter(x => x.iso <= t && !['off', 'future', 'leaveoff', 'untracked'].includes(x.s)).reverse().slice(0, 31).map(x => `<li>
@@ -568,6 +576,10 @@ async function renderMine(el) {
     </div>`;
   animateCounts(el);
   el.querySelector('#att-scan').addEventListener('click', openScanner);
+  const myCal = n => { const x = new Date(TEAM.myCal + '-01T00:00:00'); x.setMonth(x.getMonth() + n); TEAM.myCal = x.toLocaleDateString('en-CA').slice(0, 7); route(true); };
+  el.querySelector('#mc-prev')?.addEventListener('click', () => myCal(-1));
+  el.querySelector('#mc-next')?.addEventListener('click', () => myCal(1));
+  el.querySelectorAll('[data-calview]').forEach(b => b.addEventListener('click', () => toast(b.dataset.tip)));
   el.querySelector('#ask-leave').addEventListener('click', () => leaveForm(null));
   el.querySelectorAll('[data-lvwd]').forEach(b => b.addEventListener('click', () => busy(b, '…', async () => {
     const { error } = await sb.from('staff_leave').update({ status: 'cancelled' }).eq('id', b.dataset.lvwd);

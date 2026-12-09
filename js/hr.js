@@ -225,7 +225,7 @@ function hrForm(p, H) {
 }
 
 // Small month calendar: green = present, red = absent, yellow = leave (dot = came late)
-function hrCalendar(id, ym, D, joined) {
+function hrCalendar(id, ym, D, joined, readOnly = false) {
   const t = todayISO(), days = monthDays(ym);
   const lead = (dowOf(days[0]) + 6) % 7;   // weeks start on Monday
   const cls = { present: 'in', late: 'in late', extra: 'in', absent: 'abs', leave: 'lv', unpaid: 'lv unpaid', off: 'off', leaveoff: 'off', future: 'fut', notyet: 'fut', untracked: 'off' };
@@ -234,7 +234,7 @@ function hrCalendar(id, ym, D, joined) {
     let s = d.s;
     if (joined && iso < joined && s === 'absent') s = 'untracked';
     const tip = `${shortDay(iso)}: ${DAY_PILL[s] ? DAY_PILL[s][1] : s}${d.sh ? ` · shift ${hm(d.sh.start)}–${hm(d.sh.end)}` : ''}${d.a?.check_in ? ` · in ${clock(d.a.check_in)}` : ''}${d.late ? ` (+${d.late} min)` : ''}${d.a?.check_out ? ` · out ${clock(d.a.check_out)}` : ''}`;
-    return `<button class="cal-d ${cls[s] || ''} ${iso === t ? 'today' : ''}" data-calday="${iso}" title="${esc(tip)}" aria-label="${esc(tip)}" ${iso > t ? 'disabled' : ''}>${Number(iso.slice(8))}</button>`;
+    return `<button class="cal-d ${cls[s] || ''} ${iso === t ? 'today' : ''}" ${readOnly ? 'data-calview' : 'data-calday'}="${iso}" data-tip="${esc(tip)}" title="${esc(tip)}" aria-label="${esc(tip)}" ${iso > t ? 'disabled' : ''}>${Number(iso.slice(8))}</button>`;
   });
   const n = k => days.filter(iso => iso <= t).map(iso => dayStatus(id, iso, D).s).filter(x => k.includes(x)).length;
   return `<div class="hr-cal">
@@ -243,5 +243,5 @@ function hrCalendar(id, ym, D, joined) {
     </div>
     <div class="cal-key"><span><i class="in"></i>Present ${n(['present', 'late', 'extra'])}</span><span><i class="abs"></i>Absent ${n(['absent'])}</span>
       <span><i class="lv"></i>Leave ${n(['leave', 'unpaid'])}</span><span><i class="late-dot"></i>Late ${n(['late'])}</span><span><i class="off"></i>Off</span></div>
-    <p class="muted small">Tap a day to see or correct it.</p>`;
+    <p class="muted small">${readOnly ? 'Tap a day to see the times.' : 'Tap a day to see or correct it.'}</p>`;
 }
