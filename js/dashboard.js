@@ -10,7 +10,7 @@ const NAV = [
   { id: 'inventory',  label: 'Inventory',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
-  { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'] },
+  { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
   { id: 'analysis',   label: 'Analysis',      roles: ['owner', 'manager'], ready: true },
@@ -464,7 +464,7 @@ async function fillME(me) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
-    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {});
+    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {});
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {

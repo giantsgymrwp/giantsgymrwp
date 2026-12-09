@@ -1,0 +1,599 @@
+// Workout Plans: trainers design plans for personal-training members; nothing reaches a member
+// until the administrator approves it (supabase/027_workout_plans.sql).
+const WK = { tab: null, status: 'all', ex: null, editing: null, q: '' };
+const WK_SETUP = '<div class="panel narrow"><h2>One-time setup needed</h2><p class="muted">Workout plans need <b>027_workout_plans.sql</b> run in Supabase (SQL Editor). Then reload the app.</p></div>';
+const WK_STATUS = {
+  draft: ['Draft', 'pill'], submitted: ['Waiting for approval', 'pill pill-yellow'], changes: ['Sent back', 'pill pill-red'],
+  approved: ['Approved', 'pill pill-green'], archived: ['Old version', 'pill'],
+};
+const WK_GOALS = ['General fitness', 'Muscle gain', 'Fat loss', 'Strength', 'Low-impact / rehab'];
+const WK_LEVELS = ['beginner', 'intermediate', 'advanced'];
+const WK_ACCESS = [['workout', 'Workout plan'], ['diet', 'Diet plan'], ['progress', 'Progress'], ['log', 'Log own workouts']];
+const isWkSetupErr = e => /workout_plans|status|pt_active|app_access|review_plan|relation|column|schema cache|function/i.test(e?.message || '');
+const mySec = () => ME.staff?.section || ME.section || null;
+const realName = id => (STAFF_NAMES || {})[id] || (id === ME.user.id ? ME.name : '') || '';
+
+/* ---------------- standard templates ----------------
+   [exercise, sets, reps, rest seconds]; sets and effort are adjusted for the level picked */
+const WK_TEMPLATES = [
+  { id: 'fb', name: 'Full Body A/B', split: 'Full body (A/B, alternate)', goal: 'General fitness', perWeek: 3, note: 'Alternate A and B: e.g. Mon A, Wed B, Fri A, then Mon B …', days: [
+    ['Full Body A', [['Goblet squat', 3, '10-12', 90], ['Dumbbell bench press', 3, '10-12', 90], ['Lat pulldown', 3, '10-12', 90], ['Dumbbell Romanian deadlift', 3, '10-12', 90], ['Dumbbell shoulder press', 2, '10-12', 75], ['Plank', 3, '30 s', 45]]],
+    ['Full Body B', [['Leg press', 3, '10-12', 90], ['Seated cable row', 3, '10-12', 90], ['Incline dumbbell press', 3, '10-12', 90], ['Glute bridge', 3, '12-15', 60], ['Face pull', 2, '12-15', 60], ['Dead bug', 3, '8 each side', 45]]],
+  ] },
+  { id: 'ul', name: 'Upper / Lower', split: 'Upper / Lower', goal: 'Muscle gain', perWeek: 4, days: [
+    ['Upper A', [['Dumbbell bench press', 3, '8-10', 120], ['Seated cable row', 3, '8-10', 120], ['Dumbbell shoulder press', 3, '10-12', 90], ['Lat pulldown', 3, '10-12', 90], ['Dumbbell curl', 2, '10-12', 60], ['Triceps pushdown', 2, '10-12', 60]]],
+    ['Lower A', [['Back squat', 3, '6-8', 150], ['Romanian deadlift', 3, '8-10', 120], ['Leg extension', 2, '12-15', 75], ['Lying leg curl', 2, '10-12', 75], ['Standing calf raise', 3, '12-15', 60], ['Plank', 3, '40 s', 45]]],
+    ['Upper B', [['Incline dumbbell press', 3, '8-10', 120], ['One-arm dumbbell row', 3, '8-10', 90], ['Machine chest press', 2, '10-12', 90], ['Lateral raise', 3, '12-15', 60], ['Face pull', 2, '12-15', 60], ['Hammer curl', 2, '10-12', 60]]],
+    ['Lower B', [['Leg press', 3, '10-12', 120], ['Hip thrust', 3, '8-10', 120], ['Bulgarian split squat', 2, '8-10 each', 90], ['Seated leg curl', 2, '10-12', 75], ['Seated calf raise', 3, '12-15', 60], ['Pallof press', 2, '10 each side', 45]]],
+  ] },
+  { id: 'ppl', name: 'Push / Pull / Legs', split: 'Push / Pull / Legs', goal: 'Muscle gain', perWeek: 6, note: 'Run the three days twice a week, or once a week (3 days) for less time.', days: [
+    ['Push', [['Barbell bench press', 3, '6-8', 150], ['Incline dumbbell press', 3, '8-10', 120], ['Dumbbell shoulder press', 3, '8-10', 90], ['Cable fly', 2, '12-15', 60], ['Lateral raise', 3, '12-15', 60], ['Triceps pushdown', 3, '10-12', 60]]],
+    ['Pull', [['Lat pulldown', 3, '8-10', 120], ['Barbell row', 3, '8-10', 120], ['Seated cable row', 2, '10-12', 90], ['Face pull', 3, '12-15', 60], ['Barbell curl', 3, '10-12', 60], ['Hammer curl', 2, '10-12', 60]]],
+    ['Legs', [['Back squat', 3, '6-8', 150], ['Romanian deadlift', 3, '8-10', 120], ['Leg press', 3, '10-12', 120], ['Lying leg curl', 3, '10-12', 75], ['Standing calf raise', 4, '10-15', 60], ['Hanging knee raise', 3, '10-12', 45]]],
+    ['Push 2', [['Machine chest press', 3, '8-10', 120], ['Barbell overhead press', 3, '6-8', 120], ['Dips', 3, '8-12', 90], ['Pec deck', 2, '12-15', 60], ['Cable lateral raise', 3, '12-15', 60], ['Overhead triceps extension', 3, '10-12', 60]]],
+    ['Pull 2', [['Pull-up', 3, '6-10', 120], ['Chest-supported dumbbell row', 3, '8-10', 90], ['Straight-arm pulldown', 2, '12-15', 60], ['Rear delt fly', 3, '12-15', 60], ['Cable curl', 3, '10-12', 60], ['Back extension', 2, '12-15', 60]]],
+    ['Legs 2', [['Hack squat', 3, '8-10', 150], ['Hip thrust', 3, '8-10', 120], ['Walking lunge', 2, '10 each', 90], ['Seated leg curl', 3, '10-12', 75], ['Seated calf raise', 4, '12-15', 60], ['Cable crunch', 3, '12-15', 45]]],
+  ] },
+  { id: 'bro', name: 'Body-part split', split: 'Chest / Back / Shoulders / Legs / Arms', goal: 'Muscle gain', perWeek: 5, level: 'intermediate', days: [
+    ['Chest', [['Barbell bench press', 4, '6-10', 150], ['Incline dumbbell press', 3, '8-10', 120], ['Machine chest press', 3, '10-12', 90], ['Cable fly', 3, '12-15', 60], ['Push-up', 2, 'max', 60]]],
+    ['Back', [['Lat pulldown', 4, '8-10', 120], ['Barbell row', 3, '8-10', 120], ['Seated cable row', 3, '10-12', 90], ['Straight-arm pulldown', 3, '12-15', 60], ['Back extension', 3, '12-15', 60]]],
+    ['Shoulders', [['Dumbbell shoulder press', 4, '8-10', 120], ['Lateral raise', 4, '12-15', 60], ['Rear delt fly', 3, '12-15', 60], ['Face pull', 3, '12-15', 60], ['Cable lateral raise', 2, '15', 45]]],
+    ['Legs', [['Back squat', 4, '6-10', 150], ['Leg press', 3, '10-12', 120], ['Romanian deadlift', 3, '8-10', 120], ['Leg extension', 3, '12-15', 60], ['Lying leg curl', 3, '10-12', 60], ['Standing calf raise', 4, '12-15', 60]]],
+    ['Arms & core', [['Barbell curl', 3, '8-12', 75], ['Close-grip bench press', 3, '8-10', 90], ['Hammer curl', 3, '10-12', 60], ['Triceps pushdown', 3, '10-12', 60], ['Hanging knee raise', 3, '10-15', 45], ['Plank', 3, '45 s', 45]]],
+  ] },
+  { id: 'lower', name: 'Lower-body focus', split: 'Lower / Upper / Lower / Upper', goal: 'General fitness', perWeek: 4, note: 'Popular with the Ladies section: legs and glutes twice, upper body twice.', days: [
+    ['Lower: glutes', [['Hip thrust', 4, '8-12', 120], ['Dumbbell Romanian deadlift', 3, '10-12', 90], ['Bulgarian split squat', 3, '10 each', 90], ['Cable kickback', 3, '12-15 each', 60], ['Hip abduction machine', 3, '15-20', 60]]],
+    ['Upper', [['Lat pulldown', 3, '10-12', 90], ['Dumbbell bench press', 3, '10-12', 90], ['Seated cable row', 3, '10-12', 90], ['Lateral raise', 3, '12-15', 60], ['Triceps pushdown', 2, '12-15', 60], ['Dead bug', 3, '8 each side', 45]]],
+    ['Lower: legs', [['Goblet squat', 3, '10-12', 90], ['Leg press', 3, '10-12', 90], ['Lying leg curl', 3, '10-12', 75], ['Step-up', 3, '10 each', 75], ['Standing calf raise', 3, '15', 60], ['Glute bridge', 3, '15', 60]]],
+    ['Upper & core', [['Assisted pull-up', 3, '8-10', 90], ['Machine shoulder press', 3, '10-12', 90], ['Chest-supported dumbbell row', 3, '10-12', 90], ['Face pull', 3, '15', 60], ['Side plank', 3, '30 s each', 45], ['Farmer carry', 3, '30 m', 60]]],
+  ] },
+  { id: 'fat', name: 'Fat loss / conditioning', split: 'Full-body circuits + cardio', goal: 'Fat loss', perWeek: 3, note: 'Move between exercises with little rest; finish with the cardio.', days: [
+    ['Circuit A', [['Goblet squat', 3, '12-15', 30], ['Push-up', 3, '8-12', 30], ['Seated cable row', 3, '12-15', 30], ['Kettlebell swing', 3, '15', 30], ['Plank', 3, '30 s', 60], ['Treadmill walk (incline)', 1, '20 min', 0]]],
+    ['Circuit B', [['Leg press', 3, '12-15', 30], ['Lat pulldown', 3, '12-15', 30], ['Dumbbell shoulder press', 3, '12', 30], ['Step-up', 3, '10 each', 30], ['Dead bug', 3, '10 each side', 60], ['Exercise bike', 1, '20 min', 0]]],
+    ['Circuit C', [['Walking lunge', 3, '10 each', 30], ['Machine chest press', 3, '12-15', 30], ['One-arm dumbbell row', 3, '12 each', 30], ['Battle ropes', 3, '30 s', 30], ['Farmer carry', 3, '30 m', 60], ['Cross trainer', 1, '20 min', 0]]],
+  ] },
+];
+const WK_EFFORT = { beginner: ['6-7', 0], intermediate: ['7-8', 1], advanced: ['8-9', 1] };   // RPE, extra sets on main lifts
+
+/* ---------------- screen ---------------- */
+VIEWS.workouts = {
+  title: 'Workout Plans',
+  async render(el) {
+    if (WK.editing) return drawPlanEditor(el, WK.editing);
+    const owner = ME.role === 'owner';
+    if (!WK.tab) WK.tab = owner ? 'review' : 'plans';
+    await staffNames().catch(() => {});
+    const { data: plans, error } = await sb.from('workout_plans')
+      .select('id, member_id, name, status, version, parent_id, goal, level, created_by, submitted_at, reviewed_at, review_note, updated_at, members(full_name, member_code, section)')
+      .order('updated_at', { ascending: false }).limit(500);
+    if (error) { el.innerHTML = isWkSetupErr(error) ? WK_SETUP : `<p class="error">${esc(errText(error))}</p>`; return; }
+    WK.plans = plans;
+    const toReview = plans.filter(p => p.status === 'submitted');
+    wkBadge(owner ? toReview.length : plans.filter(p => p.status === 'changes' && p.created_by === ME.user.id).length);
+    const tabs = [...(owner ? [['review', `To approve${toReview.length ? ` <b class="tab-n">${toReview.length}</b>` : ''}`]] : []),
+      ['plans', owner ? 'All plans' : 'Plans'], ['members', 'PT members'], ['exercises', 'Exercises']];
+    el.innerHTML = `
+      <div class="wk-top">
+        <div class="seg wk-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-wt="${k}" aria-selected="${WK.tab === k}">${l}</button>`).join('')}</div>
+        <button class="btn btn-primary" id="wk-new">+ New plan</button>
+      </div>
+      <div id="wk-body"></div>`;
+    el.querySelectorAll('[data-wt]').forEach(b => b.addEventListener('click', () => { WK.tab = b.dataset.wt; route(true); }));
+    $('wk-new').addEventListener('click', () => newPlanPicker());
+    const body = $('wk-body');
+    if (WK.tab === 'review') drawPlanList(body, toReview, 'Nothing waiting for you. Plans trainers send appear here.');
+    else if (WK.tab === 'plans') drawPlansTab(body, plans);
+    else if (WK.tab === 'members') await drawPtMembers(body);
+    else await drawExercises(body);
+  },
+};
+
+function wkBadge(n) {
+  const a = document.querySelector('#nav [data-view="workouts"]'); if (!a) return;
+  a.querySelector('.nav-badge')?.remove();
+  if (n) a.insertAdjacentHTML('beforeend', `<span class="nav-badge" title="${ME.role === 'owner' ? 'Plans to approve' : 'Plans sent back'}">${n}</span>`);
+}
+async function wkBadgeRefresh() {
+  if (!['owner', 'trainer', 'manager'].includes(ME.role)) return;
+  let q = sb.from('workout_plans').select('id', { count: 'exact', head: true });
+  q = ME.role === 'owner' ? q.eq('status', 'submitted') : q.eq('status', 'changes').eq('created_by', ME.user.id);
+  const { count, error } = await q;
+  if (!error) wkBadge(count || 0);
+}
+
+function drawPlansTab(body, plans) {
+  const F = [['all', 'All'], ['draft', 'Drafts'], ['submitted', 'Waiting'], ['changes', 'Sent back'], ['approved', 'Approved'], ['archived', 'Old versions']];
+  const list = plans.filter(p => (WK.status === 'all' ? p.status !== 'archived' : p.status === WK.status)
+    && (!WK.q || (p.members?.full_name || '').toLowerCase().includes(WK.q) || (p.name || '').toLowerCase().includes(WK.q)));
+  body.innerHTML = `
+    <div class="wk-filters">
+      <input type="search" id="wk-q" placeholder="Search member or plan" value="${esc(WK.q)}">
+      <div class="chips">${F.map(([k, l]) => `<button class="chip ${WK.status === k ? 'on' : ''}" data-ws="${k}">${l} <b>${k === "all" ? plans.filter(p => p.status !== "archived").length : plans.filter(p => p.status === k).length}</b></button>`).join('')}</div>
+    </div>
+    <div id="wk-list"></div>`;
+  body.querySelectorAll('[data-ws]').forEach(b => b.addEventListener('click', () => { WK.status = b.dataset.ws; drawPlansTab(body, plans); }));
+  $('wk-q').addEventListener('input', debounce(e => { WK.q = e.target.value.trim().toLowerCase(); drawPlansTab(body, plans); $('wk-q').focus(); const v = $('wk-q').value; $('wk-q').setSelectionRange(v.length, v.length); }, 250));
+  drawPlanList($('wk-list'), list, plans.length ? 'No plans match.' : 'No plans yet. Tap “New plan” to make the first one.');
+}
+
+function drawPlanList(box, list, empty) {
+  if (!list.length) { box.innerHTML = `<div class="empty-big"><strong>${empty}</strong></div>`; return; }
+  box.innerHTML = `<div class="wk-list">${list.map(p => `
+    <button class="wk-card" data-plan="${p.id}">
+      <span class="wk-av sec-${p.members?.section || 'gents'}">${esc(initials(p.members?.full_name || '?'))}</span>
+      <span class="wk-main"><strong>${esc(p.members?.full_name || 'Member')}</strong>
+        <span class="muted small">${esc(p.name)}${p.version > 1 ? ` · v${p.version}` : ''}${p.goal ? ' · ' + esc(p.goal) : ''}</span>
+        <span class="muted small">${p.status === 'submitted' ? 'Sent ' + notifAgoSafe(p.submitted_at) : 'Updated ' + notifAgoSafe(p.updated_at)} · by ${esc(nameOf(p.created_by))}</span>
+        ${p.status === 'changes' && p.review_note ? `<span class="wk-note small">“${esc(p.review_note)}”</span>` : ''}</span>
+      <span class="${WK_STATUS[p.status]?.[1] || 'pill'}">${WK_STATUS[p.status]?.[0] || p.status}</span>
+    </button>`).join('')}</div>`;
+  box.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => openPlan(b.dataset.plan)));
+}
+const notifAgoSafe = ts => ts ? (typeof notifAgo === 'function' ? notifAgo(ts) : fmtDay(ts.slice(0, 10))) : '';
+
+function openPlan(id) { WK.editing = id; if (currentView !== 'workouts') location.hash = '#workouts'; else route(true); }
+
+/* ---------------- PT members ---------------- */
+async function ptMembers() {
+  const { data, error } = await sb.from('members').select('id, full_name, member_code, section, phone, pt_active, pt_trainer, app_access, active')
+    .eq('pt_active', true).eq('active', true).order('full_name');
+  if (error) throw error;
+  const mine = ME.role === 'trainer' && mySec() ? data.filter(m => m.section === mySec() || m.pt_trainer === ME.user.id) : data;
+  return mine;
+}
+async function drawPtMembers(body) {
+  let list;
+  try { list = await ptMembers(); } catch (e) { body.innerHTML = isWkSetupErr(e) ? WK_SETUP : `<p class="error">${esc(errText(e))}</p>`; return; }
+  const owner = ME.role === 'owner';
+  const latest = id => (WK.plans || []).filter(p => p.member_id === id && p.status !== 'archived')[0];
+  body.innerHTML = `
+    <p class="muted">${owner ? 'Members with personal training. Switch it on for a member here or from their page in Members; you also choose their trainer and what they can see in their login.'
+      : 'Members the administrator has put on personal training. Make a plan and send it for approval.'}</p>
+    ${owner ? '<div class="btn-row"><button class="btn btn-ghost" id="pt-add">+ Add a member to personal training</button></div>' : ''}
+    ${list.length ? `<div class="wk-list">${list.map(m => { const p = latest(m.id); return `
+      <div class="wk-card as-div">
+        <span class="wk-av sec-${m.section || 'gents'}">${esc(initials(m.full_name))}</span>
+        <span class="wk-main"><strong>${esc(m.full_name)}</strong>
+          <span class="muted small">${esc(m.member_code || '')} · ${SECTION_LABEL[m.section] || ''}${m.pt_trainer ? ' · trainer ' + esc(nameOf(m.pt_trainer)) : ''}</span>
+          <span class="muted small">${p ? `${esc(p.name)} · <span class="${WK_STATUS[p.status][1]} tiny">${WK_STATUS[p.status][0]}</span>` : 'No plan yet'}</span></span>
+        <span class="btn-row">
+          ${p ? `<button class="btn btn-ghost sm" data-plan="${p.id}">Open plan</button>` : `<button class="btn btn-primary sm" data-newfor="${m.id}">New plan</button>`}
+          ${owner ? `<button class="btn btn-ghost sm" data-pt="${m.id}">Settings</button>` : ''}
+        </span>
+      </div>`; }).join('')}</div>` : `<div class="empty-big"><strong>No members on personal training yet</strong>${owner ? '' : '<span class="muted">The administrator switches it on for a member.</span>'}</div>`}`;
+  body.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => openPlan(b.dataset.plan)));
+  body.querySelectorAll('[data-newfor]').forEach(b => b.addEventListener('click', () => { const m = list.find(x => x.id === b.dataset.newfor); templatePicker(m); }));
+  body.querySelectorAll('[data-pt]').forEach(b => b.addEventListener('click', () => openPtSettings(list.find(x => x.id === b.dataset.pt), () => route(true))));
+  $('pt-add')?.addEventListener('click', () => memberSearch('Add to personal training', m => openPtSettings(m, () => route(true), true)));
+}
+
+// Search any member (administrator: to switch PT on; everyone: to start a plan)
+function memberSearch(title, pick, onlyPt = false) {
+  const body = openModal({ title, body: `
+    <input type="search" id="ms-q" placeholder="Type a name, phone or member no." autocomplete="off">
+    <div id="ms-list" class="ms-list"><p class="muted small">Start typing…</p></div>` });
+  const run = debounce(async () => {
+    const q = $('ms-q').value.trim(); const box = $('ms-list');
+    if (q.length < 2) { box.innerHTML = '<p class="muted small">Start typing…</p>'; return; }
+    let r = sb.from('members').select('id, full_name, member_code, section, phone, pt_active, pt_trainer, app_access').eq('active', true)
+      .or(`full_name.ilike.%${q.replace(/[%,()]/g, '')}%,phone.ilike.%${q.replace(/[%,()]/g, '')}%,member_code.ilike.%${q.replace(/[%,()]/g, '')}%`).order('full_name').limit(20);
+    if (onlyPt) r = r.eq('pt_active', true);
+    if (ME.role === 'trainer' && mySec()) r = r.eq('section', mySec());
+    const { data, error } = await r;
+    if (error) { box.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
+    box.innerHTML = data.length ? data.map(m => `<button class="ms-item" data-m="${m.id}"><span class="sec-dot sec-${m.section}"></span><b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}${m.pt_active ? ' · PT' : ''}</span></button>`).join('')
+      : `<p class="muted small">No ${onlyPt ? 'personal-training ' : ''}member found.${onlyPt && ME.role !== 'owner' ? ' Ask the administrator to switch personal training on for them.' : ''}</p>`;
+    box.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => pick(data.find(x => x.id === b.dataset.m))));
+  }, 250);
+  $('ms-q').addEventListener('input', run);
+}
+
+async function trainersFor(section) {
+  const { data } = await sb.from('staff').select('id, full_name, role, section, active').eq('active', true).in('role', ['trainer', 'owner', 'manager']).order('full_name');
+  return (data || []).filter(s => s.role !== 'trainer' || !s.section || !section || s.section === section);
+}
+// Administrator: personal training on/off, trainer, and what the member sees in their login
+async function openPtSettings(m, done, fresh = false) {
+  if (ME.role !== 'owner') return toast('Only the administrator switches personal training on.', 'bad');
+  const trainers = await trainersFor(m.section);
+  const acc = m.app_access || {};
+  const on = fresh ? true : !!m.pt_active;
+  const body = openModal({ title: `Personal training · ${esc(m.full_name)}`, body: `
+    <form id="pt-form" class="form" novalidate>
+      <label class="switch"><input type="checkbox" name="pt" ${on ? 'checked' : ''}><span class="track"></span>
+        <span><strong>Personal training</strong><br><span class="muted small">Trainers can make workout plans for this member (you approve them).</span></span></label>
+      <label>Trainer<select name="trainer"><option value="">Any trainer of the ${SECTION_LABEL[m.section] || ''} section</option>
+        ${trainers.map(t => `<option value="${t.id}" ${t.id === m.pt_trainer ? 'selected' : ''}>${esc(t.full_name)} (${ROLE_LABELS[t.role]}${t.section ? ' · ' + SECTION_LABEL[t.section] : ''})</option>`).join('')}</select></label>
+      <fieldset class="pt-access"><legend>The member can see in their login</legend>
+        ${WK_ACCESS.map(([k, l]) => `<label class="check"><input type="checkbox" name="acc_${k}" ${acc[k] ?? (fresh && k === 'workout') ? 'checked' : ''}> ${l}</label>`).join('')}
+        <p class="muted small">Only approved plans are ever shown. Member logins come in a later step; these switches are kept ready.</p>
+      </fieldset>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pt-save">Save</button></div>
+    </form>` });
+  body.querySelector('#pt-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const upd = { pt_active: f.pt.checked, pt_trainer: f.trainer.value || null, app_access: Object.fromEntries(WK_ACCESS.map(([k]) => [k, f['acc_' + k].checked])) };
+    await busy($('pt-save'), 'Saving…', async () => {
+      const { error } = await sb.from('members').update(upd).eq('id', m.id);
+      if (error) return toast(isWkSetupErr(error) ? 'Run 027_workout_plans.sql in Supabase first.' : errText(error), 'bad');
+      Object.assign(m, upd); closeModal();
+      toast(upd.pt_active ? `Personal training on for ${m.full_name}` : `Personal training off for ${m.full_name}`, 'good');
+      done?.(m);
+    });
+  });
+}
+
+/* ---------------- new plan ---------------- */
+function newPlanPicker() {
+  memberSearch('New plan · pick the member', m => templatePicker(m), ME.role !== 'owner');
+}
+async function templatePicker(m) {
+  if (!m.pt_active && ME.role !== 'owner') return toast('Personal training isn’t switched on for this member. Ask the administrator.', 'bad');
+  const body = openModal({ wide: true, title: `New plan · ${esc(m.full_name)}`, body: `
+    <form id="tp-form" class="form" novalidate>
+      ${!m.pt_active ? '<p class="hint small">Personal training is off for this member. Making a plan switches it on.</p>' : ''}
+      <div class="grid2">
+        <div><span class="lbl">Level</span><div class="seg tp-level">${WK_LEVELS.map((l, i) => `<label><input type="radio" name="level" value="${l}" ${i === 0 ? 'checked' : ''}><span>${titleCase(l)}</span></label>`).join('')}</div></div>
+        <label>Goal<select name="goal">${WK_GOALS.map(g => `<option>${g}</option>`).join('')}</select></label>
+      </div>
+      <span class="lbl">Start from</span>
+      <div class="tp-grid">
+        ${WK_TEMPLATES.map((t, i) => `<label class="tp-card"><input type="radio" name="tpl" value="${t.id}" ${i === 0 ? 'checked' : ''}>
+          <span><strong>${t.name}</strong><span class="muted small">${t.perWeek} days a week · ${t.days.length} workout${t.days.length > 1 ? 's' : ''}</span><span class="muted small">${t.days.map(d => d[0]).join(' · ')}</span></span></label>`).join('')}
+        <label class="tp-card"><input type="radio" name="tpl" value="blank"><span><strong>Blank plan</strong><span class="muted small">Build it yourself</span></span></label>
+      </div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="tp-go">Create draft</button></div>
+    </form>` });
+  const f = body.querySelector('#tp-form');
+  f.querySelectorAll('[name=tpl]').forEach(r => r.addEventListener('change', () => { const t = WK_TEMPLATES.find(x => x.id === r.value); if (t) f.goal.value = t.goal; }));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    await busy($('tp-go'), 'Creating…', async () => {
+      if (!m.pt_active && ME.role === 'owner') {
+        const { error } = await sb.from('members').update({ pt_active: true, app_access: { ...(m.app_access || {}), workout: true } }).eq('id', m.id);
+        if (error) return toast(isWkSetupErr(error) ? 'Run 027_workout_plans.sql in Supabase first.' : errText(error), 'bad');
+      }
+      const id = await createFromTemplate(m, f.tpl.value, f.level.value, f.goal.value);
+      if (id) { closeModal(); openPlan(id); }
+    });
+  });
+}
+async function loadExercises() {
+  if (WK.ex) return WK.ex;
+  const { data, error } = await sb.from('exercises').select('id, gym_id, name, muscle_group, equipment, category, level, tags, active').order('name');
+  if (error) throw error;
+  WK.ex = data.filter(x => x.active !== false);
+  return WK.ex;
+}
+async function createFromTemplate(m, tplId, level, goal) {
+  const ex = await loadExercises();
+  const t = WK_TEMPLATES.find(x => x.id === tplId);
+  const byName = n => ex.find(x => x.name.toLowerCase() === n.toLowerCase());
+  const [rpe, extra] = WK_EFFORT[level] || WK_EFFORT.beginner;
+  const days = t ? t.days.slice(0, 7) : [['Day 1', []]];
+  const row = { member_id: m.id, name: t ? t.name : 'Workout plan', goal, level, split: t?.split || null, days_per_week: t?.perWeek || 3, weeks: 8,
+    day_names: days.map(d => d[0]), notes: t?.note || null, start_date: todayISO(), trainer_id: m.pt_trainer || (ME.role === 'trainer' ? ME.user.id : null), active: false };
+  const { data: plan, error } = await sb.from('workout_plans').insert(row).select().single();
+  if (error) { toast(isWkSetupErr(error) ? 'Run 027_workout_plans.sql in Supabase first.' : /row-level|policy/i.test(error.message) ? 'You can only make plans for personal-training members of your section.' : errText(error), 'bad'); return null; }
+  const items = [];
+  days.forEach(([, list], di) => list.forEach(([n, sets, reps, rest], i) => {
+    const x = byName(n); if (!x) return;
+    const isMain = i < 2 && x.category === 'strength';
+    items.push({ plan_id: plan.id, day_number: di + 1, exercise_id: x.id, sets: Math.max(1, sets + (isMain ? extra : 0) - (level === 'beginner' && sets > 3 ? 1 : 0)), reps: String(reps),
+      rpe: x.category === 'cardio' ? null : rpe, rest_seconds: rest || null, sort_order: i });
+  }));
+  if (items.length) {
+    const { error: e2 } = await sb.from('workout_plan_items').insert(items);
+    if (e2) toast(errText(e2), 'bad');
+  }
+  return plan.id;
+}
+
+/* ---------------- the plan (editor / review / view) ---------------- */
+async function drawPlanEditor(el, id) {
+  const [{ data: p, error }, { data: items }] = await Promise.all([
+    sb.from('workout_plans').select('*, members(full_name, member_code, section, phone, date_of_birth, pt_trainer)').eq('id', id).maybeSingle(),
+    sb.from('workout_plan_items').select('*').eq('plan_id', id).order('day_number').order('sort_order'),
+  ]);
+  if (error || !p) { WK.editing = null; el.innerHTML = error && isWkSetupErr(error) ? WK_SETUP : '<div class="empty-big"><strong>Plan not found</strong></div>'; return; }
+  await Promise.all([loadExercises(), staffNames().catch(() => {})]);
+  const owner = ME.role === 'owner';
+  const editable = ['draft', 'changes'].includes(p.status) || (owner && p.status === 'submitted');
+  const S = { p, days: (p.day_names?.length ? p.day_names : ['Day 1']).map((n, i) => ({ name: n, items: (items || []).filter(x => x.day_number === i + 1) })), day: 0, dirty: false };
+  if (!S.days.length) S.days = [{ name: 'Day 1', items: [] }];
+  // items on days beyond the names list
+  (items || []).filter(x => x.day_number > S.days.length).forEach(x => { while (S.days.length < x.day_number) S.days.push({ name: 'Day ' + (S.days.length + 1), items: [] }); S.days[x.day_number - 1].items.push(x); });
+  WK.S = S;
+  const exName = eid => WK.ex.find(x => x.id === eid)?.name || 'Exercise';
+  const st = WK_STATUS[p.status] || ['', 'pill'];
+  const approvedTag = p.status === 'approved' ? `<p class="wk-signed">✓ Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the administrator')}</b>${p.reviewed_at ? ', ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}</p>` : '';
+  el.innerHTML = `
+    <div class="wk-ed ${p.status === 'approved' ? '' : 'is-draft'}" data-status="${p.status}">
+      <div class="wk-ed-head">
+        <button class="btn btn-ghost sm" id="wk-back">← Plans</button>
+        <div class="wk-ed-title"><h2>${esc(p.members?.full_name || 'Member')} <span class="${st[1]}">${st[0]}</span></h2>
+          <span class="muted small">${esc(p.members?.member_code || '')} · ${SECTION_LABEL[p.members?.section] || ''} · version ${p.version} · made by ${esc(nameOf(p.created_by))}</span></div>
+      </div>
+      ${p.status !== 'approved' ? `<div class="wk-draftbar">DRAFT · not approved · not to be shared with the member</div>` : approvedTag}
+      ${p.review_note && p.status !== 'approved' ? `<div class="hint wk-review-note"><b>${p.status === 'changes' ? 'Sent back' : 'Note'} by ${esc(realName(p.reviewed_by) || 'the administrator')}:</b> ${esc(p.review_note)}</div>` : ''}
+      ${p.status === 'approved' && p.review_note ? `<div class="hint small"><b>Administrator’s note:</b> ${esc(p.review_note)}</div>` : ''}
+      <section class="panel wk-meta">
+        ${editable ? `
+        <div class="grid3">
+          <label>Plan name<input name="name" value="${esc(p.name)}" maxlength="80"></label>
+          <label>Goal<select name="goal">${WK_GOALS.map(g => `<option ${g === p.goal ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+          <label>Level<select name="level">${WK_LEVELS.map(l => `<option value="${l}" ${l === p.level ? 'selected' : ''}>${titleCase(l)}</option>`).join('')}</select></label>
+          <label>Days a week<input name="per" type="number" min="1" max="7" value="${p.days_per_week || S.days.length}"></label>
+          <label>Weeks<input name="weeks" type="number" min="1" max="52" value="${p.weeks || 8}"></label>
+          <label>Start<input name="start" type="date" value="${p.start_date || todayISO()}"></label>
+        </div>
+        <label>Precautions / medical notes <span class="muted small">(what to avoid, pain, BP …)</span><textarea name="prec" rows="2">${esc(p.precautions || '')}</textarea></label>
+        <label>Notes for the member<textarea name="notes" rows="2">${esc(p.notes || '')}</textarea></label>`
+        : `<div class="wk-facts">
+            <div><span>Plan</span><b>${esc(p.name)}</b></div><div><span>Goal</span><b>${esc(p.goal || '–')}</b></div><div><span>Level</span><b>${esc(titleCase(p.level || '–'))}</b></div>
+            <div><span>Days a week</span><b>${p.days_per_week || S.days.length}</b></div><div><span>Weeks</span><b>${p.weeks || '–'}</b></div><div><span>Start</span><b>${p.start_date ? fmtDay(p.start_date) : '–'}</b></div>
+          </div>
+          ${p.precautions ? `<div class="wk-prec"><b>Precautions:</b> ${esc(p.precautions)}</div>` : ''}
+          ${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}`}
+      </section>
+      <div class="wk-days" id="wk-days"></div>
+      <div class="wk-actions" id="wk-actions"></div>
+    </div>`;
+  $('wk-back').addEventListener('click', () => { if (S.dirty && !confirm('Leave without saving the changes?')) return; WK.editing = null; route(true); });
+  if (editable) el.querySelectorAll('.wk-meta input, .wk-meta select, .wk-meta textarea').forEach(i => i.addEventListener('input', () => { S.dirty = true; }));
+  drawDays(editable, exName);
+  drawPlanActions(p, editable);
+  document.body.classList.toggle('wk-printing-draft', p.status !== 'approved');
+  wkBadgeRefresh().catch(() => {});
+}
+
+function drawDays(editable, exName) {
+  const S = WK.S, box = $('wk-days');
+  const d = S.days[S.day] || S.days[0];
+  box.innerHTML = `
+    <div class="wk-daytabs">${S.days.map((x, i) => `<button class="wk-daytab ${i === S.day ? 'on' : ''}" data-day="${i}"><small>Day ${i + 1}</small>${esc(x.name || 'Day ' + (i + 1))}<span class="muted small">${x.items.length} ex.</span></button>`).join('')}
+      ${editable && S.days.length < 7 ? '<button class="wk-daytab add" id="wk-addday">+ Day</button>' : ''}</div>
+    <section class="panel wk-day">
+      ${editable ? `<div class="wk-day-head"><label>Workout name<input id="wk-dayname" value="${esc(d.name)}" maxlength="40"></label>
+        ${S.days.length > 1 ? '<button class="btn btn-ghost sm danger" id="wk-delday">Remove this day</button>' : ''}</div>` : `<h3>${esc(d.name)}</h3>`}
+      ${d.items.length ? `<div class="wk-table">
+        <div class="wk-row wk-hrow"><span>#</span><span>Exercise</span><span>Sets</span><span>Reps</span><span>RPE</span><span>Rest</span><span>Tempo</span><span>Note</span>${editable ? '<span></span>' : ''}</div>
+        ${d.items.map((it, i) => editable ? `
+        <div class="wk-row" data-i="${i}">
+          <span class="wk-n">${i + 1}</span>
+          <span class="wk-ex"><input list="wk-exlist" data-f="ex" value="${esc(exName(it.exercise_id))}" aria-label="Exercise"></span>
+          <span data-l="Sets"><input data-f="sets" type="number" min="1" max="20" value="${it.sets ?? ''}" aria-label="Sets" inputmode="numeric"></span>
+          <span data-l="Reps"><input data-f="reps" value="${esc(it.reps || '')}" aria-label="Reps" maxlength="20"></span>
+          <span data-l="RPE"><input data-f="rpe" value="${esc(it.rpe || '')}" aria-label="RPE" maxlength="8"></span>
+          <span data-l="Rest (s)"><input data-f="rest" type="number" min="0" step="15" value="${it.rest_seconds ?? ''}" aria-label="Rest seconds" inputmode="numeric"></span>
+          <span data-l="Tempo"><input data-f="tempo" value="${esc(it.tempo || '')}" aria-label="Tempo" maxlength="12" placeholder="–"></span>
+          <span class="wk-note-in"><input data-f="notes" value="${esc(it.notes || '')}" aria-label="Note" maxlength="120" placeholder="Note (optional)"></span>
+          <span class="wk-row-btns"><button class="icon-btn sm" data-mv="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn sm" data-mv="1" aria-label="Move down" ${i === d.items.length - 1 ? 'disabled' : ''}>↓</button><button class="icon-btn sm danger" data-del aria-label="Remove">✕</button></span>
+        </div>` : `
+        <div class="wk-row ro">
+          <span class="wk-n">${i + 1}</span><span class="wk-ex"><b>${esc(exName(it.exercise_id))}</b></span>
+          <span data-l="Sets">${it.sets ?? '–'}</span><span data-l="Reps">${esc(it.reps || '–')}</span><span data-l="RPE">${esc(it.rpe || '–')}</span>
+          <span data-l="Rest">${it.rest_seconds != null ? restText(it.rest_seconds) : '–'}</span><span data-l="Tempo">${esc(it.tempo || '–')}</span><span class="wk-note-in">${esc(it.notes || '')}</span>
+        </div>`).join('')}
+      </div>` : '<p class="empty">No exercises on this day yet.</p>'}
+      ${editable ? `<div class="wk-add"><input list="wk-exlist" id="wk-addex" placeholder="Add an exercise: type to search (e.g. squat, row, plank)" autocomplete="off"><button class="btn btn-ghost" id="wk-addbtn">Add</button></div>
+        <datalist id="wk-exlist">${WK.ex.map(x => `<option value="${esc(x.name)}">${esc(x.muscle_group || '')} · ${esc(x.equipment || '')}</option>`).join('')}</datalist>` : ''}
+    </section>`;
+  box.querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { readDay(editable); S.day = Number(b.dataset.day); drawDays(editable, exName); }));
+  if (!editable) return;
+  $('wk-addday')?.addEventListener('click', () => { readDay(true); S.days.push({ name: 'Day ' + (S.days.length + 1), items: [] }); S.day = S.days.length - 1; S.dirty = true; drawDays(true, exName); });
+  $('wk-delday')?.addEventListener('click', e => { if (d.items.length && !confirmInline(e.currentTarget, 'Remove day?')) return; S.days.splice(S.day, 1); S.day = Math.max(0, S.day - 1); S.dirty = true; drawDays(true, exName); });
+  $('wk-dayname').addEventListener('input', e => { d.name = e.target.value; S.dirty = true; box.querySelector(`.wk-daytab[data-day="${S.day}"]`).childNodes[1].textContent = e.target.value || 'Day ' + (S.day + 1); });
+  box.querySelectorAll('.wk-row[data-i] input').forEach(i => i.addEventListener('input', () => { S.dirty = true; }));
+  box.querySelectorAll('.wk-row[data-i]').forEach(r => {
+    const i = Number(r.dataset.i);
+    r.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => { readDay(true); const j = i + Number(b.dataset.mv); [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; S.dirty = true; drawDays(true, exName); }));
+    r.querySelector('[data-del]').addEventListener('click', () => { readDay(true); d.items.splice(i, 1); S.dirty = true; drawDays(true, exName); });
+  });
+  const add = () => {
+    const v = $('wk-addex').value.trim(); if (!v) return;
+    const x = WK.ex.find(e => e.name.toLowerCase() === v.toLowerCase()) || WK.ex.find(e => e.name.toLowerCase().includes(v.toLowerCase()));
+    if (!x) return toast('Not in the exercise list. Add it in Exercises first.', 'bad');
+    readDay(true);
+    const lvl = $('content').querySelector('[name=level]')?.value || WK.S.p.level || 'beginner';
+    d.items.push({ exercise_id: x.id, sets: 3, reps: x.category === 'cardio' ? '10 min' : x.category === 'core' && /plank|carry|hold/i.test(x.name) ? '30 s' : '10-12', rpe: x.category === 'cardio' ? null : (WK_EFFORT[lvl] || WK_EFFORT.beginner)[0], rest_seconds: x.category === 'cardio' ? null : 90 });
+    S.dirty = true; drawDays(true, exName);
+    setTimeout(() => $('wk-addex')?.focus(), 30);
+  };
+  $('wk-addbtn').addEventListener('click', add);
+  $('wk-addex').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  $('wk-addex').addEventListener('change', () => { if (WK.ex.some(e => e.name === $('wk-addex').value)) add(); });
+}
+const restText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} s`;
+
+// Read the visible day's rows back into the state
+function readDay(editable) {
+  if (!editable) return;
+  const S = WK.S, d = S.days[S.day]; if (!d) return;
+  document.querySelectorAll('#wk-days .wk-row[data-i]').forEach(r => {
+    const it = d.items[Number(r.dataset.i)]; if (!it) return;
+    const g = f => r.querySelector(`[data-f="${f}"]`)?.value.trim();
+    const x = WK.ex.find(e => e.name.toLowerCase() === (g('ex') || '').toLowerCase());
+    if (x) it.exercise_id = x.id;
+    it.sets = g('sets') ? Number(g('sets')) : null; it.reps = g('reps') || null; it.rpe = g('rpe') || null;
+    it.rest_seconds = g('rest') !== '' && g('rest') != null ? Number(g('rest')) : null; it.tempo = g('tempo') || null; it.notes = g('notes') || null;
+  });
+  const n = $('wk-dayname'); if (n) d.name = n.value.trim() || 'Day ' + (S.day + 1);
+}
+
+async function savePlan() {
+  const S = WK.S, p = S.p; readDay(true);
+  const m = $('content').querySelector('.wk-meta');
+  const v = k => m.querySelector(`[name=${k}]`)?.value;
+  const bad = S.days.flatMap(d => d.items).find(it => !WK.ex.some(e => e.id === it.exercise_id));
+  if (bad) { toast('One exercise isn’t in the list. Pick it from the suggestions.', 'bad'); return false; }
+  const upd = { name: (v('name') || '').trim() || 'Workout plan', goal: v('goal'), level: v('level'), days_per_week: Number(v('per')) || S.days.length, weeks: Number(v('weeks')) || null,
+    start_date: v('start') || todayISO(), precautions: (v('prec') || '').trim() || null, notes: (v('notes') || '').trim() || null, day_names: S.days.map((d, i) => d.name || 'Day ' + (i + 1)) };
+  const { error } = await sb.from('workout_plans').update(upd).eq('id', p.id);
+  if (error) { toast(errText(error), 'bad'); return false; }
+  const { error: e1 } = await sb.from('workout_plan_items').delete().eq('plan_id', p.id);
+  if (e1) { toast(errText(e1), 'bad'); return false; }
+  const rows = S.days.flatMap((d, di) => d.items.map((it, i) => ({ plan_id: p.id, day_number: di + 1, exercise_id: it.exercise_id, sets: it.sets || null, reps: it.reps || null,
+    rpe: it.rpe || null, rest_seconds: it.rest_seconds ?? null, tempo: it.tempo || null, notes: it.notes || null, sort_order: i })));
+  if (rows.length) { const { error: e2 } = await sb.from('workout_plan_items').insert(rows); if (e2) { toast(errText(e2), 'bad'); return false; } }
+  Object.assign(p, upd); S.dirty = false;
+  return true;
+}
+
+function drawPlanActions(p, editable) {
+  const owner = ME.role === 'owner', box = $('wk-actions');
+  const mine = p.created_by === ME.user.id;
+  const btns = [];
+  if (editable) btns.push('<button class="btn btn-ghost" id="wa-save">Save draft</button>');
+  if (['draft', 'changes'].includes(p.status) && !owner) btns.push('<button class="btn btn-primary" id="wa-send">Send for approval</button>');
+  if (p.status === 'submitted' && !owner) btns.push('<button class="btn btn-ghost" id="wa-back">Take back to change</button>');
+  if (owner && ['draft', 'changes', 'submitted'].includes(p.status)) {
+    if (p.status === 'submitted') btns.push('<button class="btn btn-ghost danger" id="wa-return">Send back</button>');
+    btns.push('<button class="btn btn-primary" id="wa-approve">Approve</button>');
+  }
+  if (p.status === 'approved') btns.push('<button class="btn btn-primary" id="wa-pdf">Download / print PDF</button>', p.members?.phone ? '<button class="btn btn-ghost wa" id="wa-wa">WhatsApp</button>' : '', '<button class="btn btn-ghost" id="wa-ver">Make changes (new version)</button>');
+  if ((owner || mine) && ['draft', 'changes'].includes(p.status)) btns.push('<button class="btn btn-ghost danger" id="wa-del">Delete draft</button>');
+  box.innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the administrator. You can take it back if you need to change something.</p>' : ''}
+    ${['draft', 'changes'].includes(p.status) && !owner ? '<p class="muted small">Drafts can’t be printed, downloaded or shared. Send it for approval; once approved you can give it to the member.</p>' : ''}
+    <div class="btn-row wrap end">${btns.join('')}</div>`;
+  $('wa-save')?.addEventListener('click', e => busy(e.currentTarget, 'Saving…', async () => { if (await savePlan()) toast('Draft saved', 'good'); }));
+  $('wa-send')?.addEventListener('click', e => busy(e.currentTarget, 'Sending…', async () => {
+    if (!(await savePlan())) return;
+    if (!WK.S.days.some(d => d.items.length)) return toast('Add some exercises first.', 'bad');
+    const { error } = await sb.from('workout_plans').update({ status: 'submitted' }).eq('id', p.id);
+    if (error) return toast(errText(error), 'bad');
+    toast('Sent to the administrator for approval', 'good'); WK.editing = null; route(true);
+  }));
+  $('wa-back')?.addEventListener('click', e => busy(e.currentTarget, 'Taking back…', async () => {
+    const { error } = await sb.from('workout_plans').update({ status: 'draft' }).eq('id', p.id);
+    if (error) return toast(errText(error), 'bad');
+    route(true);
+  }));
+  $('wa-approve')?.addEventListener('click', () => reviewForm(p, true));
+  $('wa-return')?.addEventListener('click', () => reviewForm(p, false));
+  $('wa-pdf')?.addEventListener('click', () => printPlan(p));
+  $('wa-wa')?.addEventListener('click', () => sharePlanWa(p));
+  $('wa-ver')?.addEventListener('click', e => busy(e.currentTarget, 'Opening…', async () => {
+    const { data, error } = await sb.rpc('new_plan_version', { p_plan: p.id });
+    if (error) return toast(errText(error), 'bad');
+    toast('New version made. The member keeps the approved plan until you approve this one.', 'good');
+    openPlan(data);
+  }));
+  $('wa-del')?.addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Delete draft?')) return;
+    const { error } = await sb.from('workout_plans').delete().eq('id', p.id);
+    if (error) return toast(errText(error), 'bad');
+    toast('Draft deleted'); WK.editing = null; route(true);
+  });
+}
+
+function reviewForm(p, approve) {
+  const body = openModal({ title: approve ? 'Approve plan' : 'Send back to the trainer', body: `
+    <form id="rv-form" class="form" novalidate>
+      <p class="muted" style="margin-top:0">${esc(p.members?.full_name || '')} · ${esc(p.name)}${p.version > 1 ? ' · version ' + p.version : ''}</p>
+      <label>${approve ? 'Note <span class="muted small">(optional, shown on the plan)</span>' : 'What needs changing *'}<textarea name="note" rows="3" maxlength="400" placeholder="${approve ? 'e.g. Keep RPE at 6 for the first two weeks' : 'e.g. Swap back squat for goblet squat (knee); add a warm-up'}"></textarea></label>
+      ${approve ? '<p class="muted small">Approving locks the plan and replaces the member’s current plan. The trainer can then print or share it.</p>' : ''}
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn ${approve ? 'btn-primary' : 'btn-ghost danger'}" id="rv-go">${approve ? 'Approve' : 'Send back'}</button></div>
+    </form>` });
+  body.querySelector('#rv-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const note = e.target.note.value.trim();
+    if (!approve && !note) return toast('Write what needs changing', 'bad');
+    await busy($('rv-go'), approve ? 'Approving…' : 'Sending…', async () => {
+      if (WK.S?.dirty || ['draft', 'changes', 'submitted'].includes(p.status)) { if (!(await savePlan())) return; }
+      const { error } = await sb.rpc('review_plan', { p_plan: p.id, p_approve: approve, p_note: note || null });
+      if (error) return toast(errText(error), 'bad');
+      closeModal(); toast(approve ? 'Plan approved' : 'Sent back to the trainer', 'good');
+      route(true);
+    });
+  });
+}
+
+/* ---------------- approved plan: PDF and WhatsApp ---------------- */
+function planHTMLForPrint(p) {
+  const S = WK.S, exName = id => WK.ex.find(x => x.id === id)?.name || 'Exercise';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(p.name)}</title>
+  <style>
+    *{box-sizing:border-box} body{font:13px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111;margin:24px}
+    header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #ffd400;padding-bottom:10px;margin-bottom:14px}
+    h1{font-size:20px;margin:0} h2{font-size:15px;margin:18px 0 6px;padding:6px 10px;background:#111;color:#ffd400;border-radius:6px}
+    .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;margin:8px 0 10px} .meta span{color:#666;font-size:11px;display:block}
+    table{width:100%;border-collapse:collapse;table-layout:fixed} th:nth-child(1){width:28px} th:nth-child(2){width:30%} th:nth-child(8){width:20%} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top} th{font-size:11px;color:#555;text-transform:uppercase}
+    .prec{border:1px solid #e0a800;background:#fff8d6;padding:8px 10px;border-radius:6px;margin:8px 0}
+    .sign{margin-top:18px;padding-top:10px;border-top:1px solid #ccc;font-size:12px} .muted{color:#666}
+    @media print{body{margin:10mm} h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style></head><body>
+  <header><div><h1>${esc(ME.gym?.name || 'Giants Gym')}</h1><div class="muted">Personal training plan</div></div>
+    <div style="text-align:right"><b>${esc(p.members?.full_name || '')}</b><br><span class="muted">${esc(p.members?.member_code || '')}</span></div></header>
+  <div class="meta"><div><span>Plan</span>${esc(p.name)}${p.version > 1 ? ' (v' + p.version + ')' : ''}</div><div><span>Goal</span>${esc(p.goal || '–')}</div><div><span>Level</span>${esc(titleCase(p.level || '–'))}</div>
+    <div><span>Days a week</span>${p.days_per_week || S.days.length}</div><div><span>Length</span>${p.weeks ? p.weeks + ' weeks' : '–'}</div><div><span>Start</span>${p.start_date ? fmtDay(p.start_date) : '–'}</div></div>
+  ${p.precautions ? `<div class="prec"><b>Precautions:</b> ${esc(p.precautions)}</div>` : ''}
+  ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
+  ${S.days.map((d, i) => `<h2>Day ${i + 1} · ${esc(d.name)}</h2><table><thead><tr><th>#</th><th>Exercise</th><th>Sets</th><th>Reps</th><th>RPE</th><th>Rest</th><th>Tempo</th><th>Note</th></tr></thead><tbody>
+    ${d.items.map((it, j) => `<tr><td>${j + 1}</td><td><b>${esc(exName(it.exercise_id))}</b></td><td>${it.sets ?? ''}</td><td>${esc(it.reps || '')}</td><td>${esc(it.rpe || '')}</td><td>${it.rest_seconds != null ? restText(it.rest_seconds) : ''}</td><td>${esc(it.tempo || '')}</td><td>${esc(it.notes || '')}</td></tr>`).join('')}
+    </tbody></table>`).join('')}
+  <p class="muted" style="margin-top:12px">RPE = how hard it feels out of 10 (7 = about 3 more reps left in the tank). Stop and tell your trainer if you feel chest pain, dizziness or sharp joint pain.</p>
+  <div class="sign">Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the administrator')}</b>${p.reviewed_at ? ' on ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}${p.review_note ? ` · “${esc(p.review_note)}”` : ''}<br>
+    <span class="muted">Trainer: ${esc(realName(p.members?.pt_trainer || p.created_by))}</span></div>
+  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+}
+function printPlan(p) {
+  if (p.status !== 'approved') return toast('Only approved plans can be printed.', 'bad');
+  const w = window.open('', '_blank');
+  if (!w) return toast('Allow pop-ups for this site to download the PDF.', 'bad');
+  w.document.write(planHTMLForPrint(p)); w.document.close();
+}
+function sharePlanWa(p) {
+  if (p.status !== 'approved') return;
+  const exName = id => WK.ex.find(x => x.id === id)?.name || 'Exercise';
+  const text = `${ME.gym?.name || 'Giants Gym'} · Your workout plan\n${p.name}${p.goal ? ' (' + p.goal + ')' : ''}\n\n` +
+    WK.S.days.map((d, i) => `*Day ${i + 1}: ${d.name}*\n` + d.items.map((it, j) => `${j + 1}. ${exName(it.exercise_id)}: ${it.sets || ''}×${it.reps || ''}${it.rpe ? ' @RPE ' + it.rpe : ''}${it.rest_seconds ? ', rest ' + restText(it.rest_seconds) : ''}`).join('\n')).join('\n\n') +
+    `${p.precautions ? '\n\n⚠️ ' + p.precautions : ''}\n\nApproved by ${realName(p.reviewed_by) || 'the administrator'}. Ask your trainer for the PDF.`;
+  const phone = (p.members?.phone || '').replace(/\D/g, '').replace(/^0/, '92');
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+}
+
+/* ---------------- exercises ---------------- */
+async function drawExercises(body) {
+  let ex;
+  try { WK.ex = null; ex = await loadExercises(); } catch (e) { body.innerHTML = isWkSetupErr(e) ? WK_SETUP : `<p class="error">${esc(errText(e))}</p>`; return; }
+  const groups = [...new Set(ex.map(x => x.muscle_group || 'Other'))];
+  body.innerHTML = `
+    <div class="wk-filters"><input type="search" id="ex-q" placeholder="Search exercises"><button class="btn btn-ghost" id="ex-add">+ Add exercise</button></div>
+    <p class="muted small">${ex.length} exercises. The standard list is shared; ones you add are for this gym only.</p>
+    <div id="ex-list" class="ex-groups"></div>`;
+  const draw = () => {
+    const q = $('ex-q').value.trim().toLowerCase();
+    $('ex-list').innerHTML = groups.map(g => {
+      const list = ex.filter(x => (x.muscle_group || 'Other') === g && (!q || x.name.toLowerCase().includes(q) || (x.equipment || '').toLowerCase().includes(q)));
+      return list.length ? `<section class="panel ex-group"><h3>${esc(g)} <span class="muted small">${list.length}</span></h3>${list.map(x => `
+        <div class="ex-row"><b>${esc(x.name)}</b><span class="muted small">${esc(x.equipment || '')}${x.category ? ' · ' + esc(x.category) : ''}${x.level ? ' · ' + esc(x.level) : ''}${x.gym_id ? ' · added here' : ''}</span></div>`).join('')}</section>` : '';
+    }).join('') || '<p class="empty">No exercises match.</p>';
+  };
+  $('ex-q').addEventListener('input', debounce(draw, 150)); draw();
+  $('ex-add').addEventListener('click', () => {
+    const b = openModal({ title: 'Add an exercise', body: `
+      <form id="exf" class="form" novalidate>
+        <label>Name *<input name="name" maxlength="60" placeholder="e.g. Landmine press"></label>
+        <div class="grid2">
+          <label>Muscle group<input name="mg" list="ex-mg" placeholder="e.g. Chest"><datalist id="ex-mg">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label>
+          <label>Equipment<input name="eq" placeholder="e.g. Barbell"></label>
+          <label>Type<select name="cat"><option>strength</option><option>cardio</option><option>core</option><option>mobility</option><option>rehab</option></select></label>
+          <label>Level<select name="lvl">${WK_LEVELS.map(l => `<option>${l}</option>`).join('')}</select></label>
+        </div>
+        <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="exf-save">Add</button></div>
+      </form>` });
+    b.querySelector('#exf').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target.elements, name = titleCase(f.name.value.trim());
+      if (!name) return toast('Write the exercise name', 'bad');
+      if (ex.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('That exercise is already in the list', 'bad');
+      await busy($('exf-save'), 'Adding…', async () => {
+        const { error } = await sb.from('exercises').insert({ gym_id: ME.gym.id, name, muscle_group: titleCase(f.mg.value.trim()) || null, equipment: titleCase(f.eq.value.trim()) || null, category: f.cat.value, level: f.lvl.value });
+        if (error) return toast(errText(error), 'bad');
+        closeModal(); toast('Exercise added', 'good'); WK.ex = null; drawExercises(body);
+      });
+    });
+  });
+}

@@ -369,7 +369,9 @@ async function openMember(id) {
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
       ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : canFix(mem) ? '<button class="btn btn-ghost" id="m-edit">Fix details</button>' : ''}
+      ${ME.role === 'owner' && 'pt_active' in mem ? `<button class="btn btn-ghost ${mem.pt_active ? 'pt-on' : ''}" id="m-pt">${mem.pt_active ? '✓ Personal training' : 'Personal training'}</button>` : ''}
     </div>` : ''}
+    ${ME.role === 'trainer' && mem.pt_active ? '<div class="btn-row"><button class="btn btn-primary" id="m-wk">Workout plan</button></div>' : ''}
     ${owner ? `<div class="btn-row wrap mem-danger">
       ${mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove member</button>` : `<button class="btn btn-primary" id="m-restore">Restore member</button>`}
       ${ME.role === 'owner' ? `<button class="btn btn-ghost danger" id="m-delete">Delete for good…</button>` : ''}
@@ -409,6 +411,8 @@ async function openMember(id) {
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
+  body.querySelector('#m-pt')?.addEventListener('click', () => openPtSettings(mem, () => openMember(mem.id)));
+  body.querySelector('#m-wk')?.addEventListener('click', () => { closeModal(); WK.tab = 'members'; WK.editing = null; location.hash === '#workouts' ? route(true) : (location.hash = '#workouts'); });
   body.querySelector('#m-invite')?.addEventListener('click', () => { logCommunityInvite(mem); setTimeout(() => openMember(mem.id), 1500); });
   const setStatus = async (status, btn) => busy(btn, 'Saving…', async () => {
     const { error } = await sb.from('members').update({ registration_status: status }).eq('id', mem.id);

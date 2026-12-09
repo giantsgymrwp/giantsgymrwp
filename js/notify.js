@@ -134,11 +134,13 @@ const NOTIF_KINDS = {
   payment_to_verify: ['Online payment to verify', 'A fee, day pass or other income is paid by JazzCash, Easypaisa, bank or card'],
   waiver_request:   ['Admission fee switch-off asked', 'A receptionist or the manager asks to switch off a new member’s admission fee'],
   waiver_decided:   ['Admission fee decision', 'The administrator switches the admission fee off or keeps it', 'The person who asked'],
+  plan_submitted:   ['Workout plan to approve', 'A trainer sends a workout plan for approval'],
+  plan_reviewed:    ['Workout plan approved or sent back', 'The administrator approves a plan or sends it back', 'The trainer who made it'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -271,7 +273,8 @@ async function goNotif(n) {
   closeNotifs();
   if (!n.read_at) { n.read_at = new Date().toISOString(); drawBell(); sb.from('notifications').update({ read_at: n.read_at }).eq('id', n.id).then(() => {}); }
   const link = n.link || '';
-  if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
+  if (link.startsWith('workouts:')) { WK.tab = null; openPlan(link.slice(9)); }
+  else if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
   else if (link.startsWith('payments:')) { PAY.tab = { cancels: 'cancels', closings: 'today', expenses: 'expenses', online: 'online' }[link.slice(9)] || 'today'; if (PAY.tab === 'online') PAY.onlineShow = 'todo'; location.hash === '#payments' ? route(true) : (location.hash = '#payments'); }
   else if (link === 'scans') { if (typeof openScanQueue === 'function') openScanQueue(); }
