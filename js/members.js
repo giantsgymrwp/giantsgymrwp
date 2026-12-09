@@ -147,12 +147,12 @@ async function maybeComplete(memberId) {
 // Most recent receipt: the app's latest payment receipt, and the gym's paper receipt number if one was typed
 function lastRcText(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
-  return [a ? `Rcpt ${a.receipt_no}` : '', g ? `Gym ${esc(g)}` : ''].filter(Boolean).join(' · ');
+  return [g ? `Gym ${esc(g)}` : '', a ? `Rcpt ${a.receipt_no}` : ''].filter(Boolean).join(' · ');
 }
 function lastRcCell(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
   if (!a && !g) return '<span class="muted">—</span>';
-  return `${a ? `<b>No. ${a.receipt_no}</b><br><span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${g ? `${a ? '<br>' : ''}<span class="muted small">Gym receipt ${esc(g)}</span>` : ''}`;
+  return `${g ? `<b>Gym ${esc(g)}</b>` : ''}${a ? `${g ? '<br>' : ''}<span class="${g ? 'muted small' : ''}">${g ? 'App ' : '<b>App '}No. ${a.receipt_no}${g ? '' : '</b>'}</span><br><span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}`;
 }
 
 // Receipt no.: the gym's paper receipt (on the member) or the app's receipt number (on a payment)
@@ -284,7 +284,7 @@ async function openMember(id) {
 
     ${mem.details_pending ? `<div class="approve-bar details-bar">
         <span><strong>Details still to fill in</strong><br><span class="muted small">Missing: ${[!mem.phone && 'phone', !s.subscription_id && 'membership plan', !mem.date_of_birth && 'date of birth', !mem.emergency_contact_phone && 'emergency contact'].filter(Boolean).join(', ') || 'nothing important'}. Use <b>Edit details</b> and <b>Add a plan</b>.</span></span>
-        <span class="btn-row">${canWrite() ? '<button class="btn btn-primary" id="m-fill">Fill in details</button>' : ''}${isOwner() ? '<button class="btn btn-ghost" id="m-complete">Mark complete</button>' : ''}</span>
+        <span class="btn-row">${ME.role === 'owner' ? '<button class="btn btn-primary" id="m-fill">Fill in details</button><button class="btn btn-ghost" id="m-complete">Mark complete</button>' : '<span class="muted small">The administrator fills these in.</span>'}</span>
       </div>` : ''}
     ${waiver ? `<div class="approve-bar waiver-bar">
         <span><strong>Admission fee switch-off asked</strong> · ${money(waiver.amount)}${waiver.reason ? ` · “${esc(waiver.reason)}”` : ''}<br>
@@ -297,7 +297,7 @@ async function openMember(id) {
       ${owedOf(s) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(owedOf(s))}</button>` : ''}
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
-      <button class="btn btn-ghost" id="m-edit">Edit details</button>
+      ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : ''}
     </div>` : ''}
     ${owner ? `<div class="btn-row wrap mem-danger">
       ${mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove member</button>` : `<button class="btn btn-primary" id="m-restore">Restore member</button>`}
@@ -321,7 +321,7 @@ async function openMember(id) {
     ${(subs.data || []).length ? `<ul class="hist">${subs.data.map(x => `
       <li><span><strong>${esc(x.plans?.name || 'Plan')}</strong><br><span class="muted small">${fmtDay(x.start_date)} – ${fmtDay(x.end_date)}</span></span>
           <span class="hist-right"><span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span>
-          ${canWrite() ? `<button class="btn btn-ghost sm" data-dates="${x.id}">${ME.role === 'owner' ? 'Edit fee / dates' : 'Change dates'}</button>` : ''}</span></li>`).join('')}</ul>`
+          ${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-dates="${x.id}">Edit fee / dates</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No plans yet.</p>'}
 
     <h3 class="sub-h">Payments</h3>
@@ -1080,18 +1080,31 @@ function openCollect(mem, s) {
 // Edit member details
 // =====================================================================
 function openEdit(mem) {
-  const owner = isOwner();
+  if (ME.role !== 'owner') return toast('Only the administrator can change a member’s details after registering.', 'bad');
+  const owner = true;
   const body = setModal(`Edit · ${esc(mem.full_name)}`, `
-    <form id="ed-form" class="form" novalidate>
+    <form id="ed-form" class="form" novalidate autocomplete="off">
+      <h3 class="sub-h" style="margin-top:0">Member</h3>
       <div class="grid2">
         <label>Full name *<input name="full_name" value="${esc(mem.full_name)}" required></label>
         <label>Phone<input name="phone" type="tel" value="${esc(mem.phone || '')}"></label>
+        <label>Father's name<input name="father_name" value="${esc(mem.father_name || '')}"></label>
+        <label>CNIC<input name="cnic" inputmode="numeric" placeholder="xxxxx-xxxxxxx-x" value="${esc(mem.cnic || '')}"></label>
         <label>Date of birth<input name="dob" type="date" value="${esc(mem.date_of_birth || '')}"></label>
-        ${owner ? `<label>Section<select name="section">${['gents', 'ladies'].map(s => `<option value="${s}" ${s === mem.section ? 'selected' : ''}>${SECTION_LABEL[s]}</option>`).join('')}</select></label>` : '<span></span>'}
+        <label>Section<select name="section">${['gents', 'ladies'].map(s => `<option value="${s}" ${s === mem.section ? 'selected' : ''}>${SECTION_LABEL[s]}</option>`).join('')}</select></label>
         <label>Emergency contact<input name="em_name" value="${esc(mem.emergency_contact_name || '')}"></label>
         <label>Emergency phone<input name="em_phone" type="tel" value="${esc(mem.emergency_contact_phone || '')}"></label>
       </div>
+      <label>Address<input name="address" value="${esc(mem.address || '')}"></label>
+      <h3 class="sub-h">Registration</h3>
+      <div class="grid2">
+        <label>Gym receipt no.<input name="paper_no" inputmode="numeric" value="${esc(mem.paper_receipt_no || '')}" placeholder="from the paper receipt"></label>
+        <label>Receipt date<input name="paper_date" type="date" value="${esc(mem.paper_receipt_date || '')}" max="${todayISO()}"></label>
+        <label>Membership no.<input name="code" value="${esc(mem.member_code || '')}"></label>
+        <label>Joined on<input name="join" type="date" value="${esc(mem.join_date || '')}"></label>
+      </div>
       <label>Notes<textarea name="notes" rows="2">${esc(mem.notes || '')}</textarea></label>
+      <p class="muted small">Plan dates and fees: use <b>Edit fee / dates</b> on the plan. Payments: <b>Edit</b> on the payment.</p>
       <p class="error" id="ed-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" id="ed-back">Back</button>
@@ -1108,11 +1121,22 @@ function openEdit(mem) {
     const upd = {
       full_name: titleCase(f.full_name.value.trim()), phone: f.phone.value.trim() || null, date_of_birth: f.dob.value || null,
       emergency_contact_name: f.em_name.value.trim() || null, emergency_contact_phone: f.em_phone.value.trim() || null, notes: f.notes.value.trim() || null,
+      father_name: titleCase(f.father_name.value.trim()) || null, cnic: f.cnic.value.trim() || null, address: f.address.value.trim() || null,
+      paper_receipt_no: f.paper_no.value.trim() || null, paper_receipt_date: f.paper_date.value || null,
     };
-    if (owner && f.section.value !== mem.section) { upd.section = f.section.value; upd.gender = f.section.value === 'ladies' ? 'female' : 'male'; }
+    if (f.join.value && f.join.value !== mem.join_date) upd.join_date = f.join.value;
+    const code = f.code.value.trim().toUpperCase();
+    if (!code) { err.textContent = 'The membership no. can’t be empty.'; err.hidden = false; return; }
+    if (code !== mem.member_code) upd.member_code = code;
+    if (f.section.value !== mem.section) { upd.section = f.section.value; upd.gender = f.section.value === 'ladies' ? 'female' : 'male'; }
     await busy(body.querySelector('#ed-save'), 'Saving…', async () => {
-      const { error } = await sb.from('members').update(upd).eq('id', mem.id);
-      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      let { error } = await sb.from('members').update(upd).eq('id', mem.id);
+      if (error && /paper_receipt|column|schema cache/i.test(error.message)) {
+        const { paper_receipt_no, paper_receipt_date, ...rest } = upd;
+        ({ error } = await sb.from('members').update(rest).eq('id', mem.id));
+        if (!error && (paper_receipt_no || paper_receipt_date)) toast('Saved. To keep the gym receipt no., run 021_paper_receipt_no.sql in Supabase.', 'bad');
+      }
+      if (error) { err.textContent = /duplicate|unique/i.test(error.message) ? 'That membership no. is already used by another member.' : errText(error); err.hidden = false; return; }
       await maybeComplete(mem.id);
       toast('Details saved', 'good'); openMember(mem.id);
     });
