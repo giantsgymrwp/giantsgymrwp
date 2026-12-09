@@ -38,7 +38,9 @@ async function teamPeople(body) {
 }
 
 async function staffProfile(body, id) {
-  const { from, to, t } = hrRange(), ym = t.slice(0, 7), owner = ME.role === 'owner';
+  const R = hrRange(), { to, t } = R, ym = t.slice(0, 7), owner = ME.role === 'owner';
+  if (TEAM.calFor !== id) { TEAM.calFor = id; TEAM.calMonth = ym; }
+  const from = [R.from, TEAM.calMonth + '-01'].sort()[0];
   const m0 = new Date(ym + '-01T00:00:00').toISOString(), y0 = t.slice(0, 4) + '-01-01';
   const safe = q => q.then(r => r, () => ({ data: null, error: true }));
   let people, D;
@@ -112,6 +114,13 @@ async function staffProfile(body, id) {
           : `<p class="hint small">${HR_SETUP}</p><div class="hr-facts">${fact('Phone', esc(p.phone || ''))}${fact('Email (login)', esc(p.email || ''))}</div>`}
         </section>
 
+        <section class="panel hr-cal-panel">
+          <div class="panel-head"><h2>Attendance</h2>
+            <span class="hr-cal-nav"><button class="icon-btn sm" id="cal-prev" aria-label="Previous month">‹</button><b>${new Date(TEAM.calMonth + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</b>
+              <button class="icon-btn sm" id="cal-next" aria-label="Next month" ${TEAM.calMonth >= ym ? 'disabled' : ''}>›</button></span></div>
+          ${on ? hrCalendar(id, TEAM.calMonth, D, H.joined_on) : '<p class="muted">Not tracked: access is off.</p>'}
+        </section>
+
         <section class="panel">
           <h2>${monthLabel(ym)}</h2>
           ${cur ? `<div class="hr-stats">
@@ -172,6 +181,10 @@ async function staffProfile(body, id) {
       </div>
     </div>`;
   body.querySelector('#hr-back').addEventListener('click', () => { TEAM.person = null; route(true); });
+  const shiftCal = n => { const d = new Date(TEAM.calMonth + '-01T00:00:00'); d.setMonth(d.getMonth() + n); TEAM.calMonth = d.toLocaleDateString('en-CA').slice(0, 7); route(true); };
+  body.querySelector('#cal-prev').addEventListener('click', () => shiftCal(-1));
+  body.querySelector('#cal-next').addEventListener('click', () => shiftCal(1));
+  body.querySelectorAll('[data-calday]').forEach(b => b.addEventListener('click', () => markAttendance(p, b.dataset.calday, D)));
   body.querySelector('#hr-login')?.addEventListener('click', () => manageStaff(p));
   body.querySelector('#hr-days')?.addEventListener('click', () => { TEAM.month = ym; monthDetail(p, cur, D); });
   body.querySelector('#hr-leave').addEventListener('click', () => leaveForm([p]));
@@ -209,4 +222,26 @@ function hrForm(p, H) {
       closeModal(); toast('Details saved', 'good');
     });
   });
+}
+
+// Small month calendar: green = present, red = absent, yellow = leave (dot = came late)
+function hrCalendar(id, ym, D, joined) {
+  const t = todayISO(), days = monthDays(ym);
+  const lead = (dowOf(days[0]) + 6) % 7;   // weeks start on Monday
+  const cls = { present: 'in', late: 'in late', extra: 'in', absent: 'abs', leave: 'lv', unpaid: 'lv unpaid', off: 'off', leaveoff: 'off', future: 'fut', notyet: 'fut', untracked: 'off' };
+  const cells = days.map(iso => {
+    let d = dayStatus(id, iso, D);
+    let s = d.s;
+    if (joined && iso < joined && s === 'absent') s = 'untracked';
+    const tip = `${shortDay(iso)}: ${DAY_PILL[s] ? DAY_PILL[s][1] : s}${d.sh ? ` · shift ${hm(d.sh.start)}–${hm(d.sh.end)}` : ''}${d.a?.check_in ? ` · in ${clock(d.a.check_in)}` : ''}${d.late ? ` (+${d.late} min)` : ''}${d.a?.check_out ? ` · out ${clock(d.a.check_out)}` : ''}`;
+    return `<button class="cal-d ${cls[s] || ''} ${iso === t ? 'today' : ''}" data-calday="${iso}" title="${esc(tip)}" aria-label="${esc(tip)}" ${iso > t ? 'disabled' : ''}>${Number(iso.slice(8))}</button>`;
+  });
+  const n = k => days.filter(iso => iso <= t).map(iso => dayStatus(id, iso, D).s).filter(x => k.includes(x)).length;
+  return `<div class="hr-cal">
+      ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `<span class="cal-w">${w[0]}</span>`).join('')}
+      ${'<span></span>'.repeat(lead)}${cells.join('')}
+    </div>
+    <div class="cal-key"><span><i class="in"></i>Present ${n(['present', 'late', 'extra'])}</span><span><i class="abs"></i>Absent ${n(['absent'])}</span>
+      <span><i class="lv"></i>Leave ${n(['leave', 'unpaid'])}</span><span><i class="late-dot"></i>Late ${n(['late'])}</span><span><i class="off"></i>Off</span></div>
+    <p class="muted small">Tap a day to see or correct it.</p>`;
 }

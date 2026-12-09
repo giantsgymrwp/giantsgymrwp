@@ -79,6 +79,7 @@ VIEWS.members = {
     el.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => {
       MEM.section = b.dataset.sec; try { sessionStorage.setItem('gg-sec', MEM.section); } catch (_) {}
       el.querySelectorAll('[data-sec]').forEach(x => x.setAttribute('aria-selected', x === b));
+      if (typeof redrawDayPassBtns === 'function') redrawDayPassBtns();
       loadMembers();
     }));
     $('new-reg')?.addEventListener('click', () => openRegistration());

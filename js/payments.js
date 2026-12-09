@@ -637,6 +637,8 @@ function dayPassPrice(sec = dayPassSec()) {
 }
 function dayPassSec() {
   if (!isBossRole(ME.role)) return ME.section === 'ladies' ? 'ladies' : 'gents';
+  // On the Members page it follows the Gents / Ladies tab
+  if (typeof currentView !== 'undefined' && currentView === 'members' && typeof MEM !== 'undefined' && MEM.section) return MEM.section;
   try { const v = localStorage.getItem('gg-dp-sec'); if (v === 'gents' || v === 'ladies') return v; } catch (_) {}
   return (typeof MEM !== 'undefined' && MEM.section) || 'gents';
 }
