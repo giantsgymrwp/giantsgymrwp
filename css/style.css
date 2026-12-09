@@ -1533,3 +1533,15 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .pt-reqs .hr-list li > .muted.small:nth-child(2) { grid-column: 2; grid-row: 1; align-self: start; }
 .wk-tabs button { white-space: nowrap; }
 .sup-sig { margin: .6rem 0; } .sup-sig-prev { min-height: 70px; display: grid; place-items: center start; padding: .6rem .8rem; border: 1px dashed var(--border); border-radius: 12px; background: #fff; margin: .3rem 0 .5rem; } .sup-sig-prev img { max-height: 80px; max-width: 100%; } .sup-sig-prev .muted { color: #666; }
+/* Phones: member cards in Workout Plans / trainer lists get room to breathe */
+@media (max-width: 600px) {
+  .wk-top { margin-bottom: .4rem; gap: .5rem; }
+  .wk-top .btn-primary { padding: .55rem 1rem; }
+  #wk-body > p:first-child, #wk-body > .muted:first-child { margin-top: .2rem; }
+  .wk-card { flex-wrap: wrap; row-gap: .55rem; padding: .8rem; }
+  .wk-card .wk-main { flex: 1 1 calc(100% - 56px); }
+  .wk-card > .pill, .wk-card > .btn-row { margin-left: 52px; }
+  .wk-card > .btn-row { flex: 1 1 100%; display: flex; gap: .5rem; }
+  .wk-card > .btn-row .btn { flex: 1; justify-content: center; }
+  .wk-card .wk-main strong { font-size: 1rem; }
+}

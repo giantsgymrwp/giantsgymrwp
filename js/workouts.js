@@ -179,7 +179,7 @@ async function drawPtMembers(body) {
   body.innerHTML = `
     <p class="muted">${owner ? 'Members with personal training. Switch it on for a member here or from their page in Members; you also choose their trainer and what they can see in their login.'
       : 'Members the medical supervisor has put on personal training. Make a plan and send it for approval.'}</p>
-    ${owner ? '<div class="btn-row"><button class="btn btn-ghost" id="pt-add">+ Add a member to personal training</button></div>' : ''}
+    ${owner ? '<div class="btn-row" style="margin-bottom:.8rem"><button class="btn btn-ghost" id="pt-add">+ Add a member to personal training</button></div>' : ''}
     ${list.length ? `<div class="wk-list">${list.map(m => { const p = latest(m.id); return `
       <div class="wk-card as-div">
         <span class="wk-av sec-${m.section || 'gents'}">${esc(initials(m.full_name))}</span>
