@@ -201,8 +201,17 @@ async function showScanForm({ img, parsed, scan = null }) {
   const body = setModal(`${scan ? 'Check paper form' : 'Scanned ' + kindLabel.toLowerCase()}`, `
     <div class="scan-grid">
       <div class="scan-photo">
-        <img src="${esc(img.previewUrl)}" alt="Photo of the paper form" id="sc-img">
-        <p class="muted small">Tap the photo to zoom. ${parsed.raw ? '' : 'The text couldn’t be read; fill in from the photo.'}</p>
+        <div class="zoom-frame" id="sc-frame" tabindex="0" aria-label="Photo of the paper form. Pinch, scroll or use the buttons to zoom; drag to move.">
+          <img src="${esc(img.previewUrl)}" alt="Photo of the paper form" id="sc-img" draggable="false">
+          <div class="zoom-tools">
+            <button type="button" data-z="out" aria-label="Zoom out">−</button>
+            <span id="sc-zlevel">100%</span>
+            <button type="button" data-z="in" aria-label="Zoom in">+</button>
+            <button type="button" data-z="fit" aria-label="Fit the whole page">Fit</button>
+            <button type="button" data-z="hide" class="z-hide" aria-label="Make the photo smaller">▲</button>
+          </div>
+        </div>
+        <p class="muted small">Zoom with two fingers, the + button or the mouse wheel, and drag to move. The photo stays here while you type. ${parsed.raw ? '' : 'The text couldn’t be read; fill in from the photo.'}</p>
         ${scan?.note ? `<div class="hint small"><b>Note from ${esc(scan.by || 'staff')}:</b> ${esc(scan.note)}</div>` : ''}
       </div>
       <form id="sc-form" class="form scan-form" novalidate autocomplete="off">
@@ -250,7 +259,7 @@ async function showScanForm({ img, parsed, scan = null }) {
   $('modal').querySelector('.modal').classList.add('xwide');
   const form = body.querySelector('#sc-form');
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
-  body.querySelector('#sc-img').addEventListener('click', e => e.currentTarget.classList.toggle('zoomed'));
+  makeZoomable(body.querySelector('#sc-frame'));
   if (plans.length) {
     wireFees(form, { admission: Number(ME.gymRow?.admission_fee || 0) });
     if (v('total') && form.amount) { form.amount.value = Number(v('total')); form.amount.dispatchEvent(new Event('input')); }
@@ -391,4 +400,74 @@ async function memberScansHTML(memberId) {
   const urls = await Promise.all(data.map(s => sb.storage.from(SCAN.bucket).createSignedUrl(s.image_path, 3600).then(r => r.data?.signedUrl || '')));
   return `<h3 class="sub-h">Paper forms</h3><div class="scan-strip">${data.map((s, i) => urls[i] ? `<a href="${esc(urls[i])}" target="_blank" rel="noopener" class="scan-card">
     <img src="${esc(urls[i])}" alt="Paper ${s.kind === 'membership_form' ? 'membership form' : 'receipt'}"><span class="small">${s.kind === 'membership_form' ? 'Membership form' : 'Receipt'} · ${fmtDay(String(s.created_at).slice(0, 10))}</span></a>` : '').join('')}</div>`;
+}
+
+
+// Zoom and pan a photo inside its frame (pinch, wheel, drag, buttons) without covering the form
+function makeZoomable(frame) {
+  if (!frame) return;
+  const img = frame.querySelector('img'), lvl = frame.querySelector('#sc-zlevel');
+  let z = 1, x = 0, y = 0;                 // zoom and offset in pixels
+  const pts = new Map(); let pinch = null, drag = null;
+  const clamp = () => {
+    const fw = frame.clientWidth, fh = frame.clientHeight, iw = img.offsetWidth * z, ih = img.offsetHeight * z;
+    x = iw <= fw ? (fw - iw) / 2 : Math.min(0, Math.max(fw - iw, x));
+    y = ih <= fh ? (fh - ih) / 2 : Math.min(0, Math.max(fh - ih, y));
+  };
+  // size the picture to fit the frame (no empty bands), so zooming and dragging stay on the page itself
+  const base = () => { const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, k = Math.min(frame.clientWidth / nw, frame.clientHeight / nh);
+    img.style.width = Math.round(nw * k) + 'px'; img.style.height = Math.round(nh * k) + 'px'; };
+  const apply = (anim) => { base(); clamp(); img.style.transition = anim ? 'transform .2s ease' : 'none'; img.style.transform = `translate(${x}px, ${y}px) scale(${z})`; if (lvl) lvl.textContent = Math.round(z * 100) + '%'; frame.classList.toggle('is-zoomed', z > 1.01); };
+  // zoom keeping the point (cx, cy) in the frame still
+  const zoomAt = (nz, cx, cy, anim) => { nz = Math.min(6, Math.max(1, nz)); x = cx - (cx - x) * nz / z; y = cy - (cy - y) * nz / z; z = nz; apply(anim); };
+  const centre = () => [frame.clientWidth / 2, frame.clientHeight / 2];
+  const rel = e => { const r = frame.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const fit = () => { z = 1; x = 0; y = 0; apply(true); };
+  if (img.complete) apply(); else img.addEventListener('load', () => apply());
+  addEventListener('resize', () => apply());
+
+  frame.querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const k = b.dataset.z;
+    if (k === 'in') zoomAt(z * 1.5, ...centre(), true);
+    else if (k === 'out') zoomAt(z / 1.5, ...centre(), true);
+    else if (k === 'fit') fit();
+    else if (k === 'hide') { frame.classList.toggle('small'); b.textContent = frame.classList.contains('small') ? '▼' : '▲'; b.setAttribute('aria-label', frame.classList.contains('small') ? 'Make the photo bigger' : 'Make the photo smaller'); setTimeout(() => apply(), 260); }
+  }));
+  frame.addEventListener('wheel', e => { e.preventDefault(); zoomAt(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), ...rel(e)); }, { passive: false });
+  frame.addEventListener('dblclick', e => { if (e.target.closest('.zoom-tools')) return; z > 1.01 ? fit() : zoomAt(2.5, ...rel(e), true); });
+  frame.addEventListener('pointerdown', e => {
+    if (e.target.closest('.zoom-tools')) return;
+    frame.setPointerCapture(e.pointerId); pts.set(e.pointerId, rel(e));
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; drag = null; }
+    else if (pts.size === 1) drag = { p: rel(e), x, y, t: Date.now(), moved: false };
+  });
+  frame.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, rel(e));
+    if (pinch && pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomAt(pinch.z * d / pinch.d, pinch.mid[0], pinch.mid[1]);
+    } else if (drag) {
+      const p = rel(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1];
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      x = drag.x + dx; y = drag.y + dy; apply();
+    }
+  });
+  const up = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (drag && !drag.moved && pts.size === 0 && Date.now() - drag.t < 250 && z <= 1.01) zoomAt(2.5, ...drag.p, true);   // a tap zooms in
+    if (pts.size === 1) { const p = [...pts.values()][0]; drag = { p, x, y, t: Date.now(), moved: true }; } else if (!pts.size) drag = null;
+  };
+  frame.addEventListener('pointerup', up); frame.addEventListener('pointercancel', up);
+  frame.addEventListener('keydown', e => {
+    const step = 40;
+    if (e.key === '+' || e.key === '=') zoomAt(z * 1.5, ...centre(), true);
+    else if (e.key === '-') zoomAt(z / 1.5, ...centre(), true);
+    else if (e.key === '0') fit();
+    else if (e.key.startsWith('Arrow')) { x += e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0; y += e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0; apply(true); }
+    else return;
+    e.preventDefault();
+  });
 }

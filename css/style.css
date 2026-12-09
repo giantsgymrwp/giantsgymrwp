@@ -621,8 +621,16 @@ textarea.urdu { line-height: 2.2; font-size: 1.05rem; text-align: right; }
 .scan-progress { display: grid; justify-items: center; gap: .6rem; padding: 2.5rem 0; text-align: center; }
 .scan-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr); gap: 1.25rem; align-items: start; }
 .scan-photo { position: sticky; top: 0; display: grid; gap: .5rem; }
-.scan-photo img { width: 100%; max-height: 70vh; object-fit: contain; background: #fff; border-radius: 12px; cursor: zoom-in; transition: transform .2s; transform-origin: top left; }
-.scan-photo img.zoomed { max-height: none; transform: scale(1.8); cursor: zoom-out; position: relative; z-index: 2; box-shadow: 0 10px 40px rgba(0, 0, 0, .7); }
+.zoom-frame { position: relative; height: 70vh; max-height: 640px; overflow: hidden; background: #fff; border-radius: 12px; touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; transition: height .25s ease; outline-offset: 2px; }
+.zoom-frame.is-zoomed { cursor: grab; }
+.zoom-frame.is-zoomed:active { cursor: grabbing; }
+.zoom-frame img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+.zoom-tools { position: absolute; right: .5rem; bottom: .5rem; display: flex; align-items: center; gap: .25rem; background: rgba(17, 17, 17, .82); border-radius: 12px; padding: .25rem; z-index: 2; backdrop-filter: blur(4px); }
+.zoom-tools button { min-width: 38px; height: 38px; border: 0; border-radius: 9px; background: transparent; color: #fff; font: 700 1.15rem 'Montserrat', sans-serif; cursor: pointer; padding: 0 .5rem; }
+.zoom-tools button[data-z="fit"] { font-size: .8rem; }
+.zoom-tools button:hover { background: rgba(255, 255, 255, .12); }
+.zoom-tools span { color: #fff; font-size: .75rem; min-width: 42px; text-align: center; font-weight: 700; }
+.zoom-tools .z-hide { display: none; }
 .scan-form .legend { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; margin-top: 0; }
 .flag { display: inline-block; font-size: .68rem; font-weight: 700; border-radius: 999px; padding: .05rem .5rem; margin-left: .3rem; vertical-align: 1px; border: 1px solid; }
 .flag-ok { color: var(--green); border-color: rgba(61, 220, 132, .45); }
@@ -638,9 +646,12 @@ textarea.urdu { line-height: 2.2; font-size: 1.05rem; text-align: right; }
 .scan-card img { width: 140px; height: 100px; object-fit: cover; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
 @media (max-width: 860px) {
   .scan-grid { grid-template-columns: 1fr; }
-  .scan-photo { position: static; }
-  .scan-photo img { max-height: 45vh; }
-  .scan-photo img.zoomed { transform: scale(1.5); }
+  /* the photo stays pinned at the top while the fields scroll and you type */
+  .scan-photo { position: sticky; top: -1.1rem; z-index: 3; background: var(--surface); margin: -1.1rem -1.3rem 0; padding: .6rem .8rem .5rem; box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .7); }
+  .scan-photo > p { margin: 0; font-size: .72rem; }
+  .zoom-frame { height: 36vh; max-height: 340px; }
+  .zoom-frame.small { height: 14vh; }
+  .zoom-tools .z-hide { display: inline-block; font-size: .8rem; }
   .mem-top .btn-row { width: 100%; }
   .mem-top .btn-row .btn { flex: 1; justify-content: center; }
 }
