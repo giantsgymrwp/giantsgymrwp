@@ -1,5 +1,5 @@
 // Members: Gents / Ladies sections, search, registration, renewal, payments
-const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null };
+const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false };
 
 const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
 const isOwner = () => isBossRole(ME.role);
@@ -41,8 +41,26 @@ VIEWS.members = {
       </div>
       <div id="scan-hint"></div>
       <div class="mem-tools">
-        <input type="search" id="mem-q" placeholder="Search name, phone or member no." value="${esc(MEM.q)}" aria-label="Search members">
-        <div class="chips" id="mem-chips" role="group" aria-label="Filter"></div>
+        <div class="mem-search-row">
+          <input type="search" id="mem-q" placeholder="Search name, phone or member no." value="${esc(MEM.q)}" aria-label="Search members">
+          <button class="btn btn-ghost" id="mf-toggle" aria-expanded="${MEM.showFilters}">Filters <span class="seg-n" id="mf-count"></span></button>
+        </div>
+        <div class="chips" id="mem-chips" role="group" aria-label="Status"></div>
+        <div class="mem-filters" id="mem-filters" ${MEM.showFilters ? '' : 'hidden'}>
+          <label>Plan<select id="mf-plan"><option value="">Any plan</option></select></label>
+          <label>Membership no.<input id="mf-code" inputmode="numeric" placeholder="e.g. 12 or GG-0012" value="${esc(MEM.f.code)}"></label>
+          <label>Receipt no.<input id="mf-receipt" inputmode="numeric" placeholder="Paper or app receipt" value="${esc(MEM.f.receipt)}"></label>
+          <label>Fees<select id="mf-fee"><option value="">Any</option><option value="owes" ${MEM.f.fee === 'owes' ? 'selected' : ''}>Owes money</option><option value="paid" ${MEM.f.fee === 'paid' ? 'selected' : ''}>Fully paid</option></select></label>
+          <label>Date<select id="mf-dkind">
+            <option value="join" ${MEM.f.dateKind === 'join' ? 'selected' : ''}>Joined</option>
+            <option value="start" ${MEM.f.dateKind === 'start' ? 'selected' : ''}>Membership started</option>
+            <option value="end" ${MEM.f.dateKind === 'end' ? 'selected' : ''}>Membership ends</option>
+            <option value="receipt" ${MEM.f.dateKind === 'receipt' ? 'selected' : ''}>Receipt date</option></select></label>
+          <div class="mf-dates"><label>From<input type="date" id="mf-from" value="${MEM.f.from}"></label><label>To<input type="date" id="mf-to" value="${MEM.f.to}"></label></div>
+          <label>Sort by<select id="mf-sort">
+            ${[['name', 'Name A–Z'], ['code', 'Membership no.'], ['newest', 'Newest first'], ['ending', 'Ending soonest'], ['owed', 'Owes most']].map(([k, l]) => `<option value="${k}" ${MEM.f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="mf-actions"><button class="btn btn-ghost sm" id="mf-clear">Clear filters</button><button class="btn btn-ghost sm" id="mf-csv">Download list (Excel)</button></div>
+        </div>
       </div>
       <div class="panel list-panel" id="mem-list"><div class="charging"><span></span></div></div>`;
 
@@ -60,6 +78,28 @@ VIEWS.members = {
       }
     });
     $('mem-q').addEventListener('input', debounce(e => { MEM.q = e.target.value; drawList(); }, 150));
+    $('mf-toggle').addEventListener('click', e => { MEM.showFilters = !MEM.showFilters; $('mem-filters').hidden = !MEM.showFilters; e.currentTarget.setAttribute('aria-expanded', MEM.showFilters); });
+    const setF = (k, v) => { MEM.f[k] = v; drawList(); };
+    $('mf-plan').addEventListener('change', e => setF('plan', e.target.value));
+    $('mf-code').addEventListener('input', debounce(e => setF('code', e.target.value.trim()), 200));
+    $('mf-receipt').addEventListener('input', debounce(e => { MEM.f.receipt = e.target.value.trim(); findReceipt(); }, 300));
+    $('mf-fee').addEventListener('change', e => setF('fee', e.target.value));
+    $('mf-dkind').addEventListener('change', e => setF('dateKind', e.target.value));
+    $('mf-from').addEventListener('change', e => setF('from', e.target.value));
+    $('mf-to').addEventListener('change', e => setF('to', e.target.value));
+    $('mf-sort').addEventListener('change', e => setF('sort', e.target.value));
+    $('mf-clear').addEventListener('click', () => {
+      MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = '';
+      route(true);
+    });
+    $('mf-csv').addEventListener('click', () => {
+      const rows = filteredMembers();
+      downloadCSV(`members-${MEM.section}-${todayISO()}.csv`, [
+        ['S.No.', 'Membership no.', 'Name', 'Phone', 'Section', 'Plan', 'Start', 'End', 'Status', 'Owes', 'Joined', 'Gym receipt no.'],
+        ...rows.map((r, i) => [i + 1, r.member_code || '', r.full_name, r.phone || '', SECTION_LABEL[r.section] || '', r.plan_name || '', r.start_date || '', r.end_date || '',
+          { active: 'Active', expiring_soon: 'Ending soon', expired: 'Expired', pending: 'Awaiting approval', no_plan: 'No plan', removed: 'Removed', rejected: 'Rejected' }[r.status] || r.status,
+          owedOf(r) || '', r.join_date || '', MEM.extra[r.member_id]?.paper_receipt_no || ''])]);
+    });
     await loadMembers();
   },
 };
@@ -73,12 +113,60 @@ async function loadMembers() {
   ]);
   if (rows.error) { list.innerHTML = `<p class="empty">${esc(errText(rows.error))}</p>`; return; }
   MEM.rows = rows.data || [];
+  // gym receipt no. / date for the filters (once 021 is run)
+  MEM.extra = {};
+  const ex = await sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section);
+  if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
   if (isOwner()) {   // removed members (hidden from the normal lists) so they can be restored or deleted
     const { data: gone } = await sb.from('members').select('id, full_name, member_code, phone, section').eq('section', MEM.section).eq('active', false).order('full_name');
     MEM.rows.push(...(gone || []).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
   }
   mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count ?? ''; });
+  const ps = $('mf-plan');
+  if (ps) { const names = [...new Set(MEM.rows.map(r => r.plan_name).filter(Boolean))].sort(); ps.innerHTML = '<option value="">Any plan</option>' + names.map(n => `<option ${MEM.f.plan === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
+  if (MEM.f.receipt) await findReceipt(true);
   drawList();
+}
+
+// Receipt no.: the gym's paper receipt (on the member) or the app's receipt number (on a payment)
+async function findReceipt(quiet) {
+  const q = MEM.f.receipt.replace(/^no\.?\s*/i, '').trim();
+  MEM.receiptIds = null;
+  if (q) {
+    const ids = new Set(Object.values(MEM.extra).filter(x => (x.paper_receipt_no || '').toLowerCase() === q.toLowerCase()).map(x => x.id));
+    if (/^\d+$/.test(q)) {
+      const { data } = await sb.from('payments').select('member_id').eq('receipt_no', Number(q));
+      (data || []).forEach(x => ids.add(x.member_id));
+    }
+    MEM.receiptIds = ids;
+  }
+  if (!quiet) drawList();
+}
+
+function filteredMembers() {
+  const fn = (FILTERS.find(f => f[0] === MEM.filter) || FILTERS[0])[2];
+  const q = MEM.q.trim().toLowerCase(), qd = q.replace(/\D/g, ''), F = MEM.f;
+  const code = F.code.toLowerCase().replace(/\s/g, ''), codeNum = code.replace(/\D/g, '');
+  const dateOf = r => ({ join: r.join_date || (r.created_at || '').slice(0, 10), start: r.start_date, end: r.end_date, receipt: MEM.extra[r.member_id]?.paper_receipt_date }[F.dateKind] || '');
+  const rows = MEM.rows.filter(fn).filter(r => (!q
+      || r.full_name.toLowerCase().includes(q)
+      || (r.member_code || '').toLowerCase().includes(q)
+      || (qd.length >= 3 && (r.phone || '').includes(qd)))
+    && (!F.plan || r.plan_name === F.plan)
+    && (!code || (r.member_code || '').toLowerCase() === code || (codeNum && Number((r.member_code || '').replace(/\D/g, '')) === Number(codeNum)))
+    && (!MEM.receiptIds || MEM.receiptIds.has(r.member_id))
+    && (!F.fee || (F.fee === 'owes' ? owedOf(r) > 0 : owedOf(r) <= 0))
+    && (!F.from || (dateOf(r) && dateOf(r) >= F.from))
+    && (!F.to || (dateOf(r) && dateOf(r) <= F.to)));
+  const num = r => Number((r.member_code || '').replace(/\D/g, '')) || 0;
+  const sorters = {
+    name: (a, b) => a.full_name.localeCompare(b.full_name),
+    code: (a, b) => num(a) - num(b),
+    newest: (a, b) => (b.join_date || b.created_at || '').localeCompare(a.join_date || a.created_at || '') || num(b) - num(a),
+    ending: (a, b) => (a.end_date || '9999').localeCompare(b.end_date || '9999'),
+    owed: (a, b) => owedOf(b) - owedOf(a),
+  };
+  return rows.sort(sorters[F.sort] || sorters.name);
 }
 
 const FILTERS = [
@@ -98,26 +186,24 @@ function drawList() {
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
-  const fn = (FILTERS.find(f => f[0] === MEM.filter) || FILTERS[0])[2];
-  const q = MEM.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  const rows = MEM.rows.filter(fn).filter(r => !q
-    || r.full_name.toLowerCase().includes(q)
-    || (r.member_code || '').toLowerCase().includes(q)
-    || (qd.length >= 3 && (r.phone || '').includes(qd)));
-
+  const rows = filteredMembers();
+  const nF = ['plan', 'code', 'receipt', 'fee', 'from', 'to'].filter(k => MEM.f[k]).length;
+  if ($('mf-count')) $('mf-count').textContent = nF || '';
   if (!rows.length) {
     list.innerHTML = MEM.rows.length
-      ? `<p class="empty">No members match.</p>`
+      ? `<p class="empty">No members match.${nF ? ' <button class="link-btn" onclick="document.getElementById(\'mf-clear\').click()">Clear filters</button>' : ''}</p>`
       : `<div class="empty-big"><strong>No ${SECTION_LABEL[MEM.section].toLowerCase()} members yet</strong>
            <span class="muted">${canWrite() ? 'Tap “New registration” to add the first one.' : ''}</span></div>`;
     return;
   }
   list.innerHTML = `
+    <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}</p>
     <table class="table mem-table">
-      <thead><tr><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th></tr></thead>
+      <thead><tr><th class="sno">S.No.</th><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th></tr></thead>
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
-          <td><div class="who"><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
+          <td class="sno muted">${i + 1}</td>
+          <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
               <span><strong>${esc(r.full_name)}</strong><br><span class="muted small">${esc(r.member_code || '')}</span></span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
