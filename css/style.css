@@ -1300,3 +1300,36 @@ html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="l
 
 /* Phones: 16px text in boxes so iPhones don't zoom the page in when you tap a box */
 @media (max-width: 860px) { input, select, textarea { font-size: 16px; } }
+
+/* Settings gear beside Password / Log out */
+.foot-btns:has(.set-btn:not([hidden])) { grid-template-columns: auto 1fr 1fr; }
+.foot-btns .set-btn { padding: .55rem .7rem; text-decoration: none; }
+.foot-btns .set-btn[hidden] { display: none; }
+.foot-btns .set-btn.active { color: var(--brand-text); border-color: rgba(255, 230, 0, .5); background: rgba(255, 230, 0, .1); }
+.foot-btns .set-btn:hover svg { transform: rotate(60deg); }
+.foot-btns .set-btn svg { transition: transform .3s ease; }
+/* Last receipt: which number goes on top */
+.rc-swap { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: .35rem; vertical-align: middle; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; padding: 0; }
+.rc-swap:hover { color: var(--brand-text); border-color: rgba(255, 230, 0, .5); }
+.rc-swap svg { width: 14px; height: 14px; transition: transform .25s ease; }
+.rc-swap.flip svg { transform: rotate(180deg); }
+.rc-head { white-space: nowrap; }
+.rc-head small { display: block; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: .7rem; }
+
+.rc-sm { display: none; }
+@media (max-width: 1000px) { .mem-table .rc-sm { display: inline; margin-left: .6rem; font-weight: 500; } .mem-table .rc-sm .rc-head small { display: none; } }
+
+.rc-phone { display: none; }
+@media (max-width: 600px) {
+  .mem-count { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .rc-phone { display: inline; }
+  .rc-phone .rc-head { display: inline-flex; align-items: center; flex-direction: row-reverse; gap: .35rem; font-size: .78rem; }
+  .rc-phone .rc-head small { display: inline; font-size: .78rem; }
+  .rc-phone .rc-swap { margin: 0; width: 30px; height: 30px; }
+  .rc-phone .rc-head { font-size: 0; } .rc-phone .rc-head small, .rc-phone .rc-head button { font-size: .78rem; }
+}
+.foot-btns:has(.set-btn:not([hidden])) { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr); gap: .3rem; }
+.foot-btns:has(.set-btn:not([hidden])) .btn:not(.set-btn) { padding: .55rem 0; gap: .25rem; font-size: .76rem; min-width: 0; letter-spacing: -.01em; }
+.foot-btns:has(.set-btn:not([hidden])) .btn:not(.set-btn) svg { width: 14px; height: 14px; }
+.foot-btns .set-btn { padding: .55rem 0; }

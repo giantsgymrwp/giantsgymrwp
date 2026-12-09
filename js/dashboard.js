@@ -39,7 +39,7 @@ const NAV_ICON = {
 const NAV_GROUPS = [
   ['Front desk', ['members', 'fees', 'payments', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts']],
-  ['Manage', ['plans', 'staff', 'analysis', 'settings']],
+  ['Manage', ['plans', 'staff', 'analysis']],
 ];
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
 
@@ -97,6 +97,7 @@ async function route(force = false) {
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   navShowActive();
+  $('set-btn')?.classList.toggle('active', view === 'settings');
   document.querySelectorAll('.home-logo').forEach(a => { a.classList.toggle('active', view === 'dashboard'); a.setAttribute('aria-current', view === 'dashboard' ? 'page' : 'false'); });
   $('page-title').textContent = VIEWS[view].title;
   document.title = `${VIEWS[view].title} · ${ME.gym?.name || 'Giants Gym'}`;
@@ -400,6 +401,7 @@ function setupShell(me) {
     $('me-name').textContent = me.staff.full_name;
     $('me-role').textContent = ROLE_LABELS[me.staff.role];
     renderNav(me.staff.role);
+    const sb = $('set-btn'); if (sb) sb.hidden = !['owner', 'manager'].includes(me.staff.role);
   } else if (me.member) {
     $('me-name').textContent = me.member.full_name;
     $('me-role').textContent = 'Member';

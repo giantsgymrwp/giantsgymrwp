@@ -187,15 +187,38 @@ async function maybeComplete(memberId) {
   if (m?.details_pending && m.phone && count) await sb.from('members').update({ details_pending: false }).eq('id', memberId);
 }
 
-// Most recent receipt: the app's latest payment receipt, and the gym's paper receipt number if one was typed
+// Most recent receipt: the app's latest payment receipt, and the gym's paper receipt number if one was typed.
+// The ⇅ button in the column heading swaps which one is on top (remembered on this device).
+function rcAppFirst() { try { return localStorage.getItem('gg-rc-order') === 'app'; } catch { return false; } }
+function toggleRcOrder(e) {
+  e?.stopPropagation();
+  try { localStorage.setItem('gg-rc-order', rcAppFirst() ? 'gym' : 'app'); } catch {}
+  drawList();
+}
+function rcHeadHTML() {
+  const app = rcAppFirst();
+  return `<span class="rc-head">Last receipt<button type="button" class="rc-swap ${app ? 'flip' : ''}" onclick="toggleRcOrder(event)"
+    title="Swap: show ${app ? 'gym' : 'app'} receipt no. on top" aria-label="Swap which receipt number is on top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>
+  </button><small>${app ? 'App no. on top' : 'Gym no. on top'}</small></span>`;
+}
 function lastRcText(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
-  return [g ? `Gym ${esc(g)}` : '', a ? `Rcpt ${a.receipt_no}` : ''].filter(Boolean).join(' · ');
+  const parts = [g ? `Gym ${esc(g)}` : '', a ? `Rcpt ${a.receipt_no}` : ''];
+  if (rcAppFirst()) parts.reverse();
+  return parts.filter(Boolean).join(' · ');
 }
 function lastRcCell(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
   if (!a && !g) return '<span class="muted">—</span>';
-  return `${g ? `<b>Gym ${esc(g)}</b>` : ''}${a ? `${g ? '<br>' : ''}<span class="${g ? 'muted small' : ''}">${g ? 'App ' : '<b>App '}No. ${a.receipt_no}${g ? '' : '</b>'}</span><br><span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}`;
+  const day = a ? `<span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : '';
+  const gymL = g ? `Gym ${esc(g)}` : '', appL = a ? `App No. ${a.receipt_no}` : '';
+  const [top, bottom] = rcAppFirst() ? [appL, gymL] : [gymL, appL];
+  const lines = [];
+  if (top) lines.push(`<b>${top}</b>`);
+  if (bottom) lines.push(top ? `<span class="muted small">${bottom}</span>` : `<b>${bottom}</b>`);
+  if (day) lines.push(day);
+  return lines.join('<br>');
 }
 
 // Receipt no.: the gym's paper receipt (on the member) or the app's receipt number (on a payment)
@@ -269,9 +292,9 @@ function drawList() {
     return;
   }
   list.innerHTML = `
-    <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}</p>
+    <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}<span class="rc-phone">${rcHeadHTML()}</span></p>
     <table class="table mem-table">
-      <thead><tr><th class="sno">S.No.</th><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th><th class="hide-sm rc-col">Last receipt</th></tr></thead>
+      <thead><tr><th class="sno">S.No.</th><th>Member<span class="rc-sm">${rcHeadHTML()}</span></th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th><th class="hide-sm rc-col">${rcHeadHTML()}</th></tr></thead>
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
