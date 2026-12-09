@@ -1152,3 +1152,4 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
   .inv-head .btn-row:not(:has(#inv-starter)) #inv-csv { grid-column: 1 / -1; }
 }
 .inv-group + .inv-group { margin-top: .6rem; }
+.mem-danger { border-top: 1px dashed var(--border); padding-top: .8rem; margin-top: .4rem; }

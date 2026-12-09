@@ -73,23 +73,28 @@ async function loadMembers() {
   ]);
   if (rows.error) { list.innerHTML = `<p class="empty">${esc(errText(rows.error))}</p>`; return; }
   MEM.rows = rows.data || [];
+  if (isOwner()) {   // removed members (hidden from the normal lists) so they can be restored or deleted
+    const { data: gone } = await sb.from('members').select('id, full_name, member_code, phone, section').eq('section', MEM.section).eq('active', false).order('full_name');
+    MEM.rows.push(...(gone || []).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
+  }
   mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count ?? ''; });
   drawList();
 }
 
 const FILTERS = [
-  ['all', 'All', r => r.status !== 'rejected'],
+  ['all', 'All', r => r.status !== 'rejected' && r.status !== 'removed'],
   ['active', 'Active', r => r.status === 'active' || r.status === 'expiring_soon'],
   ['expiring', 'Ending soon', r => r.status === 'expiring_soon'],
   ['expired', 'Expired', r => r.status === 'expired' || r.status === 'no_plan'],
   ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
   ['pending', 'Awaiting approval', r => r.status === 'pending'],
+  ['removed', 'Removed', r => r.status === 'removed'],
 ];
 
 function drawList() {
   const list = $('mem-list'); if (!list) return;
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(fn).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => id !== 'pending' || counts.pending).map(([id, label]) =>
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
@@ -168,8 +173,10 @@ async function openMember(id) {
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
       <button class="btn btn-ghost" id="m-edit">Edit details</button>
-      ${owner && mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove</button>` : ''}
-      ${owner && !mem.active ? `<button class="btn btn-ghost" id="m-restore">Restore</button>` : ''}
+    </div>` : ''}
+    ${owner ? `<div class="btn-row wrap mem-danger">
+      ${mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove member</button>` : `<button class="btn btn-primary" id="m-restore">Restore member</button>`}
+      ${ME.role === 'owner' ? `<button class="btn btn-ghost danger" id="m-delete">Delete for good…</button>` : ''}
     </div>` : ''}
 
     <dl class="facts">
@@ -216,11 +223,38 @@ async function openMember(id) {
     await busy(btn, 'Saving…', async () => {
       const { error } = await sb.from('members').update({ active }).eq('id', mem.id);
       if (error) return toast(errText(error), 'bad');
-      toast(active ? 'Member restored' : 'Member removed'); active ? openMember(mem.id) : closeModal();
+      toast(active ? 'Member restored' : 'Member removed. Find them under the “Removed” filter to restore.'); active ? openMember(mem.id) : closeModal();
     });
   };
   body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
+  body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
   body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
+}
+
+// Administrator: delete a member and all their records for good
+async function deleteMemberForm(mem) {
+  const { data: pays } = await sb.from('payments').select('amount').eq('member_id', mem.id);
+  const n = (pays || []).length, amt = (pays || []).reduce((t, p) => t + Number(p.amount), 0);
+  const body = setModal('Delete for good', `
+    <form id="del-form" class="form" novalidate>
+      <p><b>${esc(mem.full_name)}</b> ${esc(mem.member_code || '')} will be deleted with their memberships, check-ins, health form and reminders${n ? `, and <b class="due">${n} payment${n === 1 ? '' : 's'} (${money(amt)})</b>, which will no longer count in Payments, statements or Analysis` : ''}. This can’t be undone.</p>
+      <p class="muted small">To only hide them (and keep the money records), use <b>Remove member</b> instead. They can be restored any time.</p>
+      <label>Type <b>DELETE</b> to confirm<input name="confirm" autocomplete="off" autocapitalize="characters" placeholder="DELETE"></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="del-back">Back</button><button class="btn btn-primary danger-fill" id="del-go" disabled>Delete for good</button></div>
+    </form>`);
+  const f = body.querySelector('#del-form');
+  f.confirm.addEventListener('input', () => { $('del-go').disabled = f.confirm.value.trim().toUpperCase() !== 'DELETE'; });
+  f.confirm.focus();
+  body.querySelector('#del-back').addEventListener('click', () => openMember(mem.id));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('del-go').disabled) return;
+    await busy($('del-go'), 'Deleting…', async () => {
+      const { error } = await sb.rpc('delete_member', { p_member: mem.id, p_confirm: f.confirm.value });
+      if (error) return toast(/function|schema cache/i.test(error.message) ? 'Run 019_delete_member.sql in Supabase first.' : errText(error), 'bad');
+      closeModal(); toast(`${mem.full_name} deleted`, 'good'); loadMembers();
+    });
+  });
 }
 
 // Two-tap confirm without a browser dialog

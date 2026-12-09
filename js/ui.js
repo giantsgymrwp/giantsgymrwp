@@ -53,6 +53,7 @@ function statusPill(status, daysLeft) {
     case 'pending':       return `<span class="pill pill-blue">Awaiting approval</span>`;
     case 'rejected':      return `<span class="pill pill-red">Rejected</span>`;
     case 'no_plan':       return `<span class="pill">No plan</span>`;
+    case 'removed':       return `<span class="pill">Removed</span>`;
     default:              return `<span class="pill">${esc(status)}</span>`;
   }
 }
