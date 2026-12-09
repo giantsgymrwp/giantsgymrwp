@@ -78,8 +78,8 @@ async function loadAnalysis(per) {
 }
 
 // Old paper records typed in later: count them on the receipt date, not the day they were entered.
-// Receipt date = the gym receipt date saved on the member (first membership), otherwise the
-// membership's start date when that is before the day it was entered.
+// Receipt date = the gym receipt date saved on the member, otherwise the start date when that is
+// before the day it was entered. Only the first (registration) membership; renewals keep their day.
 function anaBackDate(pays, subs, mems) {
   const memById = new Map(mems.map(m => [m.id, m]));
   const first = new Map();
@@ -89,7 +89,7 @@ function anaBackDate(pays, subs, mems) {
     const entered = localDay(s.created_at), m = memById.get(s.member_id);
     let day = entered;
     if (first.get(s.member_id)?.id === s.id && m?.paper_receipt_date) day = m.paper_receipt_date;
-    else if (s.start_date && s.start_date < entered) day = s.start_date;
+    else if (first.get(s.member_id)?.id === s.id && s.start_date && s.start_date < entered) day = s.start_date;
     s.day = day > entered ? entered : day;
     subById.set(s.id, s);
   });

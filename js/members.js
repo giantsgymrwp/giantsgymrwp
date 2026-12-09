@@ -398,7 +398,7 @@ async function openMember(id) {
     <h3 class="sub-h">Payments</h3>
     ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => `
       <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span><br>
-          <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
+          <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', p.time_unknown ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
           <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span>${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
@@ -490,6 +490,7 @@ function editPayment(mem, p) {
         <label>Amount (Rs)<input type="number" name="amount" min="1" step="1" value="${Number(p.amount)}" inputmode="numeric"></label>
         <div><span class="lbl">Mode of payment</span><div class="chips tight">${methods.map(m => `<label class="chip"><input type="radio" name="method" value="${m}" ${m === p.method ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
       </div>
+      <label>Date paid<input type="date" name="paid_on" value="${new Date(p.paid_at).toLocaleDateString('en-CA')}" max="${todayISO()}"></label>
       ${recvByHTML().replace('<select name="recv_by" class="recv-select">', `<select name="recv_by" class="recv-select" data-current="${p.received_by || ''}">`)}
       <label>Reason <span class="muted small">(kept with the receipt)</span><input name="why" maxlength="120" placeholder="e.g. Typed 5000 instead of 500"></label>
       <p class="muted small">What the member owes, Payments, statements and Analysis all update. A day already closed keeps its counted cash.</p>
@@ -504,15 +505,19 @@ function editPayment(mem, p) {
     const amt = Number(f.amount.value || 0), method = f.querySelector('[name=method]:checked').value;
     if (amt <= 0) { err.textContent = 'Enter the amount.'; err.hidden = false; return; }
     const recv = f.recv_by?.value || p.received_by;
-    if (amt === Number(p.amount) && method === p.method && recv === p.received_by) return openMember(mem.id);
+    const day0 = new Date(p.paid_at).toLocaleDateString('en-CA'), day = f.paid_on.value || day0;
+    if (day > todayISO()) { err.textContent = 'The date can’t be in the future.'; err.hidden = false; return; }
+    if (amt === Number(p.amount) && method === p.method && recv === p.received_by && day === day0) return openMember(mem.id);
     const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : '',
-      recv !== p.received_by ? `received by ${f.recv_by.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}` : ''].filter(Boolean).join(', ');
+      recv !== p.received_by ? `received by ${f.recv_by.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}` : '',
+      day !== day0 ? `date ${fmtDay(day0)} → ${fmtDay(day)}` : ''].filter(Boolean).join(', ');
     const note = [p.note, `Edited ${new Date().toLocaleDateString('en-GB')}: ${what}${f.why.value.trim() ? ` (${f.why.value.trim()})` : ''}`].filter(Boolean).join(' · ');
     await busy(body.querySelector('#pe-save'), 'Saving…', async () => {
       const upd = { amount: amt, method, note, received_by: recv };
       if (method !== p.method && method !== 'cash') { upd.verified_at = null; }
+      if (day !== day0) { upd.paid_at = new Date(`${day}T12:00:00`).toISOString(); upd.time_unknown = true; }
       let { error } = await sb.from('payments').update(upd).eq('id', p.id);
-      if (error && /verified_at/i.test(error.message)) { delete upd.verified_at; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
+      if (error && /verified_at|time_unknown/i.test(error.message)) { delete upd.verified_at; delete upd.time_unknown; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       toast(`Payment updated: ${what}`, 'good'); openMember(mem.id);
     });
@@ -773,7 +778,14 @@ async function saveCustomEnd(memberId, form, result) {
 }
 
 // Gym's own paper receipt number: its own column (021) or, before that is run, in the notes
+// Old paper receipt typed in later: date its payment on the receipt date (024_receipt_dates.sql)
+async function moveToReceiptDate(memberId, date) {
+  if (!date) return;
+  const { error } = await sb.rpc('set_receipt_date', { p_member: memberId, p_date: date });
+  if (error && !/function|schema cache/i.test(error.message)) console.warn('receipt date', error.message);
+}
 async function savePaperNo(memberId, no, notes, date) {
+  if (date && date < todayISO()) await moveToReceiptDate(memberId, date);
   const upd = { ...(no ? { paper_receipt_no: no } : {}), ...(date && date !== todayISO() ? { paper_receipt_date: date } : {}) };
   if (!Object.keys(upd).length) return;
   let { error } = await sb.from('members').update(upd).eq('id', memberId);
@@ -1217,6 +1229,7 @@ function openEdit(mem) {
         if (!error && (paper_receipt_no || paper_receipt_date)) toast('Saved. To keep the gym receipt no., run 021_paper_receipt_no.sql in Supabase.', 'bad');
       }
       if (error) { err.textContent = /duplicate|unique/i.test(error.message) ? 'That membership no. is already used by another member.' : errText(error); err.hidden = false; return; }
+      if ((f.paper_date.value || '') !== (mem.paper_receipt_date || '')) await moveToReceiptDate(mem.id, f.paper_date.value || todayISO());
       await maybeComplete(mem.id);
       toast('Details saved', 'good'); openMember(mem.id);
     });

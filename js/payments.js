@@ -21,6 +21,10 @@ const monthStart = (d = todayISO()) => d.slice(0, 8) + '01';
 const tsShort = ts => new Date(ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const tsTime = ts => new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const isOnline = m => m && m !== 'cash';
+// Old paper receipts typed in later have a date but no real time
+const rcDay = ts => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const rcWhen = r => r.notime ? rcDay(r.at) : tsShort(r.at);
+const rcClock = r => r.notime ? rcDay(r.at) : tsTime(r.at);
 
 VIEWS.payments = {
   title: 'Payments',
@@ -70,7 +74,7 @@ async function payLoad(fromISO, toISO, { withExpenses = true } = {}) {
   const rows = [
     ...pays.map(p => ({ t: 'fee', id: p.id, no: p.receipt_no, at: p.paid_at, amount: Number(p.amount), method: p.method, by: p.received_by,
       who: p.members?.full_name || 'Member', code: p.members?.member_code, section: p.members?.section, phone: p.members?.phone, member_id: p.member_id,
-      what: PAY_NOTE[(p.note || '').split(' · ')[0]] || (p.note || '').split(' · ')[0] || 'Fee', ref: p.txn_ref, proof: p.proof_path, verified: p.verified_at, raw: p })),
+      what: PAY_NOTE[(p.note || '').split(' · ')[0]] || (p.note || '').split(' · ')[0] || 'Fee', ref: p.txn_ref, proof: p.proof_path, verified: p.verified_at, notime: !!p.time_unknown, raw: p })),
     ...(sales.data || []).map(s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
       who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], kind: s.kind, ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, phone: s.visitor_phone, raw: s })),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -246,7 +250,7 @@ async function drawReceiptList() {
     <button class="btn btn-ghost sm" id="rc-csv">Download (Excel)</button>` : '';
   $('rc-csv')?.addEventListener('click', () => downloadCSV(`receipts-${a}-to-${addDaysISO(b, -1)}.csv`,
     [['Receipt', 'Date', 'Time', 'Member / item', 'Code', 'Section', 'For', 'Method', 'Transaction ID', 'Verified', 'Amount', 'Taken by'],
-     ...RC_ROWS.map(r => [r.no, new Date(r.at).toLocaleDateString('en-GB'), tsTime(r.at), r.who, r.code || '', SECTION_LABEL[r.section] || '', r.what, METHOD_LABEL[r.method], r.ref || '', r.verified ? 'Yes' : '', r.amount, nameOf(r.by)])]));
+     ...RC_ROWS.map(r => [r.no, new Date(r.at).toLocaleDateString('en-GB'), r.notime ? '' : tsTime(r.at), r.who, r.code || '', SECTION_LABEL[r.section] || '', r.what, METHOD_LABEL[r.method], r.ref || '', r.verified ? 'Yes' : '', r.amount, nameOf(r.by)])]));
   const box = $('rc-list');
   box.innerHTML = RC_ROWS.length ? receiptTable(RC_ROWS) : `<div class="empty-big"><strong>No receipts${PAY.q || PAY.method || PAY.sec || PAY.staff ? ' match' : ' in this period'}</strong></div>`;
   wireReceiptRows(box);
@@ -257,7 +261,7 @@ function receiptTable(list, { compact = false } = {}) {
   return `<div class="table-wrap"><table class="table rc-table ${compact ? 'compact' : ''}"><thead><tr><th>No.</th><th>Time</th><th>Member / item</th><th>For</th><th>Method</th><th class="num">Amount</th>${compact ? '' : '<th>Taken by</th>'}<th></th></tr></thead>
     <tbody>${list.map(r => `<tr>
       <td class="muted">${r.no}</td>
-      <td>${compact ? tsTime(r.at) : tsShort(r.at)}</td>
+      <td>${compact ? rcClock(r) : rcWhen(r)}</td>
       <td><b>${esc(r.who)}</b>${r.code ? ` <span class="muted small">${esc(r.code)}</span>` : ''}${r.section ? ` <span class="sec-dot sec-${r.section}" title="${SECTION_LABEL[r.section]}"></span>` : ''}</td>
       <td>${esc(r.what)}</td>
       <td>${METHOD_LABEL[r.method]}${isOnline(r.method) ? (r.verified ? ' <span class="pill pill-green" title="Verified">✓</span>' : ' <span class="pill" title="Not verified yet">?</span>') : ''}</td>
@@ -282,12 +286,12 @@ async function openReceipt(r) {
   const { data: pend } = r.t === 'fee' ? await sb.from('payment_cancels').select('id, status, reason').eq('payment_id', r.id).eq('status', 'requested').maybeSingle() : { data: null };
   const canProof = isBossRole(ME.role) || (r.by === ME.user.id && Date.now() - new Date(r.at) < 3 * 864e5);
   const proofUrl = r.proof ? (await sb.storage.from('paper-forms').createSignedUrl(r.proof, 600)).data?.signedUrl : null;
-  const text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${tsShort(r.at)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪`;
+  const text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${rcWhen(r)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪`;
   const num = r.phone ? waNumber(r.phone) : null;
   setModal(`Receipt ${r.no}`, `
     <div class="receipt print-area" id="receipt">
       <div class="rc-head"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>Payment receipt</span></div>
-        <div class="rc-no">No. ${esc(r.no)}<span>${new Date(r.at).toLocaleDateString('en-GB')} ${tsTime(r.at)}</span></div></div>
+        <div class="rc-no">No. ${esc(r.no)}<span>${new Date(r.at).toLocaleDateString('en-GB')}${r.notime ? '' : ' ' + tsTime(r.at)}</span></div></div>
       <dl class="rc-rows">
         <div><dt>${r.t === 'fee' ? 'Member' : 'Item'}</dt><dd>${esc(r.who)} ${r.code ? `<span class="muted">${esc(r.code)}</span>` : ''}</dd></div>
         ${r.section ? `<div><dt>Section</dt><dd>${SECTION_LABEL[r.section]}</dd></div>` : ''}
@@ -342,7 +346,7 @@ function cancelForm(r) {
   const owner = ME.role === 'owner';
   const body = setModal(`Cancel receipt ${r.no}`, `
     <form id="cx-form" class="form" novalidate>
-      <p>${esc(r.who)} · <b>${money(r.amount)}</b> · ${METHOD_LABEL[r.method]} · ${tsShort(r.at)}</p>
+      <p>${esc(r.who)} · <b>${money(r.amount)}</b> · ${METHOD_LABEL[r.method]} · ${rcWhen(r)}</p>
       <p class="muted small">${owner ? 'The receipt will be cancelled and the amount will show as owed again. It stays in the Cancelled list.' : 'The administrator will be asked to approve. Until then the receipt stays as it is.'}</p>
       <label>Why is it wrong? *<input name="reason" maxlength="200" placeholder="e.g. Entered for the wrong member / typed 5000 instead of 500" required></label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" id="cx-back">Back</button><button class="btn btn-primary" id="cx-save">${owner ? 'Cancel receipt' : 'Ask to cancel'}</button></div>
@@ -376,7 +380,7 @@ async function payOnline(body) {
     <div class="online-list">${show.length ? show.map(r => `
       <article class="online-card ${r.ref || r.proof ? '' : 'noref'}">
         <div><b>${money(r.amount)}</b> · ${METHOD_LABEL[r.method]} <span class="muted small">· receipt ${r.no}</span><br>
-          <span>${esc(r.who)}</span> <span class="muted small">${tsShort(r.at)} · by ${esc(nameOf(r.by))}</span><br>
+          <span>${esc(r.who)}</span> <span class="muted small">${rcWhen(r)} · by ${esc(nameOf(r.by))}</span><br>
           ${r.ref ? `<span class="small">Transaction ID: <b>${esc(r.ref)}</b></span>` : '<span class="small due">No transaction ID</span>'}${r.proof ? ' <span class="small">· screenshot ✓</span>' : ''}
           ${r.verified ? `<br><span class="small ok">✓ Verified ${tsShort(r.verified)}</span>` : ''}</div>
         <div class="btn-row"><button class="btn btn-ghost sm" data-rc="${r.t}:${r.id}">${r.ref || !boss ? 'Open' : 'Add details'}</button>
