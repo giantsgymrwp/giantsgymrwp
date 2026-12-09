@@ -147,7 +147,7 @@ function receiptHTML(r) {
       ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${fmtDay(r.due_by)})` : ''}${r.waiver === 'requested' ? ` <span class="muted">(incl. admission fee waiting for the administrator’s OK)</span>` : ''}</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
     </dl>
     ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the administrator\'s approval.</p>' : ''}
-    <p class="rc-foot">Received by ${esc(ME.name || '')} · Thank you for training with us</p>
+    <p class="rc-foot">Received by ${esc(r.received_by_name || ME.name || '')} · Thank you for training with us</p>
   </div>`;
 }
 

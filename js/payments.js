@@ -447,6 +447,7 @@ async function payIncome(body) {
           </div>
           <div><span class="lbl">Method</span><div class="chips tight">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `<label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
           <label class="inc-ref" hidden>Transaction ID<input name="ref" maxlength="60"></label>
+          ${recvByHTML()}
           <div class="btn-row end"><button class="btn btn-primary" id="inc-save">Save &amp; get receipt</button></div>
         </form>
       </section>
@@ -470,6 +471,7 @@ async function payIncome(body) {
       const { data: s, error } = await sb.from('sales').insert({ kind: f.kind.value, description: f.desc.value.trim() || null, amount: amt, method: f.method.value,
         section: boss ? (f.section.value || null) : (ME.section || null), txn_ref: f.ref.value.trim() || null, received_by: ME.user.id }).select().single();
       if (error) return toast(errText(error), 'bad');
+      if (recvChosen(f) !== ME.user.id) { await sb.from('sales').update({ received_by: recvChosen(f) }).eq('id', s.id); s.received_by = recvChosen(f); }
       toast(`Saved · receipt S${s.receipt_no}`, 'good');
       openReceipt({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
         who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], ref: s.txn_ref, raw: s });
@@ -649,6 +651,7 @@ function openDayPass() {
         ${!boss && price ? `<span class="muted small">${money(price)} per person (set by the administrator)</span>` : ''}</label>
       <div><span class="lbl">Method</span><div class="chips tight">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `<label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
       <label class="dp-ref" hidden>Transaction ID<input name="ref" maxlength="60"></label>
+      ${recvByHTML()}
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="dp-save">Save day pass</button></div>
     </form>` });
   const f = body.querySelector('#dp-form');
@@ -669,6 +672,7 @@ function openDayPass() {
       let { data: s, error } = await sb.from('sales').insert(row).select().single();
       if (error && /visitor_/i.test(error.message)) { delete row.visitor_name; delete row.visitor_phone; ({ data: s, error } = await sb.from('sales').insert(row).select().single()); }
       if (error) return toast(isSetupErr(error) ? 'Run 015_payments.sql in Supabase first.' : errText(error), 'bad');
+      if (recvChosen(f) !== ME.user.id) { await sb.from('sales').update({ received_by: recvChosen(f) }).eq('id', s.id); s.received_by = recvChosen(f); }
       toast(`Day pass saved · receipt S${s.receipt_no}`, 'good');
       openReceipt({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
         who: s.description, section: s.section, what: SALE_KINDS.day_pass, ref: s.txn_ref, phone: phone || null, raw: s });

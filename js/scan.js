@@ -340,6 +340,7 @@ async function showScanForm({ img, parsed, scan = null }) {
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
       await saveCustomEnd(data.member_id, form, data);
+      await applyRecv(form, data.receipt_no);
       if (f.form_no.value.trim() || f.receipt_date?.value) await savePaperNo(data.member_id, f.form_no.value.trim(), null, f.receipt_date?.value);
       const extra = { father_name: titleCase(f.father_name.value.trim()) || null, cnic: f.cnic.value.trim() || null, address: f.address.value.trim() || null };
       if (extra.father_name || extra.cnic || extra.address) {
@@ -348,7 +349,7 @@ async function showScanForm({ img, parsed, scan = null }) {
       }
       try { await keepScan({ img, parsed, scan, form, status: 'done', member_id: data.member_id }); }
       catch (x) { toast('Member saved, but the photo couldn’t be kept: ' + errText(x), 'bad'); }
-      showReceipt({ ...data, kind: 'register' }, 'Member registered', f.phone.value.trim());
+      showReceipt({ ...data, kind: 'register', received_by_name: recvName(form) }, 'Member registered', f.phone.value.trim());
     });
   });
 }

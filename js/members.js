@@ -293,6 +293,7 @@ function editPayment(mem, p) {
         <label>Amount (Rs)<input type="number" name="amount" min="1" step="1" value="${Number(p.amount)}" inputmode="numeric"></label>
         <div><span class="lbl">Mode of payment</span><div class="chips tight">${methods.map(m => `<label class="chip"><input type="radio" name="method" value="${m}" ${m === p.method ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
       </div>
+      ${recvByHTML().replace('<select name="recv_by" class="recv-select">', `<select name="recv_by" class="recv-select" data-current="${p.received_by || ''}">`)}
       <label>Reason <span class="muted small">(kept with the receipt)</span><input name="why" maxlength="120" placeholder="e.g. Typed 5000 instead of 500"></label>
       <p class="muted small">What the member owes, Payments, statements and Analysis all update. A day already closed keeps its counted cash.</p>
       <p class="error" id="pe-err" hidden></p>
@@ -305,11 +306,13 @@ function editPayment(mem, p) {
     const err = body.querySelector('#pe-err'); err.hidden = true;
     const amt = Number(f.amount.value || 0), method = f.querySelector('[name=method]:checked').value;
     if (amt <= 0) { err.textContent = 'Enter the amount.'; err.hidden = false; return; }
-    if (amt === Number(p.amount) && method === p.method) return openMember(mem.id);
-    const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : ''].filter(Boolean).join(', ');
+    const recv = f.recv_by?.value || p.received_by;
+    if (amt === Number(p.amount) && method === p.method && recv === p.received_by) return openMember(mem.id);
+    const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : '',
+      recv !== p.received_by ? `received by ${f.recv_by.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}` : ''].filter(Boolean).join(', ');
     const note = [p.note, `Edited ${new Date().toLocaleDateString('en-GB')}: ${what}${f.why.value.trim() ? ` (${f.why.value.trim()})` : ''}`].filter(Boolean).join(' · ');
     await busy(body.querySelector('#pe-save'), 'Saving…', async () => {
-      const upd = { amount: amt, method, note };
+      const upd = { amount: amt, method, note, received_by: recv };
       if (method !== p.method && method !== 'cash') { upd.verified_at = null; }
       let { error } = await sb.from('payments').update(upd).eq('id', p.id);
       if (error && /verified_at/i.test(error.message)) { delete upd.verified_at; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
@@ -397,8 +400,40 @@ function paymentHTML({ discount = false, kind = true, method = true } = {}) {
       ${method ? `<div><span class="lbl">Method</span>${methodChipsHTML()}</div>` : ''}
     </div>
     <label class="due-by" hidden>Rest to be paid by <span class="muted small">(optional: shows in Fees Due)</span><input name="due_by" type="date" min="${todayISO()}" value="${addDaysISO(todayISO(), 7)}"></label>
+    ${recvByHTML()}
     <p class="bal-line" id="bal-line"></p>`;
 }
+// Who took the money: the administrator can choose any staff member; everyone else is shown as themselves
+function recvByHTML() {
+  if (ME.role !== 'owner') return `<p class="recv-me muted small">Received by <b>${esc(ME.name || 'you')}</b></p>`;
+  setTimeout(fillRecvSelects, 0);
+  return `<label class="recv-by">Received by <span class="muted small">(who took the money / made the receipt)</span>
+    <select name="recv_by" class="recv-select"><option value="${ME.user.id}">${esc(ME.name || 'Me')} (me)</option></select></label>`;
+}
+let RECV_STAFF = null;
+async function fillRecvSelects() {
+  const sels = [...document.querySelectorAll('select.recv-select:not([data-filled])')]; if (!sels.length) return;
+  if (!RECV_STAFF) {
+    const { data } = await sb.from('staff').select('id, full_name, role, section, active').eq('active', true).order('full_name');
+    RECV_STAFF = (data || []).filter(x => x.id !== ME.user.id);
+  }
+  sels.forEach(sel => {
+    sel.dataset.filled = '1';
+    const cur = sel.dataset.current;
+    RECV_STAFF.forEach(x => sel.insertAdjacentHTML('beforeend', `<option value="${x.id}">${esc(x.full_name)} (${ROLE_LABELS[x.role]}${x.section ? ' · ' + SECTION_LABEL[x.section] : ''})</option>`));
+    if (cur) sel.value = cur;
+  });
+}
+const recvName = form => { const sel = form.elements.recv_by; return sel && sel.value !== ME.user.id ? sel.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '') : null; };
+const recvChosen = form => (ME.role === 'owner' && form.elements.recv_by?.value) || ME.user.id;
+// After register / renew (which record the person logged in): put the chosen person on the receipt
+async function applyRecv(form, receiptNo) {
+  const who = recvChosen(form);
+  if (who === ME.user.id || !receiptNo) return;
+  const { error } = await sb.from('payments').update({ received_by: who }).eq('receipt_no', receiptNo);
+  if (error) toast('Saved, but “received by” didn’t change: ' + errText(error), 'bad');
+}
+
 function methodChipsHTML() {
   return `<div class="chips tight" role="radiogroup" aria-label="Mode of payment">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `
     <label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div>`;
@@ -747,9 +782,10 @@ async function openRegistration() {
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
       await saveCustomEnd(data.member_id, form, data);
+      await applyRecv(form, data.receipt_no);
       const paperNo = f.paper_no.value.trim();
       if (paperNo || f.receipt_date?.value) await savePaperNo(data.member_id, paperNo, args.p_notes, f.receipt_date?.value);
-      showReceipt({ ...data, kind: 'register', paper_no: paperNo || null, receipt_date: f.receipt_date?.value || null }, 'Member registered', args.p_phone);
+      showReceipt({ ...data, kind: 'register', paper_no: paperNo || null, receipt_date: f.receipt_date?.value || null, received_by_name: recvName(form) }, 'Member registered', args.p_phone);
     });
   });
 }
@@ -830,7 +866,8 @@ async function openRenewal(mem, s) {
         ...feeArgs(form, total),
       });
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      showReceipt({ ...data, kind: 'renew' }, 'Membership renewed', mem.phone);
+      await applyRecv(form, data.receipt_no);
+      showReceipt({ ...data, kind: 'renew', received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
     });
   });
 }
@@ -883,7 +920,7 @@ function openCollect(mem, s) {
       for (const pt of parts) {
         const { data, error } = await sb.from('payments').insert({
           gym_id: mem.gym_id, member_id: mem.id, subscription_id: pt.sub, amount: pt.amt,
-          method, received_by: ME.user.id, note: 'Balance payment',
+          method, received_by: recvChosen(form), note: 'Balance payment',
         }).select().single();
         if (error) { err.textContent = errText(error); err.hidden = false; return; }
         nos.push(data.receipt_no);
