@@ -158,6 +158,8 @@ async function renderStaffDashboard() {
 
   // Things someone should act on
   const att = [];
+  const needDetails = rows.filter(m => m.details_pending);
+  if (needDetails.length) att.push([`${needDetails.length} member${needDetails.length === 1 ? '' : 's'} need${needDetails.length === 1 ? 's' : ''} details filled in: ${needDetails.slice(0, 2).map(m => m.full_name).join(', ')}${needDetails.length > 2 ? ' +' + (needDetails.length - 2) : ''}`, '#members', "MEM.filter='incomplete'"]);
   if (waivers?.count) att.push([`${waivers.count} admission fee switch-off${waivers.count === 1 ? '' : 's'} to approve`, '#dashboard', 'event.preventDefault();openWaivers()']);
   if (boss && pending.length) att.push([`${pending.length} new registration${pending.length === 1 ? '' : 's'} awaiting approval`, '#members', "MEM.filter='pending'"]);
   if (boss && scans.count) att.push([`${scans.count} paper form${scans.count === 1 ? '' : 's'} sent to you to check`, '#members', 'setTimeout(openScanQueue, 400)']);

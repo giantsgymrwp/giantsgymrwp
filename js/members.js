@@ -117,6 +117,13 @@ async function loadMembers() {
   MEM.extra = {};
   const ex = await sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section);
   if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
+  // latest app receipt for each member in this list
+  MEM.lastRc = {};
+  const ids = MEM.rows.map(r => r.member_id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await sb.from('payments').select('member_id, receipt_no, paid_at').in('member_id', ids.slice(i, i + 200)).order('paid_at', { ascending: false });
+    (data || []).forEach(x => { if (!MEM.lastRc[x.member_id]) MEM.lastRc[x.member_id] = x; });
+  }
   if (isOwner()) {   // removed members (hidden from the normal lists) so they can be restored or deleted
     const { data: gone } = await sb.from('members').select('id, full_name, member_code, phone, section').eq('section', MEM.section).eq('active', false).order('full_name');
     MEM.rows.push(...(gone || []).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
@@ -126,6 +133,26 @@ async function loadMembers() {
   if (ps) { const names = [...new Set(MEM.rows.map(r => r.plan_name).filter(Boolean))].sort(); ps.innerHTML = '<option value="">Any plan</option>' + names.map(n => `<option ${MEM.f.plan === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
   if (MEM.f.receipt) await findReceipt(true);
   drawList();
+}
+
+// A name-only member is complete once they have a phone number and a plan
+async function maybeComplete(memberId) {
+  const [{ data: m }, { count }] = await Promise.all([
+    sb.from('members').select('phone, details_pending').eq('id', memberId).maybeSingle(),
+    sb.from('subscriptions').select('id', { count: 'exact', head: true }).eq('member_id', memberId),
+  ]);
+  if (m?.details_pending && m.phone && count) await sb.from('members').update({ details_pending: false }).eq('id', memberId);
+}
+
+// Most recent receipt: the app's latest payment receipt, and the gym's paper receipt number if one was typed
+function lastRcText(r) {
+  const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
+  return [a ? `Rcpt ${a.receipt_no}` : '', g ? `Gym ${esc(g)}` : ''].filter(Boolean).join(' · ');
+}
+function lastRcCell(r) {
+  const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
+  if (!a && !g) return '<span class="muted">—</span>';
+  return `${a ? `<b>No. ${a.receipt_no}</b><br><span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${g ? `${a ? '<br>' : ''}<span class="muted small">Gym receipt ${esc(g)}</span>` : ''}`;
 }
 
 // Receipt no.: the gym's paper receipt (on the member) or the app's receipt number (on a payment)
@@ -176,14 +203,15 @@ const FILTERS = [
   ['expired', 'Expired', r => r.status === 'expired' || r.status === 'no_plan'],
   ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
   ['pending', 'Awaiting approval', r => r.status === 'pending'],
+  ['incomplete', 'Needs details', r => r.details_pending && r.status !== 'removed'],
   ['removed', 'Removed', r => r.status === 'removed'],
 ];
 
 function drawList() {
   const list = $('mem-list'); if (!list) return;
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(fn).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed)).map(([id, label]) =>
-    `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete)).map(([id, label]) =>
+    `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
   const rows = filteredMembers();
@@ -199,17 +227,18 @@ function drawList() {
   list.innerHTML = `
     <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}</p>
     <table class="table mem-table">
-      <thead><tr><th class="sno">S.No.</th><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th></tr></thead>
+      <thead><tr><th class="sno">S.No.</th><th>Member</th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th><th class="hide-sm rc-col">Last receipt</th></tr></thead>
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong><br><span class="muted small">${esc(r.member_code || '')}</span></span></div></td>
+              <span><strong>${esc(r.full_name)}</strong><br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}</span></span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
-          <td>${statusPill(r.status, r.days_left)}</td>
+          <td>${r.details_pending ? '<span class="pill pill-yellow">Needs details</span>' : statusPill(r.status, r.days_left)}</td>
           <td class="num nowrap">${Number(r.balance) > 0 ? `<span class="due">${money(r.balance)}</span>` : '<span class="muted">—</span>'}</td>
+          <td class="hide-sm rc-col">${lastRcCell(r)}</td>
         </tr>`).join('')}
       </tbody>
     </table>`;
@@ -253,6 +282,10 @@ async function openMember(id) {
         <span class="btn-row"><button class="btn btn-primary" id="m-approve">Approve</button><button class="btn btn-ghost" id="m-reject">Reject</button></span>
       </div>` : ''}
 
+    ${mem.details_pending ? `<div class="approve-bar details-bar">
+        <span><strong>Details still to fill in</strong><br><span class="muted small">Missing: ${[!mem.phone && 'phone', !s.subscription_id && 'membership plan', !mem.date_of_birth && 'date of birth', !mem.emergency_contact_phone && 'emergency contact'].filter(Boolean).join(', ') || 'nothing important'}. Use <b>Edit details</b> and <b>Add a plan</b>.</span></span>
+        <span class="btn-row">${canWrite() ? '<button class="btn btn-primary" id="m-fill">Fill in details</button>' : ''}${isOwner() ? '<button class="btn btn-ghost" id="m-complete">Mark complete</button>' : ''}</span>
+      </div>` : ''}
     ${waiver ? `<div class="approve-bar waiver-bar">
         <span><strong>Admission fee switch-off asked</strong> · ${money(waiver.amount)}${waiver.reason ? ` · “${esc(waiver.reason)}”` : ''}<br>
           <span class="muted small">by ${esc((STAFF_NAMES || {})[waiver.requested_by] || 'staff')}, ${new Date(waiver.requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Until approved it stays in what they owe.</span></span>
@@ -324,6 +357,12 @@ async function openMember(id) {
   };
   body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
   body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
+  body.querySelector('#m-fill')?.addEventListener('click', () => openEdit(mem));
+  body.querySelector('#m-complete')?.addEventListener('click', e => busy(e.currentTarget, '…', async () => {
+    const { error } = await sb.from('members').update({ details_pending: false }).eq('id', mem.id);
+    if (error) return toast(errText(error), 'bad');
+    toast('Marked complete', 'good'); openMember(mem.id);
+  }));
   body.querySelectorAll('[data-waive]').forEach(b => b.addEventListener('click', () => decideWaiver(b, () => openMember(mem.id))));
   body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
 }
@@ -731,19 +770,21 @@ async function openRegistration() {
           <label><input type="radio" name="section" value="${s}" ${s === sec ? 'checked' : ''}><span>${SECTION_LABEL[s]}</span></label>`).join('')}</div>`
         : `<input type="hidden" name="section" value="${sec}"><span class="sec-badge sec-${sec}">${SECTION_LABEL[sec]} section</span>`}
 
+      ${ME.role === 'owner' ? `<label class="switch name-only"><input type="checkbox" name="name_only"><span class="track"></span>
+        <span>Only the name for now <span class="muted small">(fill in phone, plan and the rest later; it shows under Needs attention)</span></span></label>` : ''}
       <div class="grid2">
         <label>Full name *<input name="full_name" required autocapitalize="words" placeholder="e.g. Ali Raza"></label>
-        <label>Phone *<input name="phone" type="tel" inputmode="tel" required placeholder="03xx xxxxxxx"></label>
+        <label class="reg-rest">Phone *<input name="phone" type="tel" inputmode="tel" required placeholder="03xx xxxxxxx"></label>
       </div>
       <div id="prev-box" aria-live="polite"></div>
 
-      <div class="grid3">
+      <div class="grid3 reg-rest">
         <label>Date of birth<input name="dob" type="date" max="${todayISO()}"></label>
         <label>Emergency contact<input name="em_name" placeholder="Name"></label>
         <label>Emergency phone<input name="em_phone" type="tel" inputmode="tel"></label>
       </div>
 
-      <details class="health">
+      <details class="health reg-rest">
         <summary>Health form <span class="muted small">Private: only the administrator, manager and the member's trainer can see it</span></summary>
         <div class="grid2">
           <label>Blood pressure<input name="bp" placeholder="e.g. 120/80"></label>
@@ -753,6 +794,7 @@ async function openRegistration() {
         </div>
       </details>
 
+      <div class="reg-rest">
       <section class="md-card">
         <h3 class="sub-h">Membership details</h3>
         <div class="grid2">
@@ -778,6 +820,7 @@ async function openRegistration() {
       </div>
       <h3 class="sub-h">Payment</h3>
       ${paymentHTML({ discount: true, method: false })}` : '<div id="fees"></div><p id="bal-line"></p>'}
+      </div>
 
       <label>Notes<textarea name="notes" rows="2" placeholder="Anything the gym should know"></textarea></label>
       ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The administrator or manager will approve this registration before it becomes active.</p>' : ''}
@@ -790,6 +833,12 @@ async function openRegistration() {
 
   const form = body.querySelector('#reg-form');
   if (plans.length) wireFees(form, { admission });
+  const nameOnly = () => !!form.elements.name_only?.checked;
+  form.elements.name_only?.addEventListener('change', () => {
+    form.querySelectorAll('.reg-rest').forEach(x => { x.hidden = nameOnly(); });
+    body.querySelector('#reg-save').textContent = nameOnly() ? 'Save name' : 'Register member';
+    form.full_name.focus();
+  });
   const regTotal = () => {
     const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value); if (!pl) return 0;
     const price = Number(form.elements.price?.value || pl.price);
@@ -843,6 +892,15 @@ async function openRegistration() {
     const f = form.elements;
     const fail = msg => { err.textContent = msg; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); };
     if (!f.full_name.value.trim()) return fail('Enter the member’s name.');
+    if (nameOnly()) {
+      await busy(body.querySelector('#reg-save'), 'Saving…', async () => {
+        const { data, error } = await sb.rpc('register_member', { p_full_name: titleCase(f.full_name.value.trim()), p_phone: null,
+          p_section: form.querySelector('[name=section]:checked, [name=section][type=hidden]').value });
+        if (error) return fail(/phone/i.test(error.message) ? 'To save just a name, run 022_name_only_registration.sql in Supabase first.' : errText(error));
+        closeModal(); toast(`${data.full_name} saved (${data.member_code}). Fill in the rest from Needs attention.`, 'good'); loadMembers();
+      });
+      return;
+    }
     if (f.phone.value.replace(/\D/g, '').length < 10) return fail('Enter a full phone number (e.g. 0300 1234567).');
     const plan = form.querySelector('[name=plan]:checked')?.value || null;
     if (plans.length && !plan) return fail('Choose a membership plan.');
@@ -953,6 +1011,7 @@ async function openRenewal(mem, s) {
       });
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       await applyRecv(form, data.receipt_no);
+      await maybeComplete(mem.id);
       showReceipt({ ...data, kind: 'renew', received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
     });
   });
@@ -1054,6 +1113,7 @@ function openEdit(mem) {
     await busy(body.querySelector('#ed-save'), 'Saving…', async () => {
       const { error } = await sb.from('members').update(upd).eq('id', mem.id);
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      await maybeComplete(mem.id);
       toast('Details saved', 'good'); openMember(mem.id);
     });
   });

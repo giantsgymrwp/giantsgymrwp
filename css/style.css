@@ -1203,3 +1203,16 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
   .mf-actions { justify-content: stretch; } .mf-actions .btn { flex: 1; }
 }
 .mf-dates > label, .mem-filters > label { min-width: 0; } .mem-filters input, .mem-filters select { width: 100%; min-width: 0; }
+.rc-col { white-space: nowrap; font-size: .88rem; line-height: 1.25; }
+.rc-in { display: none; }
+@media (max-width: 600px) { .rc-in { display: inline; } .mem-table td.rc-col { display: none; } }
+@media (max-width: 600px) { .mem-table td:nth-child(2) { display: block; } }
+@media (max-width: 860px) { .mem-table th:nth-child(2), .mem-table td:nth-child(2) { display: table-cell; } }
+@media (max-width: 600px) { .mem-table td:nth-child(2) { display: block; } }
+.name-only { margin: .2rem 0 .8rem; }
+.reg-rest[hidden] { display: none !important; }
+.details-bar { border-color: rgba(255, 184, 0, .5); }
+.chip-warn:not(.on) { border-color: rgba(255, 184, 0, .55); color: #ffb800; }
+/* tablets: keep the members table inside the screen */
+.list-panel { overflow-x: auto; }
+@media (max-width: 1000px) { .mem-table .rc-col { display: none; } .rc-in { display: inline; } }
