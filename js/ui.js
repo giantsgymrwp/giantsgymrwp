@@ -149,3 +149,20 @@ function receiptHTML(r) {
     <p class="rc-foot">Received by ${esc(ME.name || '')} · Thank you for training with us</p>
   </div>`;
 }
+
+// Tapping a chip / option button (Cash, JazzCash, a plan, a section …) selects it without the phone
+// scrolling the page to the hidden radio button inside it.
+document.addEventListener('click', e => {
+  const lab = e.target.closest('label.chip, .seg label, label.plan-card, label.cond-opt');
+  if (!lab) return;
+  const inp = lab.querySelector('input[type=radio], input[type=checkbox]');
+  if (!inp || inp.disabled || e.target === inp) return;
+  e.preventDefault();
+  const next = inp.type === 'checkbox' ? !inp.checked : true;
+  if (inp.checked !== next) {
+    inp.checked = next;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  try { inp.focus({ preventScroll: true }); } catch (_) {}
+}, true);

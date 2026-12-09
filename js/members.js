@@ -141,7 +141,7 @@ async function openMember(id) {
   const [m, st, subs, pays, inv] = await Promise.all([
     sb.from('members').select('*').eq('id', id).single(),
     sb.from('member_status').select('*').eq('member_id', id).maybeSingle(),
-    sb.from('subscriptions').select('*, plans(name)').eq('member_id', id).eq('cancelled', false).order('end_date', { ascending: false }),
+    sb.from('subscriptions').select('*, plans(name, duration_days, duration_months)').eq('member_id', id).eq('cancelled', false).order('end_date', { ascending: false }),
     sb.from('payments').select('*').eq('member_id', id).order('paid_at', { ascending: false }).limit(50),
     sb.from('whatsapp_messages').select('sent_at').eq('member_id', id).ilike('body', '%chat.whatsapp.com%').order('sent_at', { ascending: false }).limit(1),
   ]);
@@ -200,7 +200,8 @@ async function openMember(id) {
     <h3 class="sub-h">Plans</h3>
     ${(subs.data || []).length ? `<ul class="hist">${subs.data.map(x => `
       <li><span><strong>${esc(x.plans?.name || 'Plan')}</strong><br><span class="muted small">${fmtDay(x.start_date)} – ${fmtDay(x.end_date)}</span></span>
-          <span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span></li>`).join('')}</ul>`
+          <span class="hist-right"><span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span>
+          ${canWrite() ? `<button class="btn btn-ghost sm" data-dates="${x.id}">Change dates</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No plans yet.</p>'}
 
     <h3 class="sub-h">Payments</h3>
@@ -212,6 +213,7 @@ async function openMember(id) {
   `);
 
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
+  body.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => changeDates(mem, (subs.data || []).find(x => x.id === b.dataset.dates))));
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
@@ -236,6 +238,38 @@ async function openMember(id) {
   body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
   body.querySelectorAll('[data-waive]').forEach(b => b.addEventListener('click', () => decideWaiver(b, () => openMember(mem.id))));
   body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
+}
+
+// Change a membership's start date (the end date moves with it)
+function changeDates(mem, sub) {
+  if (!sub) return;
+  const boss = isOwner(), plan = sub.plans || {};
+  const hasLen = plan.duration_days || plan.duration_months;
+  const body = setModal(`Change dates · ${esc(sub.plans?.name || 'Plan')}`, `
+    <form id="dt-form" class="form" novalidate>
+      <p class="muted" style="margin-top:0">${esc(mem.full_name)} · now ${fmtDay(sub.start_date)} – ${fmtDay(sub.end_date)}</p>
+      <div class="grid2">
+        <label>Start date<input type="date" name="start" value="${sub.start_date}" required></label>
+        <label>End date ${boss ? '' : '<span class="muted small">(follows the plan)</span>'}<input type="date" name="end" value="${sub.end_date}" ${boss ? '' : 'readonly'}></label>
+      </div>
+      ${boss ? '<p class="muted small">The end date moves with the start date by the plan’s length. You can also set it yourself (e.g. to give extra days).</p>' : ''}
+      <p class="error" id="dt-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="dt-back">Back</button><button class="btn btn-primary" id="dt-save">Save dates</button></div>
+    </form>`);
+  const f = body.querySelector('#dt-form');
+  f.start.addEventListener('change', () => { if (hasLen && f.start.value) f.end.value = planEnd(plan, f.start.value); });
+  body.querySelector('#dt-back').addEventListener('click', () => openMember(mem.id));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#dt-err'); err.hidden = true;
+    if (!f.start.value || !f.end.value) { err.textContent = 'Choose the dates.'; err.hidden = false; return; }
+    if (f.end.value < f.start.value) { err.textContent = 'The end date is before the start date.'; err.hidden = false; return; }
+    await busy(body.querySelector('#dt-save'), 'Saving…', async () => {
+      const { error } = await sb.from('subscriptions').update({ start_date: f.start.value, end_date: f.end.value }).eq('id', sub.id);
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      toast(`Dates changed: ${fmtDay(f.start.value)} – ${fmtDay(f.end.value)}`, 'good'); openMember(mem.id);
+    });
+  });
 }
 
 // Administrator: delete a member and all their records for good

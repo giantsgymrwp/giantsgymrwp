@@ -1169,3 +1169,7 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .waive-more { display: grid; gap: .4rem; }
 .waive-more p { margin: 0; }
 .waiver-bar { border-color: rgba(255, 230, 0, .45); }
+/* hidden radios stay inside their button, so tapping one doesn't jump the page */
+.chip, .seg label, .plan-card { position: relative; }
+.chip input, .seg label input, .plan-card input { left: 0; top: 0; width: 1px; height: 1px; margin: 0; }
+.hist-right { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
