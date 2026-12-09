@@ -550,31 +550,107 @@ function reviewForm(p, approve) {
 
 /* ---------------- approved plan: PDF and WhatsApp ---------------- */
 function planHTMLForPrint(p) {
-  const S = WK.S, exName = id => WK.ex.find(x => x.id === id)?.name || 'Exercise';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(p.name)}</title>
+  const S = WK.S, X = id => WK.ex.find(x => x.id === id) || {};
+  const G = ME.gymRow || {}, sup = typeof supervisorOf === 'function' ? supervisorOf(G) : { name: 'Dr Hammad', title: 'Medical supervisor', credentials: '' };
+  const creds = String(sup.credentials || '').split(/\n|·/).map(x => x.trim()).filter(Boolean);
+  const logo = new URL('assets/giants-gym-logo.jpg', location.href).href;
+  const end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null;
+  const approvedOn = p.reviewed_at ? fmtDay(p.reviewed_at.slice(0, 10)) : '';
+  const nEx = S.days.reduce((t, d) => t + d.items.length, 0);
+  const fact = (k, v) => `<div class="fact"><span>${k}</span><b>${v || '–'}</b></div>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(p.name)} · ${esc(ME.gym?.name || 'Giants Gym')}</title>
   <style>
-    *{box-sizing:border-box} body{font:13px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111;margin:24px}
-    header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #ffd400;padding-bottom:10px;margin-bottom:14px}
-    h1{font-size:20px;margin:0} h2{font-size:15px;margin:18px 0 6px;padding:6px 10px;background:#111;color:#ffd400;border-radius:6px}
-    .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;margin:8px 0 10px} .meta span{color:#666;font-size:11px;display:block}
-    table{width:100%;border-collapse:collapse;table-layout:fixed} th:nth-child(1){width:28px} th:nth-child(2){width:30%} th:nth-child(8){width:20%} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top} th{font-size:11px;color:#555;text-transform:uppercase}
-    .prec{border:1px solid #e0a800;background:#fff8d6;padding:8px 10px;border-radius:6px;margin:8px 0}
-    .sign{margin-top:18px;padding-top:10px;border-top:1px solid #ccc;font-size:12px} .muted{color:#666}
-    @media print{body{margin:10mm} h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-  </style></head><body>
-  <header><div><h1>${esc(ME.gym?.name || 'Giants Gym')}</h1><div class="muted">Personal training plan</div></div>
-    <div style="text-align:right"><b>${esc(p.members?.full_name || '')}</b><br><span class="muted">${esc(p.members?.member_code || '')}</span></div></header>
-  <div class="meta"><div><span>Plan</span>${esc(p.name)}${p.version > 1 ? ' (v' + p.version + ')' : ''}</div><div><span>Goal</span>${esc(p.goal || '–')}</div><div><span>Level</span>${esc(titleCase(p.level || '–'))}</div>
-    <div><span>Days a week</span>${p.days_per_week || S.days.length}</div><div><span>Length</span>${p.weeks ? p.weeks + ' weeks' : '–'}</div><div><span>Start</span>${p.start_date ? fmtDay(p.start_date) : '–'}</div></div>
-  ${p.precautions ? `<div class="prec"><b>Precautions:</b> ${esc(p.precautions)}</div>` : ''}
-  ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
-  ${S.days.map((d, i) => `<h2>Day ${i + 1} · ${esc(d.name)}</h2><table><thead><tr><th>#</th><th>Exercise</th><th>Sets</th><th>Reps</th><th>RPE</th><th>Rest</th><th>Tempo</th><th>Note</th></tr></thead><tbody>
-    ${d.items.map((it, j) => `<tr><td>${j + 1}</td><td><b>${esc(exName(it.exercise_id))}</b></td><td>${it.sets ?? ''}</td><td>${esc(it.reps || '')}</td><td>${esc(it.rpe || '')}</td><td>${it.rest_seconds != null ? restText(it.rest_seconds) : ''}</td><td>${esc(it.tempo || '')}</td><td>${esc(it.notes || '')}</td></tr>`).join('')}
-    </tbody></table>`).join('')}
-  <p class="muted" style="margin-top:12px">RPE = how hard it feels out of 10 (7 = about 3 more reps left in the tank). Stop and tell your trainer if you feel chest pain, dizziness or sharp joint pain.</p>
-  <div class="sign">Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the medical supervisor')}</b>, Medical supervisor${p.reviewed_at ? ' on ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}${p.review_note ? ` · “${esc(p.review_note)}”` : ''}<br>
-    <span class="muted">Trainer: ${esc(realName(p.members?.pt_trainer || p.created_by))}</span></div>
-  <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
+    @page { size: A4; margin: 12mm 11mm 14mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font: 11.5px/1.45 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #15161a; margin: 0; background: #fff; }
+    .wrap { max-width: 190mm; margin: 0 auto; padding: 10px 0 20px; }
+    .hero { position: relative; overflow: hidden; border-radius: 14px; background: #0d0d0f; color: #fff; padding: 18px 22px; display: flex; align-items: center; gap: 16px; }
+    .hero::after { content: ''; position: absolute; right: -40px; top: 0; bottom: 0; width: 220px; background: repeating-linear-gradient(115deg, #ffd400 0 14px, transparent 14px 30px); opacity: .9; clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); }
+    .logo { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid #ffd400; background: #000; flex: none; position: relative; z-index: 1; }
+    .hero h1 { margin: 0; font-size: 24px; letter-spacing: .04em; text-transform: uppercase; } .hero h1 b { color: #ffd400; }
+    .hero .sub { color: #c9c9cf; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; margin-top: 2px; }
+    .hero .who { position: relative; z-index: 1; margin-left: auto; text-align: right; background: rgba(13,13,15,.92); padding: 8px 12px; border-radius: 10px; }
+    .hero .who b { display: block; font-size: 16px; } .hero .who span { color: #ffd400; font-weight: 700; font-size: 11px; letter-spacing: .08em; }
+    .seal { position: absolute; z-index: 2; right: 170px; top: 50%; transform: translateY(-50%) rotate(-12deg); border: 2.5px solid #2fd27a; color: #2fd27a; border-radius: 10px; padding: 4px 10px; font-weight: 900; letter-spacing: .14em; font-size: 13px; text-align: center; line-height: 1.15; background: rgba(13,13,15,.85); }
+    .seal small { display: block; font-size: 8.5px; letter-spacing: .06em; font-weight: 700; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 10px; }
+    .fact { border: 1px solid #e6e6ea; border-radius: 10px; padding: 7px 10px; background: #fafafb; } .fact span { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: #7a7b83; } .fact b { font-size: 12.5px; }
+    .fact.goal { background: #fff8d1; border-color: #f2d24a; }
+    .week { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+    .week span { border-radius: 99px; padding: 4px 11px; background: #15161a; color: #fff; font-weight: 700; font-size: 10.5px; } .week span i { font-style: normal; color: #ffd400; margin-right: 5px; }
+    .box { border-radius: 10px; padding: 9px 12px; margin: 0 0 10px; }
+    .prec { background: #fff4e0; border: 1.5px solid #f0a000; } .prec b:first-child { color: #b86e00; }
+    .note { background: #f4f6ff; border: 1px solid #d5dbff; }
+    .day { break-inside: avoid; page-break-inside: avoid; border: 1px solid #e3e3e8; border-radius: 12px; overflow: hidden; margin: 0 0 10px; }
+    .day-h { display: flex; align-items: center; gap: 10px; background: #15161a; color: #fff; padding: 8px 12px; }
+    .day-h .n { background: #ffd400; color: #15161a; font-weight: 900; border-radius: 8px; padding: 3px 9px; font-size: 12px; }
+    .day-h b { font-size: 14px; letter-spacing: .02em; } .day-h .c { margin-left: auto; color: #b9bac1; font-size: 10.5px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { background: #f3f3f5; color: #5d5e66; font-size: 9.5px; text-transform: uppercase; letter-spacing: .07em; text-align: left; padding: 6px 8px; }
+    td { padding: 5px 8px; border-top: 1px solid #eeeef1; vertical-align: middle; }
+    td.rs { white-space: nowrap; }
+    tr:nth-child(even) td { background: #fbfbfc; }
+    td.i { color: #9a9ba3; font-weight: 700; text-align: center; } td.ex b { display: block; font-size: 11.5px; line-height: 1.25; } td.ex small { color: #8a8b93; }
+    td.sr { font-weight: 800; font-size: 13px; white-space: nowrap; } td.sr small { font-weight: 600; color: #8a8b93; font-size: 10px; }
+    .rpe { display: inline-block; min-width: 34px; text-align: center; border-radius: 6px; padding: 2px 6px; font-weight: 800; font-size: 11px; background: #e8f7ee; color: #157a43; }
+    .rpe.m { background: #fff3cc; color: #8a6100; } .rpe.h { background: #ffe1e1; color: #b42323; }
+    td.log { border-left: 1px dashed #d4d4da; color: #c3c3c9; font-size: 9px; }
+    .guide { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin: 6px 0 12px; break-inside: avoid; }
+    .guide .g { border: 1px solid #e6e6ea; border-radius: 10px; padding: 9px 12px; } .guide h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+    .scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-bottom: 4px; } .scale i { height: 8px; border-radius: 2px; }
+    .scale-l { display: flex; justify-content: space-between; font-size: 9.5px; color: #6c6d75; }
+    .stop { color: #b42323; font-weight: 700; }
+    .sign { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; border-top: 3px solid #ffd400; padding-top: 12px; margin-top: 8px; break-inside: avoid; }
+    .sup b.nm { font-size: 15px; display: block; } .sup .tt { color: #b88a00; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; font-size: 10px; }
+    .creds { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .creds span { border: 1px solid #e0e0e6; border-radius: 99px; padding: 2px 8px; font-size: 10px; font-weight: 600; background: #fafafb; }
+    .clinic { font-size: 10.5px; color: #55565e; } .clinic b { color: #15161a; }
+    .sigline { align-self: end; text-align: center; } .sigline .ln { border-bottom: 1.5px solid #15161a; height: 34px; margin-bottom: 4px; font-family: 'Brush Script MT', cursive; font-size: 22px; color: #1b3a8a; }
+    .sigline small { color: #6c6d75; }
+    .foot { margin-top: 12px; display: flex; justify-content: space-between; gap: 10px; color: #8a8b93; font-size: 9.5px; border-top: 1px solid #eee; padding-top: 6px; }
+  </style></head><body><div class="wrap">
+  <header class="hero">
+    <img class="logo" src="${esc(logo)}" alt="">
+    <div><h1>${esc((ME.gym?.name || 'Giants Gym').replace(/^(\S+)/, '<b>$1</b>')).replace(/&lt;(\/?)b&gt;/g, '<$1b>')}</h1><div class="sub">Personal training programme</div></div>
+    <div class="seal">APPROVED<small>${esc(approvedOn)}</small></div>
+    <div class="who"><b>${esc(p.members?.full_name || '')}</b><span>${esc(p.members?.member_code || '')}${p.members?.section ? ' · ' + esc(SECTION_LABEL[p.members.section] || '') : ''}</span></div>
+  </header>
+  <div class="facts">
+    ${fact('Programme', esc(p.name) + (p.version > 1 ? ` <small>(v${p.version})</small>` : ''))}
+    <div class="fact goal"><span>Goal</span><b>${esc(p.goal || '–')}</b></div>
+    ${fact('Level', esc(titleCase(p.level || '–')))}${fact('Days a week', p.days_per_week || S.days.length)}
+    ${fact('Starts', p.start_date ? fmtDay(p.start_date) : '')}${fact('Ends', end ? fmtDay(end) : '')}${fact('Length', p.weeks ? p.weeks + ' weeks' : '')}${fact('Exercises', nEx)}
+  </div>
+  <div class="week">${S.days.map((d, i) => `<span><i>${i + 1}</i>${esc(d.name)}</span>`).join('')}</div>
+  ${p.precautions ? `<div class="box prec"><b>⚕ Medical precautions:</b> ${esc(p.precautions)}</div>` : ''}
+  ${p.notes ? `<div class="box note">${esc(p.notes)}</div>` : ''}
+  ${S.days.map((d, i) => `<section class="day">
+    <div class="day-h"><span class="n">DAY ${i + 1}</span><b>${esc(d.name)}</b><span class="c">${d.items.length} exercise${d.items.length === 1 ? '' : 's'}</span></div>
+    <table><colgroup><col style="width:26px"><col><col style="width:78px"><col style="width:52px"><col style="width:58px"><col style="width:48px"><col style="width:23%"><col style="width:52px"></colgroup>
+      <thead><tr><th>#</th><th>Exercise</th><th>Sets × reps</th><th>Effort</th><th>Rest</th><th>Tempo</th><th>Coaching note</th><th>Log</th></tr></thead>
+      <tbody>${d.items.map((it, j) => { const x = X(it.exercise_id), r = parseFloat(it.rpe); return `<tr>
+        <td class="i">${j + 1}</td><td class="ex"><b>${esc(x.name || 'Exercise')}</b><small>${esc([x.muscle_group, x.equipment].filter(Boolean).join(' · '))}</small></td>
+        <td class="sr">${it.sets ?? ''} <small>×</small> ${esc(it.reps || '')}</td>
+        <td>${it.rpe ? `<span class="rpe ${r >= 8 ? 'h' : r >= 7 ? 'm' : ''}">${esc(it.rpe)}</span>` : '–'}</td>
+        <td class="rs">${it.rest_seconds != null ? (it.rest_seconds >= 60 ? `${Math.floor(it.rest_seconds / 60)}:${String(it.rest_seconds % 60).padStart(2, '0')}` : it.rest_seconds + ' s') : '–'}</td><td>${esc(it.tempo || '–')}</td><td>${esc(it.notes || '')}</td><td class="log">kg</td></tr>`; }).join('')}</tbody></table>
+  </section>`).join('')}
+  <div class="guide">
+    <div class="g"><h4>Effort (RPE) guide</h4>
+      <div class="scale">${['#c9f0d8', '#b2ead0', '#9be2b9', '#7fd7a2', '#5fca88', '#ffe28a', '#ffd04d', '#ffb347', '#ff8a5c', '#ff5a5a'].map(c => `<i style="background:${c}"></i>`).join('')}</div>
+      <div class="scale-l"><span>1 · very easy</span><span>6 · 4+ reps left</span><span>8 · 2 reps left</span><span>10 · max</span></div>
+      <p style="margin:6px 0 0">Tempo 3-1-1 = 3 s down, 1 s pause, 1 s up. Write the weight you used in <b>Log</b>.</p></div>
+    <div class="g"><h4>Stop and tell your trainer if you feel</h4>
+      <p style="margin:0" class="stop">Chest pain or tightness · dizziness or faintness · unusual breathlessness · sharp or shooting joint pain · palpitations</p></div>
+  </div>
+  <div class="sign">
+    <div class="sup"><span class="tt">${esc(sup.title || 'Medical supervisor')}</span><b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
+      ${creds.length ? `<div class="creds">${creds.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+      ${sup.reg_no ? `<div class="clinic">Reg. no. <b>${esc(sup.reg_no)}</b></div>` : ''}
+      ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b>${sup.clinic_address ? ' · ' + esc(sup.clinic_address) : ''}${sup.clinic_phone ? ' · ☎ ' + esc(sup.clinic_phone) : ''}</div>` : ''}
+      ${p.review_note ? `<div class="clinic" style="margin-top:6px">Note: “${esc(p.review_note)}”</div>` : ''}</div>
+    <div class="sigline"><div class="ln">${esc(sup.name || '')}</div><small>Reviewed and approved${approvedOn ? ' on ' + approvedOn : ''}<br>Trainer: ${esc(realName(p.members?.pt_trainer || p.created_by) || '–')}</small></div>
+  </div>
+  <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div>
+  </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
 }
 function printPlan(p) {
   if (p.status !== 'approved') return toast('Only approved plans can be printed.', 'bad');

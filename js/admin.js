@@ -365,7 +365,9 @@ VIEWS.settings = {
         </div>
         <div class="btn-row end"><button class="btn btn-primary" id="set-save">Save settings</button></div>
       </form>
-      ${ME.role === 'owner' ? '<div class="panel settings" id="notif-settings" style="margin-top:1.25rem"><h2>Notifications</h2><p class="muted">Loading…</p></div>' : ''}`;
+      ${ME.role === 'owner' ? '<div class="panel settings" id="notif-settings" style="margin-top:1.25rem"><h2>Notifications</h2><p class="muted">Loading…</p></div>' : ''}
+      ${ME.role === 'owner' ? supervisorPanel(g) : ''}`;
+    wireSupervisor(g);
     if ($('notif-settings')) {
       drawNotifSettings($('notif-settings'));
       if (SETTINGS_JUMP === 'notif') { SETTINGS_JUMP = null; setTimeout(() => $('notif-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
@@ -403,3 +405,41 @@ VIEWS.settings = {
     });
   },
 };
+
+/* ---------- Medical supervisor details (printed on approved workout plans) ---------- */
+const SUP_DEFAULT = { name: 'Dr Hammad', title: 'Medical supervisor',
+  credentials: 'MBBS\nPG Diploma in Pain Medicine\nCertified Personal Trainer\nCertified Nutritionist',
+  clinic: 'Dr Rasheed Wellness Clinic', clinic_address: '', clinic_phone: '', reg_no: '' };
+const supervisorOf = g => ({ ...SUP_DEFAULT, ...((g || {}).supervisor || {}) });
+function supervisorPanel(g) {
+  if (!('supervisor' in g)) return `<div class="panel settings" style="margin-top:1.25rem"><h2>Medical supervisor</h2><p class="hint small">Run <b>031_supervisor_details.sql</b> in Supabase to set the name, credentials and clinic printed on workout plans.</p></div>`;
+  const S = supervisorOf(g);
+  return `<form class="panel settings form" id="sup-form" style="margin-top:1.25rem" novalidate>
+    <h2>Medical supervisor</h2>
+    <p class="muted small">Printed on every approved workout plan, with your signature line.</p>
+    <div class="grid2">
+      <label>Name<input name="name" value="${esc(S.name)}"></label>
+      <label>Title<input name="title" value="${esc(S.title)}"></label>
+    </div>
+    <label>Credentials <span class="muted small">(one per line)</span><textarea name="credentials" rows="4">${esc(S.credentials)}</textarea></label>
+    <label>Registration no. <span class="muted small">(optional, e.g. PMDC)</span><input name="reg_no" value="${esc(S.reg_no)}"></label>
+    <div class="grid2">
+      <label>Clinic<input name="clinic" value="${esc(S.clinic)}"></label>
+      <label>Clinic phone<input name="clinic_phone" type="tel" value="${esc(S.clinic_phone)}"></label>
+    </div>
+    <label>Clinic address<input name="clinic_address" value="${esc(S.clinic_address)}"></label>
+    <div class="btn-row end"><button class="btn btn-primary" id="sup-save">Save</button></div>
+  </form>`;
+}
+function wireSupervisor(g) {
+  const f = $('sup-form'); if (!f) return;
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(['name', 'title', 'credentials', 'reg_no', 'clinic', 'clinic_phone', 'clinic_address'].map(k => [k, f.elements[k].value.trim()]));
+    await busy($('sup-save'), 'Saving…', async () => {
+      const { error } = await sb.from('gyms').update({ supervisor: v }).eq('id', ME.gym.id);
+      if (error) return toast(errText(error), 'bad');
+      ME.gymRow.supervisor = v; toast('Saved. New PDFs will show these details.', 'good');
+    });
+  });
+}
