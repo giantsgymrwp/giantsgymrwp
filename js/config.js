@@ -7,4 +7,7 @@ window.GG_CONFIG = {
   // Gym WhatsApp community (can be changed in Settings once 008_community_link.sql is run)
   COMMUNITY_URL: 'https://chat.whatsapp.com/KQdZ7ahp98YH2Xs5t7SlWZ',
   LOCALE: 'en-PK',
+  // Dr Rasheed Wellness Clinic app: used only to import the doctor's details and signature (Settings → Medical supervisor)
+  CLINIC_URL: 'https://igaggkrsdhwczlcejkml.supabase.co',
+  CLINIC_KEY: 'sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s',
 };

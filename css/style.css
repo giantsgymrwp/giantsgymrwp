@@ -1532,3 +1532,4 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .wk-locked { margin-top: .5rem; }
 .pt-reqs .hr-list li > .muted.small:nth-child(2) { grid-column: 2; grid-row: 1; align-self: start; }
 .wk-tabs button { white-space: nowrap; }
+.sup-sig { margin: .6rem 0; } .sup-sig-prev { min-height: 70px; display: grid; place-items: center start; padding: .6rem .8rem; border: 1px dashed var(--border); border-radius: 12px; background: #fff; margin: .3rem 0 .5rem; } .sup-sig-prev img { max-height: 80px; max-width: 100%; } .sup-sig-prev .muted { color: #666; }

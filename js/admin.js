@@ -409,14 +409,15 @@ VIEWS.settings = {
 /* ---------- Medical supervisor details (printed on approved workout plans) ---------- */
 const SUP_DEFAULT = { name: 'Dr Hammad', title: 'Medical supervisor',
   credentials: 'MBBS\nPG Diploma in Pain Medicine\nCertified Personal Trainer\nCertified Nutritionist',
-  clinic: 'Dr Rasheed Wellness Clinic', clinic_address: '', clinic_phone: '', reg_no: '' };
+  clinic: 'Dr Rasheed Wellness Clinic', clinic_address: '', clinic_phone: '', consult_phone: '', reg_no: '', signature: '', clinic_logo: true };
+const SIG_OK = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '');
 const supervisorOf = g => ({ ...SUP_DEFAULT, ...((g || {}).supervisor || {}) });
 function supervisorPanel(g) {
   if (!('supervisor' in g)) return `<div class="panel settings" style="margin-top:1.25rem"><h2>Medical supervisor</h2><p class="hint small">Run <b>031_supervisor_details.sql</b> in Supabase to set the name, credentials and clinic printed on workout plans.</p></div>`;
   const S = supervisorOf(g);
   return `<form class="panel settings form" id="sup-form" style="margin-top:1.25rem" novalidate>
-    <h2>Medical supervisor</h2>
-    <p class="muted small">Printed on every approved workout plan, with your signature line.</p>
+    <div class="panel-head"><h2>Medical supervisor</h2><button type="button" class="btn btn-ghost sm" id="sup-import">Import from clinic app</button></div>
+    <p class="muted small">Printed on every approved workout plan: your signature, credentials, clinic logo and details, and a line inviting members to contact you for a consultation.</p>
     <div class="grid2">
       <label>Name<input name="name" value="${esc(S.name)}"></label>
       <label>Title<input name="title" value="${esc(S.title)}"></label>
@@ -428,18 +429,99 @@ function supervisorPanel(g) {
       <label>Clinic phone<input name="clinic_phone" type="tel" value="${esc(S.clinic_phone)}"></label>
     </div>
     <label>Clinic address<input name="clinic_address" value="${esc(S.clinic_address)}"></label>
+    <label>Number for consultations <span class="muted small">(“For a quick consultation, contact … at …”)</span><input name="consult_phone" type="tel" value="${esc(S.consult_phone)}" placeholder="03xx xxxxxxx"></label>
+    <label class="check"><input type="checkbox" name="clinic_logo" ${S.clinic_logo !== false ? 'checked' : ''}> Show the clinic logo on plans</label>
+    <div class="sup-sig"><span class="lbl">Signature</span>
+      <div id="sup-sig-prev" class="sup-sig-prev">${SIG_OK(S.signature) ? `<img src="${S.signature}" alt="Signature">` : '<span class="muted small">No signature yet. Import it from the clinic app, or upload a photo of it on white paper.</span>'}</div>
+      <div class="btn-row"><label class="btn btn-ghost sm">Upload photo<input type="file" accept="image/*" id="sup-sig-file" hidden></label>
+        <button type="button" class="btn btn-ghost sm danger" id="sup-sig-del" ${SIG_OK(S.signature) ? '' : 'hidden'}>Remove</button></div>
+      <input type="hidden" name="signature" value="${esc(SIG_OK(S.signature) ? S.signature : '')}">
+    </div>
     <div class="btn-row end"><button class="btn btn-primary" id="sup-save">Save</button></div>
   </form>`;
 }
 function wireSupervisor(g) {
   const f = $('sup-form'); if (!f) return;
+  const setSig = src => {
+    f.elements.signature.value = src || '';
+    $('sup-sig-prev').innerHTML = src ? `<img src="${src}" alt="Signature">` : '<span class="muted small">No signature.</span>';
+    $('sup-sig-del').hidden = !src;
+  };
+  $('sup-sig-del').addEventListener('click', () => setSig(''));
+  $('sup-sig-file').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { setSig(await cleanSignature(file)); toast('Signature ready. Tap Save.', 'good'); } catch (err) { toast(errText(err), 'bad'); }
+  });
+  $('sup-import').addEventListener('click', () => importFromClinic(f, setSig));
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    const v = Object.fromEntries(['name', 'title', 'credentials', 'reg_no', 'clinic', 'clinic_phone', 'clinic_address'].map(k => [k, f.elements[k].value.trim()]));
+    const v = Object.fromEntries(['name', 'title', 'credentials', 'reg_no', 'clinic', 'clinic_phone', 'clinic_address', 'consult_phone', 'signature'].map(k => [k, f.elements[k].value.trim()]));
+    v.clinic_logo = f.elements.clinic_logo.checked;
     await busy($('sup-save'), 'Saving…', async () => {
       const { error } = await sb.from('gyms').update({ supervisor: v }).eq('id', ME.gym.id);
       if (error) return toast(errText(error), 'bad');
       ME.gymRow.supervisor = v; toast('Saved. New PDFs will show these details.', 'good');
+    });
+  });
+}
+
+// Photo of a signature on white paper -> transparent PNG with dark ink, trimmed (kept small for printing)
+async function cleanSignature(file) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That picture didn’t open.')); i.src = URL.createObjectURL(file); });
+  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+  const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), px = d.data;
+  let sum = 0; for (let i = 0; i < px.length; i += 4) sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+  const bg = sum / (px.length / 4), cut = bg * 0.72;
+  let minX = w, minY = h, maxX = 0, maxY = 0;
+  for (let y = 0; y < h; y++) for (let x2 = 0; x2 < w; x2++) {
+    const i = (y * w + x2) * 4, v = (px[i] + px[i + 1] + px[i + 2]) / 3;
+    if (v < cut) { const a = Math.min(255, Math.round((cut - v) / cut * 255 * 2.2)); px[i] = 20; px[i + 1] = 40; px[i + 2] = 110; px[i + 3] = a;
+      if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    else px[i + 3] = 0;
+  }
+  if (maxX <= minX || maxY <= minY) throw new Error('No signature found. Use a dark pen on white paper.');
+  x.putImageData(d, 0, 0);
+  const pad = 6, cw = maxX - minX + pad * 2, ch = maxY - minY + pad * 2;
+  const o = document.createElement('canvas'); o.width = cw; o.height = ch;
+  o.getContext('2d').drawImage(c, minX - pad, minY - pad, cw, ch, 0, 0, cw, ch);
+  return o.toDataURL('image/png');
+}
+
+// Sign in to the clinic app once (nothing is kept) and copy the doctor's details and signature
+function importFromClinic(f, setSig) {
+  if (!GG_CONFIG.CLINIC_URL) return toast('The clinic app isn’t linked.', 'bad');
+  const body = openModal({ title: 'Import from clinic app', body: `
+    <form id="ci-form" class="form" novalidate autocomplete="off">
+      <p class="muted" style="margin-top:0">Sign in with your <b>Dr Rasheed Wellness Clinic</b> app login. The app reads your name, qualifications, clinic address, phone and signature once, then signs out. Your clinic password isn’t saved.</p>
+      <label>Clinic app email<input name="email" type="email" autocomplete="off" required></label>
+      <label>Clinic app password<input name="pw" type="password" autocomplete="off" required></label>
+      <p class="error" id="ci-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ci-go">Import</button></div>
+    </form>` });
+  body.querySelector('#ci-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#ci-err'); err.hidden = true;
+    const em = e.target.email.value.trim(), pw = e.target.pw.value;
+    if (!em || !pw) { err.textContent = 'Enter the email and password.'; err.hidden = false; return; }
+    await busy($('ci-go'), 'Importing…', async () => {
+      const cl = supabase.createClient(GG_CONFIG.CLINIC_URL, GG_CONFIG.CLINIC_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'gg-clinic-import' } });
+      try {
+        const { error: le } = await cl.auth.signInWithPassword({ email: em, password: pw });
+        if (le) throw new Error(/invalid/i.test(le.message) ? 'Wrong clinic email or password.' : le.message);
+        const { data: c, error } = await cl.from('clinic_settings').select('*').eq('id', 1).maybeSingle();
+        if (error || !c) throw new Error('Couldn’t read the clinic details. Sign in with the doctor’s login.');
+        const set = (k, v) => { if (v != null && String(v).trim() !== '') f.elements[k].value = String(v).trim(); };
+        set('name', c.doctor_name); set('clinic', c.clinic_name); set('clinic_address', c.address); set('clinic_phone', c.phone);
+        set('consult_phone', c.whatsapp || c.phone);
+        if (c.qualifications) f.elements.credentials.value = [...new Set([...c.qualifications.split(/[,;\n]+/), ...f.elements.credentials.value.split('\n')].map(x => x.trim()).filter(Boolean))].join('\n');
+        if (SIG_OK(c.signature)) setSig(c.signature);
+        closeModal();
+        toast(`Imported from the clinic app${SIG_OK(c.signature) ? ' with your signature' : ' (no signature there yet)'}. Check the details, then tap Save.`, 'good');
+      } catch (ex) { err.textContent = errText(ex); err.hidden = false; }
+      finally { cl.auth.signOut().catch(() => {}); }
     });
   });
 }
