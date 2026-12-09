@@ -1,5 +1,5 @@
 // Staff management: Today, Roster, Leave, Pay, Attendance QR, Logins, and "My work" for staff
-const TEAM = { tab: 'today', month: null };
+const TEAM = { tab: 'today', month: null, person: null };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ROLE_OF = r => ({ owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' }[r] || r);
@@ -97,15 +97,16 @@ VIEWS.staff = {
     const t = todayISO();
     TEAM.month = TEAM.month || t.slice(0, 7);
     const owner = ME.role === 'owner';
-    const tabs = [['today', 'Today'], ['roster', 'Roster'], ['leave', 'Leave'], ...(owner ? [['pay', 'Attendance & pay']] : [['att', 'Attendance']]),
+    const tabs = [...(isBossRole(ME.role) ? [['people', 'People']] : []), ['today', 'Today'], ['roster', 'Roster'], ['leave', 'Leave'], ...(owner ? [['pay', 'Attendance & pay']] : [['att', 'Attendance']]),
       ['qr', 'Attendance QR'], ['logins', 'Logins'], ...(owner ? [] : [['mine', 'My work']])];
     if (!tabs.some(x => x[0] === TEAM.tab)) TEAM.tab = 'today';
     el.innerHTML = `<div class="seg seg-scroll" role="tablist" aria-label="Staff">${tabs.map(([k, l]) =>
       `<button role="tab" data-tt="${k}" aria-selected="${TEAM.tab === k}">${l}<span class="seg-n" id="tt-${k}"></span></button>`).join('')}</div>
       <div id="team-body"><div class="charging"><span></span></div></div>`;
-    el.querySelectorAll('[data-tt]').forEach(b => b.addEventListener('click', () => { TEAM.tab = b.dataset.tt; route(true); }));
+    el.querySelectorAll('[data-tt]').forEach(b => b.addEventListener('click', () => { TEAM.tab = b.dataset.tt; TEAM.person = null; route(true); }));
     const body = $('team-body');
     if (TEAM.tab === 'logins') return renderLogins(body);
+    if (TEAM.tab === 'people') return TEAM.person ? staffProfile(body, TEAM.person) : teamPeople(body);
     if (TEAM.tab === 'mine') return renderMine(body);
     if (TEAM.tab === 'qr') return teamQR(body);
     const from = [TEAM.month + '-01', addDaysISO(t, -7)].sort()[0];
