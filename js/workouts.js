@@ -178,7 +178,7 @@ async function drawPtMembers(body) {
   const latest = id => (WK.plans || []).filter(p => p.member_id === id && p.status !== 'archived')[0];
   body.innerHTML = `
     <p class="muted">${owner ? 'Members with personal training. Switch it on for a member here or from their page in Members; you also choose their trainer and what they can see in their login.'
-      : 'Members the administrator has put on personal training. Make a plan and send it for approval.'}</p>
+      : 'Members the medical supervisor has put on personal training. Make a plan and send it for approval.'}</p>
     ${owner ? '<div class="btn-row"><button class="btn btn-ghost" id="pt-add">+ Add a member to personal training</button></div>' : ''}
     ${list.length ? `<div class="wk-list">${list.map(m => { const p = latest(m.id); return `
       <div class="wk-card as-div">
@@ -190,7 +190,7 @@ async function drawPtMembers(body) {
           ${p ? `<button class="btn btn-ghost sm" data-plan="${p.id}">Open plan</button>` : `<button class="btn btn-primary sm" data-newfor="${m.id}">New plan</button>`}
           ${owner ? `<button class="btn btn-ghost sm" data-pt="${m.id}">Settings</button>` : ''}
         </span>
-      </div>`; }).join('')}</div>` : `<div class="empty-big"><strong>No members on personal training yet</strong>${owner ? '' : '<span class="muted">The administrator switches it on for a member.</span>'}</div>`}`;
+      </div>`; }).join('')}</div>` : `<div class="empty-big"><strong>No members on personal training yet</strong>${owner ? '' : '<span class="muted">The medical supervisor switches it on for a member.</span>'}</div>`}`;
   body.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => openPlan(b.dataset.plan)));
   body.querySelectorAll('[data-newfor]').forEach(b => b.addEventListener('click', () => { const m = list.find(x => x.id === b.dataset.newfor); templatePicker(m); }));
   body.querySelectorAll('[data-pt]').forEach(b => b.addEventListener('click', () => openPtSettings(list.find(x => x.id === b.dataset.pt), () => route(true))));
@@ -212,7 +212,7 @@ function memberSearch(title, pick, onlyPt = false) {
     const { data, error } = await r;
     if (error) { box.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     box.innerHTML = data.length ? data.map(m => `<button class="ms-item" data-m="${m.id}"><span class="sec-dot sec-${m.section}"></span><b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}${m.pt_active ? ' · PT' : ''}</span></button>`).join('')
-      : `<p class="muted small">No ${onlyPt ? 'personal-training ' : ''}member found.${onlyPt && ME.role !== 'owner' ? ' Ask the administrator to switch personal training on for them.' : ''}</p>`;
+      : `<p class="muted small">No ${onlyPt ? 'personal-training ' : ''}member found.${onlyPt && ME.role !== 'owner' ? ' Ask the medical supervisor to switch personal training on for them.' : ''}</p>`;
     box.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => pick(data.find(x => x.id === b.dataset.m))));
   }, 250);
   $('ms-q').addEventListener('input', run);
@@ -224,7 +224,7 @@ async function trainersFor(section) {
 }
 // Administrator: personal training on/off, trainer, and what the member sees in their login
 async function openPtSettings(m, done, fresh = false) {
-  if (ME.role !== 'owner') return toast('Only the administrator switches personal training on.', 'bad');
+  if (ME.role !== 'owner') return toast('Only the medical supervisor switches personal training on.', 'bad');
   const trainers = await trainersFor(m.section);
   const acc = m.app_access || {};
   const on = fresh ? true : !!m.pt_active;
@@ -259,7 +259,7 @@ function newPlanPicker() {
   memberSearch('New plan · pick the member', m => templatePicker(m), ME.role !== 'owner');
 }
 async function templatePicker(m) {
-  if (!m.pt_active && ME.role !== 'owner') return toast('Personal training isn’t switched on for this member. Ask the administrator.', 'bad');
+  if (!m.pt_active && ME.role !== 'owner') return toast('Personal training isn’t switched on for this member. Ask the medical supervisor.', 'bad');
   const body = openModal({ wide: true, title: `New plan · ${esc(m.full_name)}`, body: `
     <form id="tp-form" class="form" novalidate>
       ${!m.pt_active ? '<p class="hint small">Personal training is off for this member. Making a plan switches it on.</p>' : ''}
@@ -334,7 +334,7 @@ async function drawPlanEditor(el, id) {
     el.innerHTML = `<div class="wk-ed"><div class="wk-ed-head"><button class="btn btn-ghost sm" id="wk-back">← Plans</button>
         <div class="wk-ed-title"><h2>${esc(p.members?.full_name || 'Member')} <span class="pill pill-yellow">Waiting for approval</span></h2>
         <span class="muted small">${esc(p.name)} · version ${p.version} · sent ${p.submitted_at ? fmtDay(p.submitted_at.slice(0, 10)) : ''}</span></div></div>
-      <div class="panel narrow wk-locked"><h2>With the administrator</h2><p class="muted">You can see this plan again once it’s approved, or if it’s sent back to you for changes.</p></div></div>`;
+      <div class="panel narrow wk-locked"><h2>With the medical supervisor</h2><p class="muted">You can see this plan again once it’s approved, or if it’s sent back to you for changes.</p></div></div>`;
     $('wk-back').addEventListener('click', () => { WK.editing = null; route(true); });
     return;
   }
@@ -346,7 +346,7 @@ async function drawPlanEditor(el, id) {
   WK.S = S;
   const exName = eid => WK.ex.find(x => x.id === eid)?.name || 'Exercise';
   const st = WK_STATUS[p.status] || ['', 'pill'];
-  const approvedTag = p.status === 'approved' ? `<p class="wk-signed">✓ Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the administrator')}</b>${p.reviewed_at ? ', ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}</p>` : '';
+  const approvedTag = p.status === 'approved' ? `<p class="wk-signed">✓ Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the medical supervisor')}</b> (medical supervisor)${p.reviewed_at ? ', ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}</p>` : '';
   el.innerHTML = `
     <div class="wk-ed ${p.status === 'approved' ? '' : 'is-draft'}" data-status="${p.status}">
       <div class="wk-ed-head">
@@ -355,8 +355,8 @@ async function drawPlanEditor(el, id) {
           <span class="muted small">${esc(p.members?.member_code || '')} · ${SECTION_LABEL[p.members?.section] || ''} · version ${p.version} · made by ${esc(nameOf(p.created_by))}</span></div>
       </div>
       ${p.status !== 'approved' ? `<div class="wk-draftbar">DRAFT · not approved · not to be shared with the member</div>` : approvedTag}
-      ${p.review_note && p.status !== 'approved' ? `<div class="hint wk-review-note"><b>${p.status === 'changes' ? 'Sent back' : 'Note'} by ${esc(realName(p.reviewed_by) || 'the administrator')}:</b> ${esc(p.review_note)}</div>` : ''}
-      ${p.status === 'approved' && p.review_note ? `<div class="hint small"><b>Administrator’s note:</b> ${esc(p.review_note)}</div>` : ''}
+      ${p.review_note && p.status !== 'approved' ? `<div class="hint wk-review-note"><b>${p.status === 'changes' ? 'Sent back' : 'Note'} by ${esc(realName(p.reviewed_by) || 'the medical supervisor')}:</b> ${esc(p.review_note)}</div>` : ''}
+      ${p.status === 'approved' && p.review_note ? `<div class="hint small"><b>Medical supervisor’s note:</b> ${esc(p.review_note)}</div>` : ''}
       <section class="panel wk-meta">
         ${editable ? `
         <div class="grid3">
@@ -492,7 +492,7 @@ function drawPlanActions(p, editable) {
   }
   if (p.status === 'approved') btns.push('<button class="btn btn-primary" id="wa-pdf">Download / print PDF</button>', p.members?.phone ? '<button class="btn btn-ghost wa" id="wa-wa">WhatsApp</button>' : '', '<button class="btn btn-ghost" id="wa-ver">Make changes (new version)</button>');
   if ((owner || mine) && ['draft', 'changes'].includes(p.status)) btns.push('<button class="btn btn-ghost danger" id="wa-del">Delete draft</button>');
-  box.innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the administrator.</p>' : ''}
+  box.innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the medical supervisor.</p>' : ''}
     ${['draft', 'changes'].includes(p.status) && !owner ? '<p class="muted small">Drafts can’t be printed, downloaded or shared. Send it for approval; once approved you can give it to the member.</p>' : ''}
     <div class="btn-row wrap end">${btns.join('')}</div>`;
   $('wa-save')?.addEventListener('click', e => busy(e.currentTarget, 'Saving…', async () => { if (await savePlan()) toast('Draft saved', 'good'); }));
@@ -501,7 +501,7 @@ function drawPlanActions(p, editable) {
     if (!WK.S.days.some(d => d.items.length)) return toast('Add some exercises first.', 'bad');
     const { error } = await sb.from('workout_plans').update({ status: 'submitted' }).eq('id', p.id);
     if (error) return toast(errText(error), 'bad');
-    toast('Sent to the administrator for approval', 'good'); WK.editing = null; route(true);
+    toast('Sent to the medical supervisor for approval', 'good'); WK.editing = null; route(true);
   }));
   $('wa-back')?.addEventListener('click', e => busy(e.currentTarget, 'Taking back…', async () => {
     const { error } = await sb.from('workout_plans').update({ status: 'draft' }).eq('id', p.id);
@@ -572,7 +572,7 @@ function planHTMLForPrint(p) {
     ${d.items.map((it, j) => `<tr><td>${j + 1}</td><td><b>${esc(exName(it.exercise_id))}</b></td><td>${it.sets ?? ''}</td><td>${esc(it.reps || '')}</td><td>${esc(it.rpe || '')}</td><td>${it.rest_seconds != null ? restText(it.rest_seconds) : ''}</td><td>${esc(it.tempo || '')}</td><td>${esc(it.notes || '')}</td></tr>`).join('')}
     </tbody></table>`).join('')}
   <p class="muted" style="margin-top:12px">RPE = how hard it feels out of 10 (7 = about 3 more reps left in the tank). Stop and tell your trainer if you feel chest pain, dizziness or sharp joint pain.</p>
-  <div class="sign">Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the administrator')}</b>${p.reviewed_at ? ' on ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}${p.review_note ? ` · “${esc(p.review_note)}”` : ''}<br>
+  <div class="sign">Reviewed and approved by <b>${esc(realName(p.reviewed_by) || 'the medical supervisor')}</b>, Medical supervisor${p.reviewed_at ? ' on ' + fmtDay(p.reviewed_at.slice(0, 10)) : ''}${p.review_note ? ` · “${esc(p.review_note)}”` : ''}<br>
     <span class="muted">Trainer: ${esc(realName(p.members?.pt_trainer || p.created_by))}</span></div>
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
 }
@@ -587,7 +587,7 @@ function sharePlanWa(p) {
   const exName = id => WK.ex.find(x => x.id === id)?.name || 'Exercise';
   const text = `${ME.gym?.name || 'Giants Gym'} · Your workout plan\n${p.name}${p.goal ? ' (' + p.goal + ')' : ''}\n\n` +
     WK.S.days.map((d, i) => `*Day ${i + 1}: ${d.name}*\n` + d.items.map((it, j) => `${j + 1}. ${exName(it.exercise_id)}: ${it.sets || ''}×${it.reps || ''}${it.rpe ? ' @RPE ' + it.rpe : ''}${it.rest_seconds ? ', rest ' + restText(it.rest_seconds) : ''}`).join('\n')).join('\n\n') +
-    `${p.precautions ? '\n\n⚠️ ' + p.precautions : ''}\n\nApproved by ${realName(p.reviewed_by) || 'the administrator'}. Ask your trainer for the PDF.`;
+    `${p.precautions ? '\n\n⚠️ ' + p.precautions : ''}\n\nApproved by ${realName(p.reviewed_by) || 'the medical supervisor'}, medical supervisor. Ask your trainer for the PDF.`;
   const phone = (p.members?.phone || '').replace(/\D/g, '').replace(/^0/, '92');
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }

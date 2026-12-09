@@ -435,6 +435,8 @@ async function fillME(me) {
   ME.user = me.user; ME.staff = me.staff; ME.member = me.member; ME.gym = me.gym;
   ME.role = me.staff?.role || null; ME.name = me.staff?.full_name || me.member?.full_name || '';
   ME.section = null; ME.closed = false;
+  // Trainers know the administrator as their medical supervisor
+  if (ME.role === 'trainer') { ROLE_LABELS.owner = 'Medical supervisor'; if (typeof ROLE_NAMES !== 'undefined') ROLE_NAMES.owner = 'Medical supervisor'; }
   if (!me.staff) return;
   const [g, st] = await Promise.all([
     sb.from('gyms').select('*').eq('id', me.staff.gym_id).single(),

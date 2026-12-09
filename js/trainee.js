@@ -1,6 +1,6 @@
 // Trainers: only the members the administrator gave them, and no money anywhere (029_trainer_privacy.sql)
 const TR = { q: '' };
-const TR_SETUP = '<div class="panel narrow"><h2>One-time setup needed</h2><p class="muted">Ask the administrator to run <b>029_trainer_privacy.sql</b> in Supabase.</p></div>';
+const TR_SETUP = '<div class="panel narrow"><h2>One-time setup needed</h2><p class="muted">Ask the medical supervisor to run <b>029_trainer_privacy.sql</b> in Supabase.</p></div>';
 
 async function myTrainees() {
   const { data, error } = await sb.rpc('my_trainees');
@@ -22,7 +22,7 @@ async function renderTrainees(el) {
   el.innerHTML = `
     <section class="panel tr-find">
       <h2>Ask for a member</h2>
-      <p class="muted small">Search members of your section and ask for them to be put on personal training with you. You can start their workout plan straight away; the administrator approves both.</p>
+      <p class="muted small">Search members of your section and ask for them to be put on personal training with you. You can start their workout plan straight away; the medical supervisor approves both.</p>
       <input type="search" id="tr-find" placeholder="Type a name or member no." autocomplete="off">
       <div id="tr-found"></div>
     </section>
@@ -42,7 +42,7 @@ async function renderTrainees(el) {
           <span class="muted small">${m.plan ? `Workout plan: <span class="${WK_STATUS[m.plan.status][1]} tiny">${WK_STATUS[m.plan.status][0]}</span>` : 'No workout plan yet'}</span></span>
         ${m.requested ? '<span class="pill pill-yellow">Asked · waiting for approval</span>' : statusPill(m.status, m.days_left)}
       </button>`).join('')}</div>`
-      : `<div class="empty-big"><strong>${list.length ? 'No member matches' : 'No members given to you yet'}</strong>${list.length ? '' : '<span class="muted">The administrator assigns members to you under Personal training.</span>'}</div>`;
+      : `<div class="empty-big"><strong>${list.length ? 'No member matches' : 'No members given to you yet'}</strong>${list.length ? '' : '<span class="muted">The medical supervisor assigns members to you under Personal training.</span>'}</div>`;
     $('tr-list').querySelectorAll('[data-tm]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.tm)));
   };
   $('tr-q')?.addEventListener('input', debounce(e => { TR.q = e.target.value.trim(); draw(); }, 150));
@@ -66,7 +66,7 @@ async function openTrainee(id) {
   const wa = m.phone && typeof waNumber === 'function' && waNumber(m.phone) ? `https://wa.me/${waNumber(m.phone)}` : null;
   const body = openModal({ title: esc(m.full_name), body: `
     <div class="tr-detail">
-      ${m.requested ? '<div class="hint small">You’ve asked for this member. You can make their workout plan now; the administrator approves the request and the plan together.</div>' : ''}
+      ${m.requested ? '<div class="hint small">You’ve asked for this member. You can make their workout plan now; the medical supervisor approves the request and the plan together.</div>' : ''}
       <div class="hr-facts">
         <div><span>Member no.</span><b>${esc(m.member_code || '—')}</b></div><div><span>Section</span><b>${SECTION_LABEL[m.section] || '—'}</b></div>
         <div><span>Phone</span><b>${esc(m.phone || '—')}</b></div><div><span>Age</span><b>${age ?? '—'}</b></div>
@@ -112,7 +112,7 @@ async function renderTrainerDashboard() {
   const noPlan = list.filter(m => !m.plan), ending = list.filter(m => m.status === 'expiring_soon');
   const card = (label, v, note, href, tone = '', on = '') => `<a class="stat stat-link ${tone}" href="${href}" ${on ? `onclick="${on}"` : ''}><span class="stat-label">${label}</span><span class="stat-value" data-count="${v}">0</span>${note ? `<span class="stat-note">${note}</span>` : ''}</a>`;
   const att = [];
-  if (st('changes').length) att.push([`${st('changes').length} plan${st('changes').length === 1 ? '' : 's'} sent back by the administrator: make the changes`, '#workouts', "WK.tab='plans';WK.status='changes';WK.editing=null"]);
+  if (st('changes').length) att.push([`${st('changes').length} plan${st('changes').length === 1 ? '' : 's'} sent back by the medical supervisor: make the changes`, '#workouts', "WK.tab='plans';WK.status='changes';WK.editing=null"]);
   if (noPlan.length) att.push([`${noPlan.length} member${noPlan.length === 1 ? ' has' : 's have'} no workout plan yet: ${noPlan.slice(0, 3).map(m => m.full_name).join(', ')}${noPlan.length > 3 ? ' +' + (noPlan.length - 3) : ''}`, '#members', '']);
   if (st('draft').length) att.push([`${st('draft').length} draft plan${st('draft').length === 1 ? '' : 's'} not sent for approval yet`, '#workouts', "WK.tab='plans';WK.status='draft';WK.editing=null"]);
   if (ending.length) att.push([`${ending.length} of your members’ memberships end this week`, '#members', '']);
@@ -122,7 +122,7 @@ async function renderTrainerDashboard() {
     <div class="stats">
       ${card('My members', list.length, 'personal training', '#members')}
       ${card('Plans approved', st('approved').length, 'in use', '#workouts', '', "WK.tab='plans';WK.status='approved';WK.editing=null")}
-      ${card('Waiting for approval', st('submitted').length, 'with the administrator', '#workouts', st('submitted').length ? 'tone-yellow' : '', "WK.tab='plans';WK.status='submitted';WK.editing=null")}
+      ${card('Waiting for approval', st('submitted').length, 'with the medical supervisor', '#workouts', st('submitted').length ? 'tone-yellow' : '', "WK.tab='plans';WK.status='submitted';WK.editing=null")}
       ${card('Sent back', st('changes').length, 'to change', '#workouts', st('changes').length ? 'tone-red' : '', "WK.tab='plans';WK.status='changes';WK.editing=null")}
     </div>
     <div class="home-grid">
@@ -142,7 +142,7 @@ async function trFind() {
   const q = $('tr-find').value.trim(), box = $('tr-found');
   if (q.length < 2) { box.innerHTML = ''; return; }
   const { data, error } = await sb.rpc('pt_search', { q });
-  if (error) { box.innerHTML = `<p class="small error">${/pt_search|function|schema cache/i.test(error.message) ? 'Ask the administrator to run 030_pt_requests.sql in Supabase.' : esc(errText(error))}</p>`; return; }
+  if (error) { box.innerHTML = `<p class="small error">${/pt_search|function|schema cache/i.test(error.message) ? 'Ask the medical supervisor to run 030_pt_requests.sql in Supabase.' : esc(errText(error))}</p>`; return; }
   box.innerHTML = data.length ? `<ul class="tr-found">${data.map(m => `<li>
       <span><span class="sec-dot sec-${m.section}"></span> <b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}</span>
         ${m.has_trainer ? '<span class="muted small"> · has another trainer</span>' : ''}</span>
@@ -154,7 +154,7 @@ async function trFind() {
 function trAsk(m) {
   const body = openModal({ title: `Ask for ${esc(m.full_name)}`, body: `
     <form id="ask-form" class="form" novalidate>
-      <p class="muted" style="margin-top:0">The administrator gets your request. Meanwhile you can make their workout plan and send it for approval.</p>
+      <p class="muted" style="margin-top:0">The medical supervisor gets your request. Meanwhile you can make their workout plan and send it for approval.</p>
       ${m.has_trainer ? '<p class="hint small">This member already has another trainer. If approved, they move to you.</p>' : ''}
       <label>Note <span class="muted small">(optional)</span><textarea name="note" rows="2" maxlength="300" placeholder="e.g. Wants fat loss, spoke to me at the gym"></textarea></label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ask-go">Send request</button></div>

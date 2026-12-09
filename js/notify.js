@@ -135,9 +135,9 @@ const NOTIF_KINDS = {
   waiver_request:   ['Admission fee switch-off asked', 'A receptionist or the manager asks to switch off a new member’s admission fee'],
   waiver_decided:   ['Admission fee decision', 'The administrator switches the admission fee off or keeps it', 'The person who asked'],
   pt_request:       ['Personal training request', 'A trainer asks for a member to be put on personal training with them'],
-  pt_decided:       ['Personal training request decided', 'The administrator approves or declines a trainer’s request', 'The trainer who asked'],
+  pt_decided:       ['Personal training request decided', 'The medical supervisor approves or declines a trainer’s request', 'The trainer who asked'],
   plan_submitted:   ['Workout plan to approve', 'A trainer sends a workout plan for approval'],
-  plan_reviewed:    ['Workout plan approved or sent back', 'The administrator approves a plan or sends it back', 'The trainer who made it'],
+  plan_reviewed:    ['Workout plan approved or sent back', 'The medical supervisor approves a plan or sends it back', 'The trainer who made it'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {

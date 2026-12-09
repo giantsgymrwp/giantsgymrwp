@@ -2,7 +2,7 @@
 const TEAM = { tab: 'today', month: null, person: null };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const ROLE_OF = r => ({ owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' }[r] || r);
+const ROLE_OF = r => (typeof ROLE_LABELS !== 'undefined' && ROLE_LABELS[r]) || r;
 
 const dowOf = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
 const hm = t => fmtTime(t);
