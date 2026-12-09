@@ -1178,3 +1178,9 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .md-card input[readonly] { opacity: .8; cursor: default; }
 .md-card > .lbl { display: block; margin: .2rem 0 .4rem; }
 @media (max-width: 860px) { .md-card > .grid2:first-of-type { grid-template-columns: 1fr 1fr; gap: .6rem; } .md-card > .grid2:first-of-type label { font-size: .82rem; } }
+.period { display: grid; gap: .35rem; margin: .4rem 0 .8rem; }
+.period .lbl { display: block; }
+.period-dates { margin: 0; }
+.period-note { margin: 0; color: var(--brand-text); min-height: 0; }
+.period-note:empty { display: none; }
+@media (max-width: 860px) { .period-dates { grid-template-columns: 1fr 1fr; gap: .6rem; } }

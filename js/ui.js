@@ -138,7 +138,7 @@ function receiptHTML(r) {
       <div><dt>Section</dt><dd>${SECTION_LABEL[r.section] || ''}</dd></div>
       ${r.plan_name ? `<div><dt>Plan</dt><dd>${esc(r.plan_name)}</dd></div>
       <div><dt>Period</dt><dd>${fmtDay(r.start_date)} – ${fmtDay(r.end_date)}</dd></div>
-      ${r.paper_no ? `<div><dt>Gym receipt no.</dt><dd>${esc(r.paper_no)}</dd></div>` : ''}
+      ${r.paper_no ? `<div><dt>Gym receipt no.</dt><dd>${esc(r.paper_no)}${r.receipt_date && r.receipt_date !== todayISO() ? ` · ${fmtDay(r.receipt_date)}` : ''}</dd></div>` : ''}
       <div><dt>Plan fee</dt><dd>${money(Number(r.price) + Number(r.discount || 0))}</dd></div>
       ${Number(r.discount) ? `<div><dt>Discount</dt><dd>− ${money(r.discount)}</dd></div>` : ''}
       ${Number(r.admission_fee) ? `<div><dt>Admission fee${r.waiver === 'requested' ? ' <span class="muted">(switch-off asked)</span>' : ''}</dt><dd>${money(r.admission_fee)}</dd></div>` : r.waiver === 'approved' ? '<div><dt>Admission fee</dt><dd>Off</dd></div>' : ''}

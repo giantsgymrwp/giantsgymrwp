@@ -189,7 +189,7 @@ async function openMember(id) {
       <div><dt>Phone</dt><dd>${mem.phone ? `<a href="tel:${esc(mem.phone)}">${esc(mem.phone)}</a>` : '—'}</dd></div>
       <div><dt>Date of birth</dt><dd>${mem.date_of_birth ? `${fmtDay(mem.date_of_birth)} (${age})` : '—'}</dd></div>
       <div><dt>Joined</dt><dd>${fmtDay(mem.join_date)}</dd></div>
-      ${mem.paper_receipt_no ? `<div><dt>Gym receipt no.</dt><dd>${esc(mem.paper_receipt_no)}</dd></div>` : ''}
+      ${mem.paper_receipt_no || mem.paper_receipt_date ? `<div><dt>Gym receipt</dt><dd>${mem.paper_receipt_no ? 'No. ' + esc(mem.paper_receipt_no) : ''}${mem.paper_receipt_date ? `${mem.paper_receipt_no ? ' · ' : ''}${fmtDay(mem.paper_receipt_date)}` : ''}</dd></div>` : ''}
       <div><dt>WhatsApp community</dt><dd>${invitedAt ? `Invited ${new Date(invitedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '<span class="muted">Not invited yet</span>'}</dd></div>
       <div><dt>Emergency contact</dt><dd>${esc([mem.emergency_contact_name, mem.emergency_contact_phone].filter(Boolean).join(' · ') || '—')}</dd></div>
       ${mem.father_name ? `<div><dt>Father's name</dt><dd>${esc(mem.father_name)}</dd></div>` : ''}
@@ -453,7 +453,7 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     const pendingAdm = waive && !admin ? admFull : 0;      // others: stays owed until approved
     const total = price - disc + adm; curTotal = total - pendingAdm;
     out.innerHTML = `
-      <div class="fee-row"><span>Ends</span><b>${fmtDay(planEnd(plan, start))}</b></div>
+      <div class="fee-row"><span>Ends</span><b>${fmtDay(get('end')?.value || planEnd(plan, start))}</b></div>
       <div class="fee-row"><span>Plan fee</span><b>${money(price)}</b></div>
       ${disc ? `<div class="fee-row disc"><span>Discount</span><b>− ${money(disc)}</b></div>` : ''}
       ${pendingAdm ? `<div class="fee-row"><span>Admission fee <span class="muted small">(switch-off asked)</span></span><b>${money(pendingAdm)}</b></div>`
@@ -498,23 +498,58 @@ async function openWaivers() {
   b.querySelectorAll('[data-openm]').forEach(x => x.addEventListener('click', () => openMember(x.dataset.openm)));
 }
 
-// Membership details: name, contact and duration follow what's typed / picked elsewhere in the form
+// Duration: From / To dates. They follow the receipt date and the plan, but anyone can change them
+// (membership started earlier, or booked in advance).
+function periodHTML(start, flagHTML = '') {
+  return `<div class="period">
+    <span class="lbl">Duration ${flagHTML}<span class="muted small" id="md-len"></span></span>
+    <div class="grid2 period-dates">
+      <label>From<input name="start" type="date" value="${start}"></label>
+      <label>To<input name="end" type="date"></label>
+    </div>
+    <p class="muted small period-note" id="md-period-note"></p>
+  </div>`;
+}
+// Membership details: name and contact copy what's typed above; the duration follows the plan and dates
 function wireMdMirror(form) {
   const q = sel => form.querySelector(sel);
-  const mirror = () => {
+  const plan = () => (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value);
+  const len = (a, b) => { const d = Math.round((new Date(b) - new Date(a)) / 864e5) + 1; return d >= 28 && d % 30 < 4 && d < 400 ? `${Math.round(d / 30)} month${Math.round(d / 30) === 1 ? '' : 's'} (${d} days)` : `${d} day${d === 1 ? '' : 's'}`; };
+  const mirror = e => {
+    const t = e?.target?.name;
     if (q('#md-name')) q('#md-name').value = titleCase(form.full_name.value.trim());
     if (q('#md-phone')) q('#md-phone').value = form.phone.value.trim();
-    const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value), d = q('#md-duration');
-    const st = form.start?.value || todayISO();
-    if (d) d.value = pl ? `${planLength(pl)} · ${fmtDay(st)} – ${fmtDay(planEnd(pl, st))}` : '';
+    const st = form.start, en = form.end, rd = form.receipt_date; if (!st) return;
+    if (t === 'start') st.dataset.touched = '1';
+    if (t === 'end') en.dataset.touched = '1';
+    if (t === 'receipt_date' && rd.value && !st.dataset.touched) st.value = rd.value;   // starts on the receipt date unless changed
+    const pl = plan();
+    if (pl && st.value && (!en.dataset.touched || t === 'plan' || t === 'start')) { en.value = planEnd(pl, st.value); if (t === 'plan' || t === 'start') delete en.dataset.touched; }
+    if (en.value && st.value && en.value < st.value) en.setCustomValidity('Ends before it starts'); else en.setCustomValidity('');
+    if (q('#md-len')) q('#md-len').textContent = st.value && en.value && en.value >= st.value ? `· ${len(st.value, en.value)}` : '';
+    const note = q('#md-period-note'), today = todayISO(), rdv = rd?.value || today;
+    if (note) note.textContent = !st.value ? '' : st.value > rdv ? `Advance booking: starts ${fmtDay(st.value)}.` : st.value < rdv ? `Started before the receipt date (${fmtDay(rdv)}).` : '';
   };
-  form.addEventListener('input', mirror); form.addEventListener('change', mirror); mirror();
+  form.addEventListener('input', mirror); form.addEventListener('change', mirror); mirror({ target: { name: 'plan' } });
+}
+// After registering: if the end date was changed by hand, save it on the membership
+async function saveCustomEnd(memberId, form, result) {
+  const end = form.end?.value;
+  if (!end || !result?.end_date || end === result.end_date) return;
+  const { error } = await sb.from('subscriptions').update({ end_date: end }).eq('member_id', memberId).eq('start_date', result.start_date);
+  if (!error) result.end_date = end;
 }
 
 // Gym's own paper receipt number: its own column (021) or, before that is run, in the notes
-async function savePaperNo(memberId, no, notes) {
-  const { error } = await sb.from('members').update({ paper_receipt_no: no }).eq('id', memberId);
-  if (error && /column|schema cache/i.test(error.message)) await sb.from('members').update({ notes: [notes, `Gym receipt no. ${no}`].filter(Boolean).join(' · ') }).eq('id', memberId);
+async function savePaperNo(memberId, no, notes, date) {
+  const upd = { ...(no ? { paper_receipt_no: no } : {}), ...(date && date !== todayISO() ? { paper_receipt_date: date } : {}) };
+  if (!Object.keys(upd).length) return;
+  let { error } = await sb.from('members').update(upd).eq('id', memberId);
+  if (error && /paper_receipt_date/i.test(error.message) && no) ({ error } = await sb.from('members').update({ paper_receipt_no: no }).eq('id', memberId));
+  if (error && /column|schema cache/i.test(error.message)) {
+    const extra = [no ? `Gym receipt no. ${no}` : '', date && date !== todayISO() ? `receipt date ${fmtDay(date)}` : ''].filter(Boolean).join(', ');
+    if (extra) await sb.from('members').update({ notes: [notes, extra].filter(Boolean).join(' · ') }).eq('id', memberId);
+  }
 }
 
 // "No admission fee" switch for the registration forms
@@ -601,16 +636,14 @@ async function openRegistration() {
         <h3 class="sub-h">Membership details</h3>
         <div class="grid2">
           <label>Gym receipt no. <span class="muted small">(on the paper receipt)</span><input name="paper_no" inputmode="numeric" maxlength="20" placeholder="e.g. 1234"></label>
-          <label>Date of start<input name="start" type="date" value="${todayISO()}"></label>
+          <label>Receipt date<input name="receipt_date" type="date" value="${todayISO()}" max="${todayISO()}"></label>
           <label>Name<input id="md-name" readonly tabindex="-1" placeholder="from the details above"></label>
           <label>Contact<input id="md-phone" readonly tabindex="-1" placeholder="from the details above"></label>
         </div>
         <span class="lbl">Membership plan</span>
         <div class="plan-box">${planPickerHTML(plansFor(sec, plans), plansFor(sec, plans)[0]?.id)}</div>
-        ${plans.length ? `<div class="grid2">
-          <label>Duration<input id="md-duration" readonly tabindex="-1"></label>
-          <div><span class="lbl">Mode of payment</span>${methodChipsHTML()}</div>
-        </div>` : ''}
+        ${plans.length ? `${periodHTML(todayISO())}
+          <span class="lbl">Mode of payment</span>${methodChipsHTML()}` : ''}
       </section>
       ${plans.length ? `
       <div class="grid2 fee-grid">
@@ -713,9 +746,10 @@ async function openRegistration() {
       const { data, error } = await rpcFees('register_member', args);
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
+      await saveCustomEnd(data.member_id, form, data);
       const paperNo = f.paper_no.value.trim();
-      if (paperNo) await savePaperNo(data.member_id, paperNo, args.p_notes);
-      showReceipt({ ...data, kind: 'register', paper_no: paperNo || null }, 'Member registered', args.p_phone);
+      if (paperNo || f.receipt_date?.value) await savePaperNo(data.member_id, paperNo, args.p_notes, f.receipt_date?.value);
+      showReceipt({ ...data, kind: 'register', paper_no: paperNo || null, receipt_date: f.receipt_date?.value || null }, 'Member registered', args.p_phone);
     });
   });
 }

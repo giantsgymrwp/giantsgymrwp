@@ -233,16 +233,14 @@ async function showScanForm({ img, parsed, scan = null }) {
           <h3 class="sub-h">Membership details</h3>
           <div class="grid2">
             <label>Gym receipt no. ${flag('form_no')}<input name="form_no" inputmode="numeric" value="${esc(v('form_no'))}" class="f-${F.form_no?.flag || 'missing'}"></label>
-            <label>Date of start ${flag('date')}<input name="start" type="date" value="${esc(v('date') || todayISO())}" class="f-${F.date?.flag || 'missing'}"></label>
+            <label>Receipt date ${flag('date')}<input name="receipt_date" type="date" value="${esc(v('date') || todayISO())}" max="${todayISO()}" class="f-${F.date?.flag || 'missing'}"></label>
             <label>Name<input id="md-name" readonly tabindex="-1" placeholder="from the details above"></label>
             <label>Contact<input id="md-phone" readonly tabindex="-1" placeholder="from the details above"></label>
           </div>
           <span class="lbl">Membership plan ${v('duration') ? `<span class="muted small">· written on the form: “${esc(v('duration'))}”</span>` : ''}</span>
           <div class="plan-box">${planPickerHTML(plansFor(sec, plans), planId)}</div>
-          ${plans.length ? `<div class="grid2">
-            <label>Duration<input id="md-duration" readonly tabindex="-1"></label>
-            <div><span class="lbl">Mode of payment</span>${methodChipsHTML()}</div>
-          </div>` : ''}
+          ${plans.length ? `${periodHTML(v('date') || todayISO())}
+            <span class="lbl">Mode of payment</span>${methodChipsHTML()}` : ''}
         </section>
         ${plans.length ? `<div class="grid2 fee-grid">
           <div>
@@ -341,7 +339,8 @@ async function showScanForm({ img, parsed, scan = null }) {
       });
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
-      if (f.form_no.value.trim()) await sb.from('members').update({ paper_receipt_no: f.form_no.value.trim() }).eq('id', data.member_id).then(() => {}, () => {});
+      await saveCustomEnd(data.member_id, form, data);
+      if (f.form_no.value.trim() || f.receipt_date?.value) await savePaperNo(data.member_id, f.form_no.value.trim(), null, f.receipt_date?.value);
       const extra = { father_name: titleCase(f.father_name.value.trim()) || null, cnic: f.cnic.value.trim() || null, address: f.address.value.trim() || null };
       if (extra.father_name || extra.cnic || extra.address) {
         const { error: e2 } = await sb.from('members').update(extra).eq('id', data.member_id);
@@ -360,7 +359,7 @@ function formFields(form, parsed) {
   const keep = (k, val) => { const was = parsed.fields?.[k]?.flag; out[k] = { value: val || '', flag: val ? (was === 'ok' ? 'ok' : 'check') : 'missing' }; };
   keep('name', f.full_name.value.trim()); keep('phone', f.phone.value.trim()); keep('father_name', f.father_name.value.trim());
   keep('cnic', f.cnic.value.trim()); keep('dob', f.dob.value); keep('emergency', f.emergency.value.trim()); keep('address', f.address.value.trim());
-  keep('date', f.start?.value || ''); keep('form_no', f.form_no.value.trim()); keep('duration', parsed.fields?.duration?.value || '');
+  keep('date', f.receipt_date?.value || f.start?.value || ''); keep('form_no', f.form_no.value.trim()); keep('duration', parsed.fields?.duration?.value || '');
   keep('total', f.amount?.value || parsed.fields?.total?.value || '');
   out.section = { value: form.querySelector('[name=section]:checked, [name=section][type=hidden]').value };
   out.plan = { value: form.querySelector('[name=plan]:checked')?.value || '' };
