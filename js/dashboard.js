@@ -312,7 +312,9 @@ async function hideSplash() {
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   const sp = $('splash');
   sp.classList.add('out');
-  setTimeout(() => sp.remove(), REDUCED ? 0 : 550);
+  // let the splash fade away completely before the dashboard comes in (no overlap, no zoom)
+  await new Promise(r => setTimeout(r, REDUCED ? 0 : 380));
+  sp.remove();
 }
 
 function revealShell() {

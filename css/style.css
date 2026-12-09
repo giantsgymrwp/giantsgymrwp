@@ -165,7 +165,7 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 .shell.enter .nav-item { animation: dz-left .35s calc(.2s + var(--i, 0) * .04s) ease-out both; }
 @keyframes dz-left { from { transform: translateX(-14px); opacity: 0 } }
 .shell.enter .sidebar-foot { animation: ps-rise .4s .5s ease-out both; }
-.shell.enter .topbar h1 { animation: ps-stamp .32s .2s cubic-bezier(.2, 1.6, .4, 1) both; }
+.shell.enter .topbar h1 { animation: ps-rise .35s .15s ease-out both; }
 .topbar { position: relative; }
 .shell.enter .topbar::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%;
   background: linear-gradient(90deg, transparent, var(--brand) 40%, #fff 50%, var(--brand) 60%, transparent);
@@ -199,8 +199,8 @@ input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color
 /* ===== Splash screen (app open / refresh) ===== */
 .splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 1.1rem;
   background: radial-gradient(circle at 50% 42%, rgba(255, 230, 0, .10), transparent 55%), var(--bg);
-  transition: opacity .5s ease, transform .5s ease; }
-.splash.out { opacity: 0; transform: scale(1.08); pointer-events: none; }
+  transition: opacity .35s ease; }
+.splash.out { opacity: 0; pointer-events: none; }
 .splash .splash-logo { width: 170px; height: 170px; }
 .splash .splash-logo .login-logo { width: 170px; height: 170px; border-radius: 50%; object-fit: cover; }
 .splash .splash-name { color: var(--brand-text); font-size: 2rem; letter-spacing: .04em; margin-top: .5rem; }
@@ -1297,3 +1297,6 @@ html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="l
   .edit-wrap.with-photo { grid-template-columns: 1fr; gap: .8rem; }
   .edit-wrap .zoom-frame { height: 36vh; }
 }
+
+/* Phones: 16px text in boxes so iPhones don't zoom the page in when you tap a box */
+@media (max-width: 860px) { input, select, textarea { font-size: 16px; } }
