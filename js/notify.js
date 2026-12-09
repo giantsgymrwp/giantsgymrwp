@@ -51,11 +51,12 @@ const NOTIF_KINDS = {
   cancel_request:   ['Receipt cancel request', 'Someone asks to cancel a wrong receipt'],
   cancel_decided:   ['Cancel approved or kept', 'A cancel request is decided', 'The person who asked'],
   expense_added:    ['Expense added', 'Anyone adds an expense'],
+  payment_to_verify: ['Online payment to verify', 'A fee, day pass or other income is paid by JazzCash, Easypaisa, bank or card'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -199,7 +200,7 @@ async function goNotif(n) {
   const link = n.link || '';
   if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
-  else if (link.startsWith('payments:')) { PAY.tab = { cancels: 'cancels', closings: 'today', expenses: 'expenses' }[link.slice(9)] || 'today'; location.hash === '#payments' ? route(true) : (location.hash = '#payments'); }
+  else if (link.startsWith('payments:')) { PAY.tab = { cancels: 'cancels', closings: 'today', expenses: 'expenses', online: 'online' }[link.slice(9)] || 'today'; if (PAY.tab === 'online') PAY.onlineShow = 'todo'; location.hash === '#payments' ? route(true) : (location.hash = '#payments'); }
   else if (link === 'scans') { if (typeof openScanQueue === 'function') openScanQueue(); }
   else if (link === 'leave') { TEAM.tab = 'leave'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
   else if (link === 'staff') { TEAM.tab = 'today'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
