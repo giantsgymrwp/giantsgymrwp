@@ -351,11 +351,11 @@ async function openMember(id) {
 
     ${singleName(mem.full_name) && mem.active ? `<div class="approve-bar details-bar">
         <span><strong>Only one name</strong><br><span class="muted small">Add the member’s full name (first and last name).</span></span>
-        ${ME.role === 'owner' ? '<span class="btn-row"><button class="btn btn-primary" id="m-fullname">Add full name</button></span>' : '<span class="muted small">The administrator can change it.</span>'}
+        ${ME.role === 'owner' || canFix(mem) ? '<span class="btn-row"><button class="btn btn-primary" id="m-fullname">Add full name</button></span>' : '<span class="muted small">The administrator can change it.</span>'}
       </div>` : ''}
     ${mem.details_pending ? `<div class="approve-bar details-bar">
         <span><strong>Details still to fill in</strong><br><span class="muted small">Missing: ${[!mem.phone && 'phone', !s.subscription_id && 'membership plan', !mem.date_of_birth && 'date of birth', !mem.emergency_contact_phone && 'emergency contact'].filter(Boolean).join(', ') || 'nothing important'}. Use <b>Edit details</b> and <b>Add a plan</b>.</span></span>
-        <span class="btn-row">${ME.role === 'owner' ? '<button class="btn btn-primary" id="m-fill">Fill in details</button><button class="btn btn-ghost" id="m-complete">Mark complete</button>' : '<span class="muted small">The administrator fills these in.</span>'}</span>
+        <span class="btn-row">${ME.role === 'owner' ? '<button class="btn btn-primary" id="m-fill">Fill in details</button><button class="btn btn-ghost" id="m-complete">Mark complete</button>' : canFix(mem) ? '<button class="btn btn-primary" id="m-fill">Fill in details</button>' : '<span class="muted small">The administrator fills these in.</span>'}</span>
       </div>` : ''}
     ${waiver ? `<div class="approve-bar waiver-bar">
         <span><strong>Admission fee switch-off asked</strong> · ${money(waiver.amount)}${waiver.reason ? ` · “${esc(waiver.reason)}”` : ''}<br>
@@ -368,7 +368,7 @@ async function openMember(id) {
       ${owedOf(s) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(owedOf(s))}</button>` : ''}
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
-      ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : ''}
+      ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : canFix(mem) ? '<button class="btn btn-ghost" id="m-edit">Fix details</button>' : ''}
     </div>` : ''}
     ${owner ? `<div class="btn-row wrap mem-danger">
       ${mem.active ? `<button class="btn btn-ghost danger" id="m-remove">Remove member</button>` : `<button class="btn btn-primary" id="m-restore">Restore member</button>`}
@@ -429,7 +429,7 @@ async function openMember(id) {
   body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
   body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
   body.querySelector('#m-fill')?.addEventListener('click', () => openEdit(mem));
-  body.querySelector('#m-fullname')?.addEventListener('click', () => { openEdit(mem); setTimeout(() => { const i = document.querySelector('#ed-form [name=full_name]'); i?.focus(); i?.select(); }, 50); });
+  body.querySelector('#m-fullname')?.addEventListener('click', () => { openEdit(mem); setTimeout(() => { const i = document.querySelector('#ed-form [name=full_name], #fx-form [name=full_name]'); i?.focus(); i?.select(); }, 50); });
   body.querySelector('#m-complete')?.addEventListener('click', e => busy(e.currentTarget, '…', async () => {
     const { error } = await sb.from('members').update({ details_pending: false }).eq('id', mem.id);
     if (error) return toast(errText(error), 'bad');
@@ -1165,8 +1165,57 @@ function openCollect(mem, s) {
 // =====================================================================
 // Edit member details
 // =====================================================================
+// Receptionists / managers: fix only what's flagged (one-word name) or still empty (025_desk_fix_details.sql)
+const FIX_FIELDS = [
+  ['phone', 'Phone', 'tel'], ['father_name', "Father's name", 'text'], ['cnic', 'CNIC', 'text'], ['date_of_birth', 'Date of birth', 'date'],
+  ['address', 'Address', 'text'], ['emergency_contact_name', 'Emergency contact', 'text'], ['emergency_contact_phone', 'Emergency phone', 'tel'],
+];
+function fixableOf(mem) {
+  return { name: singleName(mem.full_name), fields: FIX_FIELDS.filter(([k]) => !String(mem[k] || '').trim()) };
+}
+function canFix(mem) { const f = fixableOf(mem); return canWrite() && ME.role !== 'owner' && (f.name || f.fields.length > 0); }
+function openFixDetails(mem) {
+  const fx = fixableOf(mem);
+  const body = setModal(`Fix details · ${esc(mem.full_name)}`, `
+    <form id="fx-form" class="form" novalidate autocomplete="off">
+      <p class="muted small" style="margin-top:0">You can add what’s missing. Anything already filled in can be changed only by the administrator.</p>
+      ${fx.name ? `<label>Full name * <span class="muted small">(first and last name)</span><input name="full_name" value="${esc(mem.full_name)}" required></label>` : ''}
+      ${fx.fields.length ? `<div class="grid2">${fx.fields.map(([k, l, t]) => `<label>${l}<input name="${k}" type="${t}" ${t === 'date' ? `max="${todayISO()}"` : ''} ${k === 'cnic' ? 'inputmode="numeric" placeholder="xxxxx-xxxxxxx-x"' : ''}></label>`).join('')}</div>` : ''}
+      <p class="error" id="fx-err" role="alert" hidden></p>
+      <div class="btn-row end">
+        <button type="button" class="btn btn-ghost" id="fx-back">Back</button>
+        <button type="submit" class="btn btn-primary" id="fx-save">Save</button>
+      </div>
+    </form>`);
+  const form = body.querySelector('#fx-form');
+  body.querySelector('#fx-back').addEventListener('click', () => openMember(mem.id));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#fx-err'); err.hidden = true;
+    const f = form.elements, upd = {};
+    if (fx.name) {
+      const n = titleCase(f.full_name.value.trim().replace(/\s+/g, ' '));
+      if (n !== mem.full_name) {
+        if (singleName(n)) { err.textContent = 'Write the full name: first and last name.'; err.hidden = false; return; }
+        upd.full_name = n;
+      }
+    }
+    fx.fields.forEach(([k]) => { const v = f[k].value.trim(); if (v) upd[k] = ['father_name', 'emergency_contact_name'].includes(k) ? titleCase(v) : v; });
+    if (!Object.keys(upd).length) return openMember(mem.id);
+    await busy(body.querySelector('#fx-save'), 'Saving…', async () => {
+      const { error } = await sb.from('members').update(upd).eq('id', mem.id);
+      if (error) {
+        err.textContent = /administrator/i.test(error.message) ? 'Not saved. Ask the administrator to run 025_desk_fix_details.sql in Supabase.' : errText(error);
+        err.hidden = false; return;
+      }
+      await maybeComplete(mem.id);
+      toast('Details saved', 'good'); openMember(mem.id);
+    });
+  });
+}
+
 function openEdit(mem) {
-  if (ME.role !== 'owner') return toast('Only the administrator can change a member’s details after registering.', 'bad');
+  if (ME.role !== 'owner') return canFix(mem) ? openFixDetails(mem) : toast('Only the administrator can change a member’s details after registering.', 'bad');
   const owner = true;
   const body = setModal(`Edit · ${esc(mem.full_name)}`, `
     <div class="edit-wrap" id="ed-wrap">

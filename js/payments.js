@@ -488,7 +488,10 @@ async function payExpenses(body) {
   const boss = isBossRole(ME.role);
   await staffNames().catch(() => {});
   const from = monthStart();
-  const { data, error } = await sb.from('expenses').select('*').gte('spent_on', addDaysISO(from, -31)).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
+  // Receptionists see only the expenses they entered; managers and the administrator see everyone's
+  let q = sb.from('expenses').select('*').gte('spent_on', addDaysISO(from, -31));
+  if (!boss) q = q.eq('created_by', ME.user.id);
+  const { data, error } = await q.order('spent_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) { body.innerHTML = isSetupErr(error) ? PAY_SETUP : `<p class="error">${esc(errText(error))}</p>`; return; }
   const month = data.filter(x => x.spent_on >= from), total = month.reduce((s, x) => s + Number(x.amount), 0);
   const byC = sumBy(month, 'category', x => Number(x.amount));
@@ -515,7 +518,7 @@ async function payExpenses(body) {
         ${Object.keys(byC).length ? hbarsPay(Object.entries(byC).map(([k, v]) => [EXP_CATS[k] || k, v]), total) : '<p class="empty">No expenses yet this month.</p>'}
       </section>
     </div>
-    <section class="panel"><h2>Recent expenses</h2>
+    <section class="panel"><h2>${boss ? 'Recent expenses' : 'Expenses I added'}</h2>
       ${data.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid from</th>${boss ? '<th>Added by</th>' : ''}<th class="num">Amount</th><th></th></tr></thead><tbody>
         ${data.slice(0, 60).map(x => `<tr><td>${fmtDay(x.spent_on)}</td><td>${EXP_CATS[x.category] || x.category}</td><td>${esc(x.note || '')}${x.bill_path ? ` <button class="link-btn" data-bill="${esc(x.bill_path)}">bill</button>` : ''}</td>
           <td>${x.from_drawer ? 'Desk cash' : (boss ? 'Owner / bank' : 'Other')}</td>${boss ? `<td>${esc(nameOf(x.created_by))}</td>` : ''}<td class="num"><b>${money(x.amount)}</b></td>
