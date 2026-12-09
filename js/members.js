@@ -189,6 +189,7 @@ async function openMember(id) {
       <div><dt>Phone</dt><dd>${mem.phone ? `<a href="tel:${esc(mem.phone)}">${esc(mem.phone)}</a>` : '—'}</dd></div>
       <div><dt>Date of birth</dt><dd>${mem.date_of_birth ? `${fmtDay(mem.date_of_birth)} (${age})` : '—'}</dd></div>
       <div><dt>Joined</dt><dd>${fmtDay(mem.join_date)}</dd></div>
+      ${mem.paper_receipt_no ? `<div><dt>Gym receipt no.</dt><dd>${esc(mem.paper_receipt_no)}</dd></div>` : ''}
       <div><dt>WhatsApp community</dt><dd>${invitedAt ? `Invited ${new Date(invitedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '<span class="muted">Not invited yet</span>'}</dd></div>
       <div><dt>Emergency contact</dt><dd>${esc([mem.emergency_contact_name, mem.emergency_contact_phone].filter(Boolean).join(' · ') || '—')}</dd></div>
       ${mem.father_name ? `<div><dt>Father's name</dt><dd>${esc(mem.father_name)}</dd></div>` : ''}
@@ -333,7 +334,7 @@ function planPickerHTML(plans, selected) {
       <b>${money(p.price)}</b></label>`).join('')}</div>`;
 }
 
-function paymentHTML({ discount = false, kind = true } = {}) {
+function paymentHTML({ discount = false, kind = true, method = true } = {}) {
   const boss = isOwner();
   return `
     ${discount ? `<div class="disc-row"><span class="lbl">Discount</span>
@@ -347,13 +348,14 @@ function paymentHTML({ discount = false, kind = true } = {}) {
     </div>` : ''}
     <div class="grid2">
       <label>Amount received<input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
-      <div><span class="lbl">Method</span>
-        <div class="chips tight" role="radiogroup" aria-label="Payment method">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `
-          <label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div>
-      </div>
+      ${method ? `<div><span class="lbl">Method</span>${methodChipsHTML()}</div>` : ''}
     </div>
     <label class="due-by" hidden>Rest to be paid by <span class="muted small">(optional: shows in Fees Due)</span><input name="due_by" type="date" min="${todayISO()}" value="${addDaysISO(todayISO(), 7)}"></label>
     <p class="bal-line" id="bal-line"></p>`;
+}
+function methodChipsHTML() {
+  return `<div class="chips tight" role="radiogroup" aria-label="Mode of payment">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `
+    <label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div>`;
 }
 // discount chosen in the form (Rs)
 function formDiscount(form) {
@@ -450,6 +452,12 @@ async function openWaivers() {
   b.querySelectorAll('[data-openm]').forEach(x => x.addEventListener('click', () => openMember(x.dataset.openm)));
 }
 
+// Gym's own paper receipt number: its own column (021) or, before that is run, in the notes
+async function savePaperNo(memberId, no, notes) {
+  const { error } = await sb.from('members').update({ paper_receipt_no: no }).eq('id', memberId);
+  if (error && /column|schema cache/i.test(error.message)) await sb.from('members').update({ notes: [notes, `Gym receipt no. ${no}`].filter(Boolean).join(' · ') }).eq('id', memberId);
+}
+
 // "No admission fee" switch for the registration forms
 function waiveAdmHTML(admission) {
   if (!admission) return '';
@@ -530,12 +538,24 @@ async function openRegistration() {
         </div>
       </details>
 
-      <h3 class="sub-h">Membership</h3>
-      <div class="plan-box">${planPickerHTML(plansFor(sec, plans), plansFor(sec, plans)[0]?.id)}</div>
+      <section class="md-card">
+        <h3 class="sub-h">Membership details</h3>
+        <div class="grid2">
+          <label>Gym receipt no. <span class="muted small">(on the paper receipt)</span><input name="paper_no" inputmode="numeric" maxlength="20" placeholder="e.g. 1234"></label>
+          <label>Date of start<input name="start" type="date" value="${todayISO()}"></label>
+          <label>Name<input id="md-name" readonly tabindex="-1" placeholder="from the details above"></label>
+          <label>Contact<input id="md-phone" readonly tabindex="-1" placeholder="from the details above"></label>
+        </div>
+        <span class="lbl">Membership plan</span>
+        <div class="plan-box">${planPickerHTML(plansFor(sec, plans), plansFor(sec, plans)[0]?.id)}</div>
+        ${plans.length ? `<div class="grid2">
+          <label>Duration<input id="md-duration" readonly tabindex="-1"></label>
+          <div><span class="lbl">Mode of payment</span>${methodChipsHTML()}</div>
+        </div>` : ''}
+      </section>
       ${plans.length ? `
       <div class="grid2 fee-grid">
         <div>
-          <label>Start date<input name="start" type="date" value="${todayISO()}"></label>
           ${owner ? `<div class="grid2 tight">
             <label>Plan fee<input name="price" type="number" min="0" step="1"></label>
             <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${admission}"></label></div>` : ''}
@@ -544,7 +564,7 @@ async function openRegistration() {
         <div class="fees" id="fees"></div>
       </div>
       <h3 class="sub-h">Payment</h3>
-      ${paymentHTML({ discount: true })}` : '<div id="fees"></div><p id="bal-line"></p>'}
+      ${paymentHTML({ discount: true, method: false })}` : '<div id="fees"></div><p id="bal-line"></p>'}
 
       <label>Notes<textarea name="notes" rows="2" placeholder="Anything the gym should know"></textarea></label>
       ${ME.gymRow?.require_approval && !owner ? '<p class="hint small">The administrator or manager will approve this registration before it becomes active.</p>' : ''}
@@ -563,6 +583,13 @@ async function openRegistration() {
     return price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(form.elements.admission?.value ?? admission) || 0));
   };
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
+  const mirror = () => {
+    $('md-name').value = titleCase(form.full_name.value.trim());
+    $('md-phone').value = form.phone.value.trim();
+    const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value), d = $('md-duration');
+    if (d) d.value = pl ? `${planLength(pl)} · ${fmtDay(form.start.value || todayISO())} – ${fmtDay(planEnd(pl, form.start.value || todayISO()))}` : '';
+  };
+  form.addEventListener('input', mirror); form.addEventListener('change', mirror); mirror();
 
   // ---- Previous member lookup (same section) ----
   const prevBox = body.querySelector('#prev-box');
@@ -633,7 +660,9 @@ async function openRegistration() {
       const { data, error } = await rpcFees('register_member', args);
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
-      showReceipt({ ...data, kind: 'register' }, 'Member registered', args.p_phone);
+      const paperNo = f.paper_no.value.trim();
+      if (paperNo) await savePaperNo(data.member_id, paperNo, args.p_notes);
+      showReceipt({ ...data, kind: 'register', paper_no: paperNo || null }, 'Member registered', args.p_phone);
     });
   });
 }

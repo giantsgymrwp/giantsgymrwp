@@ -1173,3 +1173,8 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .chip, .seg label, .plan-card { position: relative; }
 .chip input, .seg label input, .plan-card input { left: 0; top: 0; width: 1px; height: 1px; margin: 0; }
 .hist-right { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
+.md-card { border: 1px solid var(--border); border-radius: 14px; padding: .2rem 1rem 1rem; margin: 1rem 0; background: var(--panel-tint); }
+.md-card .sub-h { margin-top: .8rem; }
+.md-card input[readonly] { opacity: .8; cursor: default; }
+.md-card > .lbl { display: block; margin: .2rem 0 .4rem; }
+@media (max-width: 860px) { .md-card > .grid2:first-of-type { grid-template-columns: 1fr 1fr; gap: .6rem; } .md-card > .grid2:first-of-type label { font-size: .82rem; } }

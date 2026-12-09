@@ -331,6 +331,7 @@ async function showScanForm({ img, parsed, scan = null }) {
       });
       if (error) return fail(errText(error));
       if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
+      if (f.form_no.value.trim()) await sb.from('members').update({ paper_receipt_no: f.form_no.value.trim() }).eq('id', data.member_id).then(() => {}, () => {});
       const extra = { father_name: titleCase(f.father_name.value.trim()) || null, cnic: f.cnic.value.trim() || null, address: f.address.value.trim() || null };
       if (extra.father_name || extra.cnic || extra.address) {
         const { error: e2 } = await sb.from('members').update(extra).eq('id', data.member_id);
