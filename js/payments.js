@@ -70,7 +70,7 @@ async function payLoad(fromISO, toISO, { withExpenses = true } = {}) {
   const rows = [
     ...pays.map(p => ({ t: 'fee', id: p.id, no: p.receipt_no, at: p.paid_at, amount: Number(p.amount), method: p.method, by: p.received_by,
       who: p.members?.full_name || 'Member', code: p.members?.member_code, section: p.members?.section, phone: p.members?.phone, member_id: p.member_id,
-      what: PAY_NOTE[p.note] || p.note || 'Fee', ref: p.txn_ref, proof: p.proof_path, verified: p.verified_at, raw: p })),
+      what: PAY_NOTE[(p.note || '').split(' · ')[0]] || (p.note || '').split(' · ')[0] || 'Fee', ref: p.txn_ref, proof: p.proof_path, verified: p.verified_at, raw: p })),
     ...(sales.data || []).map(s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
       who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], kind: s.kind, ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, phone: s.visitor_phone, raw: s })),
   ].sort((a, b) => b.at.localeCompare(a.at));

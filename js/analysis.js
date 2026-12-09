@@ -83,7 +83,7 @@ function anaCompute(r, d) {
   d.subs.forEach(s => { (subsByMember.get(s.member_id) || subsByMember.set(s.member_id, []).get(s.member_id)).push(s); });
   for (const arr of subsByMember.values()) arr.sort((x, y) => x.start_date.localeCompare(y.start_date));
   const t = todayISO();
-  const kindOf = p => /renew/i.test(p.note || '') ? 'renew' : /registration/i.test(p.note || '') ? 'join' : 'other';
+  const kindOf = p => { const n = (p.note || '').split(' · ')[0]; return /renew/i.test(n) ? 'renew' : /registration/i.test(n) ? 'join' : 'other'; };
 
   function period(from, to) {
     const ps = d.pays.filter(p => { const day = localDay(p.paid_at); return day >= from && day <= to; });

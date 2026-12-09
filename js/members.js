@@ -202,19 +202,20 @@ async function openMember(id) {
     ${(subs.data || []).length ? `<ul class="hist">${subs.data.map(x => `
       <li><span><strong>${esc(x.plans?.name || 'Plan')}</strong><br><span class="muted small">${fmtDay(x.start_date)} – ${fmtDay(x.end_date)}</span></span>
           <span class="hist-right"><span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span>
-          ${canWrite() ? `<button class="btn btn-ghost sm" data-dates="${x.id}">Change dates</button>` : ''}</span></li>`).join('')}</ul>`
+          ${canWrite() ? `<button class="btn btn-ghost sm" data-dates="${x.id}">${ME.role === 'owner' ? 'Edit fee / dates' : 'Change dates'}</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No plans yet.</p>'}
 
     <h3 class="sub-h">Payments</h3>
     ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => `
       <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span><br>
           <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
-          <span class="muted small">No. ${esc(p.receipt_no)}</span></li>`).join('')}</ul>`
+          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span>${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
 
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
   body.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => changeDates(mem, (subs.data || []).find(x => x.id === b.dataset.dates))));
+  body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit))));
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));
@@ -254,11 +255,17 @@ function changeDates(mem, sub) {
         <label>End date ${boss ? '' : '<span class="muted small">(follows the plan)</span>'}<input type="date" name="end" value="${sub.end_date}" ${boss ? '' : 'readonly'}></label>
       </div>
       ${boss ? '<p class="muted small">The end date moves with the start date by the plan’s length. You can also set it yourself (e.g. to give extra days).</p>' : ''}
+      ${ME.role === 'owner' ? `<div class="grid2">
+        <label>Plan fee (Rs)<input type="number" name="price" min="0" step="1" value="${Number(sub.price)}"></label>
+        <label>Admission fee (Rs)<input type="number" name="adm" min="0" step="1" value="${Number(sub.admission_fee || 0)}"></label>
+      </div><p class="muted small" id="dt-total"></p>` : ''}
       <p class="error" id="dt-err" hidden></p>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" id="dt-back">Back</button><button class="btn btn-primary" id="dt-save">Save dates</button></div>
     </form>`);
   const f = body.querySelector('#dt-form');
   f.start.addEventListener('change', () => { if (hasLen && f.start.value) f.end.value = planEnd(plan, f.start.value); });
+  const tot = () => { const t = body.querySelector('#dt-total'); if (t) t.textContent = `Total for this membership: ${money(Number(f.price.value || 0) + Number(f.adm.value || 0))} (was ${money(Number(sub.price) + Number(sub.admission_fee || 0))}). What the member owes changes with it.`; };
+  f.price?.addEventListener('input', tot); f.adm?.addEventListener('input', tot); tot();
   body.querySelector('#dt-back').addEventListener('click', () => openMember(mem.id));
   f.addEventListener('submit', async e => {
     e.preventDefault();
@@ -266,9 +273,48 @@ function changeDates(mem, sub) {
     if (!f.start.value || !f.end.value) { err.textContent = 'Choose the dates.'; err.hidden = false; return; }
     if (f.end.value < f.start.value) { err.textContent = 'The end date is before the start date.'; err.hidden = false; return; }
     await busy(body.querySelector('#dt-save'), 'Saving…', async () => {
-      const { error } = await sb.from('subscriptions').update({ start_date: f.start.value, end_date: f.end.value }).eq('id', sub.id);
+      const upd = { start_date: f.start.value, end_date: f.end.value };
+      if (f.price) { upd.price = Math.max(0, Number(f.price.value || 0)); upd.admission_fee = Math.max(0, Number(f.adm.value || 0)); }
+      const { error } = await sb.from('subscriptions').update(upd).eq('id', sub.id);
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      toast(`Dates changed: ${fmtDay(f.start.value)} – ${fmtDay(f.end.value)}`, 'good'); openMember(mem.id);
+      toast('Membership updated', 'good'); openMember(mem.id);
+    });
+  });
+}
+
+// Administrator: correct a payment's amount or method (the change is written into the receipt's note)
+function editPayment(mem, p) {
+  if (!p) return;
+  const methods = ['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'];
+  const body = setModal(`Edit payment · receipt ${esc(p.receipt_no)}`, `
+    <form id="pe-form" class="form" novalidate>
+      <p class="muted" style="margin-top:0">${esc(mem.full_name)} · ${money(p.amount)} by ${METHOD_LABEL[p.method]} on ${new Date(p.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+      <div class="grid2">
+        <label>Amount (Rs)<input type="number" name="amount" min="1" step="1" value="${Number(p.amount)}" inputmode="numeric"></label>
+        <div><span class="lbl">Mode of payment</span><div class="chips tight">${methods.map(m => `<label class="chip"><input type="radio" name="method" value="${m}" ${m === p.method ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
+      </div>
+      <label>Reason <span class="muted small">(kept with the receipt)</span><input name="why" maxlength="120" placeholder="e.g. Typed 5000 instead of 500"></label>
+      <p class="muted small">What the member owes, Payments, statements and Analysis all update. A day already closed keeps its counted cash.</p>
+      <p class="error" id="pe-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="pe-back">Back</button><button class="btn btn-primary" id="pe-save">Save payment</button></div>
+    </form>`);
+  const f = body.querySelector('#pe-form');
+  body.querySelector('#pe-back').addEventListener('click', () => openMember(mem.id));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#pe-err'); err.hidden = true;
+    const amt = Number(f.amount.value || 0), method = f.querySelector('[name=method]:checked').value;
+    if (amt <= 0) { err.textContent = 'Enter the amount.'; err.hidden = false; return; }
+    if (amt === Number(p.amount) && method === p.method) return openMember(mem.id);
+    const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : ''].filter(Boolean).join(', ');
+    const note = [p.note, `Edited ${new Date().toLocaleDateString('en-GB')}: ${what}${f.why.value.trim() ? ` (${f.why.value.trim()})` : ''}`].filter(Boolean).join(' · ');
+    await busy(body.querySelector('#pe-save'), 'Saving…', async () => {
+      const upd = { amount: amt, method, note };
+      if (method !== p.method && method !== 'cash') { upd.verified_at = null; }
+      let { error } = await sb.from('payments').update(upd).eq('id', p.id);
+      if (error && /verified_at/i.test(error.message)) { delete upd.verified_at; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      toast(`Payment updated: ${what}`, 'good'); openMember(mem.id);
     });
   });
 }
