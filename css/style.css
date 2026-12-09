@@ -1265,3 +1265,26 @@ html[data-theme="light"] .nav-item.active { background: linear-gradient(90deg, r
 .name-warn[hidden] { display: none; }
 .name-warn .check { color: var(--muted); font-weight: 500; margin: 0; }
 .pill.tiny { font-size: .62rem; padding: .02rem .4rem; vertical-align: 2px; }
+
+/* ===== Menu scrolling: slim bar that shows on use, soft fades at the edges ===== */
+#nav { overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; scroll-padding: 1.2rem 0;
+  scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s;
+  --fade-top: 0px; --fade-bot: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bot)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bot)), transparent 100%); }
+#nav.can-up { --fade-top: 28px; }
+#nav.can-down { --fade-bot: 36px; }
+#nav:hover, #nav.scrolling { scrollbar-color: rgba(255, 230, 0, .35) transparent; }
+#nav::-webkit-scrollbar { width: 6px; }
+#nav::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+#nav::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; transition: background .3s; }
+#nav:hover::-webkit-scrollbar-thumb, #nav.scrolling::-webkit-scrollbar-thumb { background: rgba(255, 230, 0, .35); }
+#nav::-webkit-scrollbar-thumb:hover { background: rgba(255, 230, 0, .6); }
+html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="light"] #nav.scrolling::-webkit-scrollbar-thumb { background: rgba(160, 120, 0, .35); }
+/* "more below" hint */
+.nav-more { position: sticky; bottom: 0; align-self: center; display: grid; place-items: center; width: 30px; height: 20px; margin: -20px auto 0; border-radius: 99px;
+  color: var(--brand-text); opacity: 0; pointer-events: none; transition: opacity .25s; animation: nav-bob 1.6s ease-in-out infinite; }
+#nav.can-down .nav-more { opacity: .9; }
+@keyframes nav-bob { 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .nav-more { animation: none; } #nav { scroll-behavior: auto; } }
+.nav-group { grid-template-columns: minmax(0, 1fr); min-width: 0; } .nav-item { min-width: 0; } #nav { overflow-x: hidden; }

@@ -56,14 +56,33 @@ function renderNav(role) {
         ${navIcon(n.id)}<span class="nav-label">${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
       </a>`).join('')}</div>`;
   }).join('');
+  $('nav').insertAdjacentHTML('beforeend', '<span class="nav-more" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>');
+  navEdges();
   if (!$('nav').dataset.wired) {
     $('nav').dataset.wired = 1;
+    let t;
+    $('nav').addEventListener('scroll', () => { navEdges(); $('nav').classList.add('scrolling'); clearTimeout(t); t = setTimeout(() => $('nav').classList.remove('scrolling'), 900); }, { passive: true });
+    addEventListener('resize', navEdges);
     $('nav').addEventListener('click', e => {
       const a = e.target.closest('.nav-item');
       if (a && a.classList.contains('disabled')) { e.preventDefault(); return; }
       window.closeMenu?.();
     });
   }
+}
+
+// Fades at the top / bottom of the menu only when there is more to scroll to
+function navEdges() {
+  const n = $('nav'); if (!n) return;
+  n.classList.toggle('can-up', n.scrollTop > 4);
+  n.classList.toggle('can-down', n.scrollTop + n.clientHeight < n.scrollHeight - 4);
+}
+// Keep the current page's menu item in view
+function navShowActive() {
+  const a = document.querySelector('#nav .nav-item.active'), n = $('nav'); if (!a || !n) return;
+  const r = a.getBoundingClientRect(), nr = n.getBoundingClientRect();
+  if (r.top < nr.top + 20 || r.bottom > nr.bottom - 24) n.scrollTo({ top: a.offsetTop - n.clientHeight / 2 + a.offsetHeight / 2, behavior: 'smooth' });
+  setTimeout(navEdges, 350);
 }
 
 // ---------- Screens: #dashboard, #members, #plans, #staff, #settings ----------
@@ -77,6 +96,7 @@ async function route(force = false) {
   if (view === currentView && !force) return;
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
+  navShowActive();
   document.querySelectorAll('.home-logo').forEach(a => { a.classList.toggle('active', view === 'dashboard'); a.setAttribute('aria-current', view === 'dashboard' ? 'page' : 'false'); });
   $('page-title').textContent = VIEWS[view].title;
   document.title = `${VIEWS[view].title} · ${ME.gym?.name || 'Giants Gym'}`;
@@ -334,6 +354,7 @@ function wireMobileMenu() {
     $('menu-btn').setAttribute('aria-expanded', open);
     sb_.toggleAttribute('inert', innerWidth <= 860 && !open);
     if (!open) offTimer = setTimeout(() => { if (!isOpen()) shell.classList.remove('menu-on'); }, 520);
+    else setTimeout(navShowActive, 450);
   };
   $('menu-btn').addEventListener('click', () => setOpen(!isOpen()));
   scrim.addEventListener('click', () => setOpen(false));
