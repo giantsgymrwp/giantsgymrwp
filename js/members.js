@@ -147,6 +147,37 @@ async function loadMembers() {
   drawList();
 }
 
+// Edit details: the member's most recent scanned paper form / receipt beside the form, with zoom
+async function showLastScan(body, memberId) {
+  const box = body.querySelector('#ed-photo'); if (!box) return;
+  const { data } = await sb.from('paper_scans').select('id, image_path, kind, created_at').eq('member_id', memberId).order('created_at', { ascending: false }).limit(5);
+  if (!data?.length || !box.isConnected) return;
+  const urls = await Promise.all(data.map(x => sb.storage.from('paper-forms').createSignedUrl(x.image_path, 3600).then(r => r.data?.signedUrl || '', () => '')));
+  const list = data.map((x, i) => ({ ...x, url: urls[i] })).filter(x => x.url);
+  if (!list.length || !box.isConnected) return;
+  const label = x => `${x.kind === 'membership_form' ? 'Membership form' : 'Receipt'} · scanned ${fmtDay(String(x.created_at).slice(0, 10))}`;
+  const draw = i => {
+    const x = list[i];
+    box.innerHTML = `
+      <div class="ed-photo-head"><b>${i === 0 ? 'Last scanned' : 'Earlier scan'}</b> <span class="muted small">${label(x)}</span>
+        ${list.length > 1 ? `<span class="ed-photo-nav"><button type="button" class="btn btn-ghost sm" data-sp="${i + 1}" ${i + 1 >= list.length ? 'disabled' : ''}>Older</button><button type="button" class="btn btn-ghost sm" data-sp="${i - 1}" ${i === 0 ? 'disabled' : ''}>Newer</button></span>` : ''}</div>
+      <div class="zoom-frame" tabindex="0" aria-label="Scanned paper. Pinch, scroll or use the buttons to zoom; drag to move.">
+        <img src="${esc(x.url)}" alt="${label(x)}" draggable="false">
+        <div class="zoom-tools">
+          <button type="button" data-z="out" aria-label="Zoom out">−</button><span id="sc-zlevel">100%</span><button type="button" data-z="in" aria-label="Zoom in">+</button>
+          <button type="button" data-z="fit" aria-label="Fit the whole page">Fit</button><button type="button" data-z="hide" class="z-hide" aria-label="Make the photo smaller">▲</button>
+        </div>
+      </div>
+      <a class="muted small" href="${esc(x.url)}" target="_blank" rel="noopener">Open full size</a>`;
+    makeZoomable(box.querySelector('.zoom-frame'));
+    box.querySelectorAll('[data-sp]').forEach(b => b.addEventListener('click', () => draw(Number(b.dataset.sp))));
+  };
+  box.hidden = false;
+  body.querySelector('#ed-wrap').classList.add('with-photo');
+  $('modal')?.querySelector('.modal')?.classList.add('xwide');
+  draw(0);
+}
+
 // A name-only member is complete once they have a phone number and a plan
 async function maybeComplete(memberId) {
   const [{ data: m }, { count }] = await Promise.all([
@@ -1103,6 +1134,8 @@ function openEdit(mem) {
   if (ME.role !== 'owner') return toast('Only the administrator can change a member’s details after registering.', 'bad');
   const owner = true;
   const body = setModal(`Edit · ${esc(mem.full_name)}`, `
+    <div class="edit-wrap" id="ed-wrap">
+    <div class="scan-photo" id="ed-photo" hidden></div>
     <form id="ed-form" class="form" novalidate autocomplete="off">
       <h3 class="sub-h" style="margin-top:0">Member</h3>
       <div class="grid2">
@@ -1130,9 +1163,11 @@ function openEdit(mem) {
         <button type="button" class="btn btn-ghost" id="ed-back">Back</button>
         <button type="submit" class="btn btn-primary" id="ed-save">Save changes</button>
       </div>
-    </form>`);
+    </form>
+    </div>`);
   const form = body.querySelector('#ed-form');
   const fullNameOk = wireFullName(form, form.full_name);
+  showLastScan(body, mem.id);
   body.querySelector('#ed-back').addEventListener('click', () => openMember(mem.id));
   form.addEventListener('submit', async e => {
     e.preventDefault();

@@ -1288,3 +1288,12 @@ html[data-theme="light"] #nav:hover::-webkit-scrollbar-thumb, html[data-theme="l
 @keyframes nav-bob { 50% { transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .nav-more { animation: none; } #nav { scroll-behavior: auto; } }
 .nav-group { grid-template-columns: minmax(0, 1fr); min-width: 0; } .nav-item { min-width: 0; } #nav { overflow-x: hidden; }
+.edit-wrap.with-photo { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr); gap: 1.25rem; align-items: start; }
+.edit-wrap .scan-photo { gap: .45rem; }
+.edit-wrap .zoom-frame { height: 62vh; }
+.ed-photo-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.ed-photo-nav { margin-left: auto; display: flex; gap: .3rem; }
+@media (max-width: 860px) {
+  .edit-wrap.with-photo { grid-template-columns: 1fr; gap: .8rem; }
+  .edit-wrap .zoom-frame { height: 36vh; }
+}
