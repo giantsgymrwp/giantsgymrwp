@@ -288,13 +288,24 @@ function startNotifs() {
   const due = () => sb.rpc('notify_due').then(() => {}, () => {});
   due();
   clearInterval(NOTIF.timer);
-  NOTIF.timer = setInterval(() => { due(); loadNotifs(); }, 120000);   // also a safety net if live updates drop
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadNotifs(); });
+  NOTIF.timer = setInterval(() => { due(); loadNotifs(); checkMyAccess(); }, 120000);   // also a safety net if live updates drop
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadNotifs(); checkMyAccess(); } });
   try {
     if (sb.channel && !window.__notifCh) {
       window.__notifCh = sb.channel('gym-notifs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${ME.user.id}` }, () => loadNotifs()).subscribe();
     }
   } catch (_) {}
+}
+
+// A login switched off in Staff: sign them out
+async function checkMyAccess() {
+  if (!ME.staff || ME.role === 'owner') return;
+  const { data, error } = await sb.from('staff').select('active').eq('id', ME.user.id).maybeSingle();
+  if (error || (data && data.active)) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="notif-gate"><div class="ng-card"><h2>Access turned off</h2>
+    <p class="muted">Your login has been switched off by the administrator. Ask them if you think this is a mistake.</p>
+    <div class="ng-btns"><button class="btn btn-primary" onclick="logout()">OK</button></div></div></div>`);
+  setTimeout(() => logout(), 8000);
 }
 
 /* ---------- Settings → Notifications (administrator) ---------- */

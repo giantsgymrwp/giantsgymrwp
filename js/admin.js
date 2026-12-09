@@ -157,7 +157,9 @@ const LOGINS = {
               <span><strong>${esc(s.full_name)}</strong>${s.id === ME.user.id ? ' <span class="muted small">(you)</span>' : ''}<br>
               <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : ''}</span>
               <span class="muted small">${s.email ? ' · ' + esc(s.email) : ''}</span></span></span>
-            <span class="row-end">${s.active ? '' : '<span class="pill pill-red">Access off</span>'}
+            <span class="row-end">${canManage(s) ? `<label class="acc-switch" title="${s.active ? 'Turn off this login' : 'Turn this login back on'}">
+                <input type="checkbox" data-acc="${s.id}" ${s.active ? 'checked' : ''}><span class="track"></span><span class="acc-lbl">${s.active ? 'Access on' : 'Access off'}</span></label>`
+                : s.active ? '' : '<span class="pill pill-red">Access off</span>'}
               ${canManage(s) ? `<button class="btn btn-ghost sm" data-edit="${s.id}">Manage</button>` : ''}</span>
           </li>`).join('')}</ul>
         <p class="muted small">Managers run both sections at any time, give discounts, approve registrations, edit plans and fees, and manage receptionists and trainers.
@@ -165,6 +167,19 @@ const LOGINS = {
       </div>`;
     el.querySelector('#st-add').addEventListener('click', addStaffForm);
     el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => manageStaff(staff.find(s => s.id === b.dataset.edit))));
+    // Quick on/off: an "off" login can't open the app (they're signed out within a couple of minutes); their records stay
+    el.querySelectorAll('[data-acc]').forEach(cb => cb.addEventListener('change', async () => {
+      const s = staff.find(x => x.id === cb.dataset.acc), on = cb.checked;
+      if (!on && !confirm(`Turn off ${s.full_name}'s access? They won't be able to use the app until you turn it back on. Their records stay.`)) { cb.checked = true; return; }
+      cb.disabled = true;
+      const { error } = await sb.from('staff').update({ active: on }).eq('id', s.id);
+      cb.disabled = false;
+      if (error) { cb.checked = !on; return toast(errText(error), 'bad'); }
+      s.active = on;
+      const li = cb.closest('li'); li.classList.toggle('off', !on); li.querySelector('.acc-lbl').textContent = on ? 'Access on' : 'Access off';
+      toast(on ? `${s.full_name} can use the app again` : `${s.full_name}'s access is off`, on ? 'good' : '');
+      if (typeof STAFF_NAMES !== 'undefined') STAFF_NAMES = null;
+    }));
   },
 };
 const renderLogins = el => LOGINS.render(el);
