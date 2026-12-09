@@ -69,19 +69,25 @@ VIEWS.workouts = {
     if (error) { el.innerHTML = isWkSetupErr(error) ? WK_SETUP : `<p class="error">${esc(errText(error))}</p>`; return; }
     WK.plans = plans;
     const toReview = plans.filter(p => p.status === 'submitted');
-    wkBadge(owner ? toReview.length : plans.filter(p => p.status === 'changes' && p.created_by === ME.user.id).length);
-    const tabs = [...(owner ? [['review', `To approve${toReview.length ? ` <b class="tab-n">${toReview.length}</b>` : ''}`]] : []),
+    if (owner) { const r = await sb.from('pt_requests').select('id, member_id, trainer_id, note, created_at, members(full_name, member_code, section, pt_trainer)').eq('status', 'requested').order('created_at'); WK.reqs = r.error ? [] : r.data; }
+    wkBadge(owner ? toReview.length + (WK.reqs?.length || 0) : plans.filter(p => p.status === 'changes' && p.created_by === ME.user.id).length);
+    const nRev = toReview.length + (owner ? WK.reqs?.length || 0 : 0);
+    const tabs = [...(owner ? [['review', `To approve${nRev ? ` <b class="tab-n">${nRev}</b>` : ''}`]] : []),
       ['plans', owner ? 'All plans' : 'Plans'], ['members', 'PT members'], ['exercises', 'Exercises']];
     el.innerHTML = `
       <div class="wk-top">
-        <div class="seg wk-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-wt="${k}" aria-selected="${WK.tab === k}">${l}</button>`).join('')}</div>
+        <div class="seg seg-scroll wk-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-wt="${k}" aria-selected="${WK.tab === k}">${l}</button>`).join('')}</div>
         <button class="btn btn-primary" id="wk-new">+ New plan</button>
       </div>
       <div id="wk-body"></div>`;
     el.querySelectorAll('[data-wt]').forEach(b => b.addEventListener('click', () => { WK.tab = b.dataset.wt; route(true); }));
     $('wk-new').addEventListener('click', () => newPlanPicker());
     const body = $('wk-body');
-    if (WK.tab === 'review') drawPlanList(body, toReview, 'Nothing waiting for you. Plans trainers send appear here.');
+    if (WK.tab === 'review') {
+      body.innerHTML = '<div id="pt-req"></div><div id="wk-rev"></div>';
+      drawPlanList($('wk-rev'), toReview, WK.reqs?.length ? 'No plans waiting.' : 'Nothing waiting for you. Plans trainers send appear here.');
+      drawPtRequests($('pt-req'));
+    }
     else if (WK.tab === 'plans') drawPlansTab(body, plans);
     else if (WK.tab === 'members') await drawPtMembers(body);
     else await drawExercises(body);
@@ -97,8 +103,32 @@ async function wkBadgeRefresh() {
   if (!['owner', 'trainer', 'manager'].includes(ME.role)) return;
   let q = sb.from('workout_plans').select('id', { count: 'exact', head: true });
   q = ME.role === 'owner' ? q.eq('status', 'submitted') : q.eq('status', 'changes').eq('created_by', ME.user.id);
-  const { count, error } = await q;
-  if (!error) wkBadge(count || 0);
+  const [{ count, error }, r] = await Promise.all([q, ME.role === 'owner' ? sb.from('pt_requests').select('id', { count: 'exact', head: true }).eq('status', 'requested') : Promise.resolve({ count: 0 })]);
+  if (!error) wkBadge((count || 0) + (r.error ? 0 : r.count || 0));
+}
+
+// Administrator: trainers asking for members
+function drawPtRequests(box) {
+  const list = WK.reqs || [];
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<section class="panel pt-reqs"><h2>Personal training requests <span class="muted">${list.length}</span></h2>
+    <ul class="hr-list">${list.map(r => { const plan = (WK.plans || []).find(p => p.member_id === r.member_id && p.created_by === r.trainer_id && p.status !== 'archived'); return `<li>
+      <span><b>${esc(r.members?.full_name || 'Member')}</b> <span class="muted small">${esc(r.members?.member_code || '')} · ${SECTION_LABEL[r.members?.section] || ''}</span><br>
+        <span class="small">${esc(realName(r.trainer_id) || 'Trainer')} asks${r.members?.pt_trainer && r.members.pt_trainer !== r.trainer_id ? ` <span class="muted">(now with ${esc(realName(r.members.pt_trainer))})</span>` : ''}${r.note ? ` · “${esc(r.note)}”` : ''}</span>
+        ${plan ? `<br><span class="muted small">Plan: ${esc(plan.name)} · ${WK_STATUS[plan.status][0]}</span>` : ''}</span>
+      <span class="muted small">${notifAgoSafe(r.created_at)}</span>
+      <span class="btn-row">${plan ? `<button class="btn btn-ghost sm" data-plan="${plan.id}">Plan</button>` : ''}<button class="btn btn-ghost sm danger" data-ptr="${r.id}:0">Decline</button><button class="btn btn-primary sm" data-ptr="${r.id}:1">Approve</button></span>
+    </li>`; }).join('')}</ul>
+    <p class="muted small">Approving puts the member on personal training with that trainer. Approving their plan does this too.</p></section>`;
+  box.querySelectorAll('[data-plan]').forEach(b => b.addEventListener('click', () => openPlan(b.dataset.plan)));
+  box.querySelectorAll('[data-ptr]').forEach(b => b.addEventListener('click', () => busy(b, '…', async () => {
+    const [id, ok] = b.dataset.ptr.split(':');
+    let note = null;
+    if (ok === '0') { note = prompt('Reason (optional, the trainer sees it):') ; if (note === null) return; }
+    const { error } = await sb.rpc('pt_decide', { p_id: id, p_approve: ok === '1', p_note: note || null });
+    if (error) return toast(errText(error), 'bad');
+    toast(ok === '1' ? 'Personal training approved' : 'Request declined', ok === '1' ? 'good' : ''); route(true);
+  })));
 }
 
 function drawPlansTab(body, plans) {
@@ -274,6 +304,7 @@ async function createFromTemplate(m, tplId, level, goal) {
   const days = t ? t.days.slice(0, 7) : [['Day 1', []]];
   const row = { member_id: m.id, name: t ? t.name : 'Workout plan', goal, level, split: t?.split || null, days_per_week: t?.perWeek || 3, weeks: 8,
     day_names: days.map(d => d[0]), notes: t?.note || null, start_date: todayISO(), trainer_id: m.pt_trainer || (ME.role === 'trainer' ? ME.user.id : null), active: false };
+  if (ME.role === 'trainer') row.trainer_id = ME.user.id;
   const { data: plan, error } = await sb.from('workout_plans').insert(row).select().single();
   if (error) { toast(isWkSetupErr(error) ? 'Run 027_workout_plans.sql in Supabase first.' : /row-level|policy/i.test(error.message) ? 'You can only make plans for personal-training members of your section.' : errText(error), 'bad'); return null; }
   const items = [];
@@ -299,6 +330,14 @@ async function drawPlanEditor(el, id) {
   if (error || !p) { WK.editing = null; el.innerHTML = error && isWkSetupErr(error) ? WK_SETUP : '<div class="empty-big"><strong>Plan not found</strong></div>'; return; }
   await Promise.all([loadExercises(), staffNames().catch(() => {})]);
   const owner = ME.role === 'owner';
+  if (ME.role === 'trainer' && p.status === 'submitted') {
+    el.innerHTML = `<div class="wk-ed"><div class="wk-ed-head"><button class="btn btn-ghost sm" id="wk-back">← Plans</button>
+        <div class="wk-ed-title"><h2>${esc(p.members?.full_name || 'Member')} <span class="pill pill-yellow">Waiting for approval</span></h2>
+        <span class="muted small">${esc(p.name)} · version ${p.version} · sent ${p.submitted_at ? fmtDay(p.submitted_at.slice(0, 10)) : ''}</span></div></div>
+      <div class="panel narrow wk-locked"><h2>With the administrator</h2><p class="muted">You can see this plan again once it’s approved, or if it’s sent back to you for changes.</p></div></div>`;
+    $('wk-back').addEventListener('click', () => { WK.editing = null; route(true); });
+    return;
+  }
   const editable = ['draft', 'changes'].includes(p.status) || (owner && p.status === 'submitted');
   const S = { p, days: (p.day_names?.length ? p.day_names : ['Day 1']).map((n, i) => ({ name: n, items: (items || []).filter(x => x.day_number === i + 1) })), day: 0, dirty: false };
   if (!S.days.length) S.days = [{ name: 'Day 1', items: [] }];
@@ -447,14 +486,13 @@ function drawPlanActions(p, editable) {
   const btns = [];
   if (editable) btns.push('<button class="btn btn-ghost" id="wa-save">Save draft</button>');
   if (['draft', 'changes'].includes(p.status) && !owner) btns.push('<button class="btn btn-primary" id="wa-send">Send for approval</button>');
-  if (p.status === 'submitted' && !owner) btns.push('<button class="btn btn-ghost" id="wa-back">Take back to change</button>');
   if (owner && ['draft', 'changes', 'submitted'].includes(p.status)) {
     if (p.status === 'submitted') btns.push('<button class="btn btn-ghost danger" id="wa-return">Send back</button>');
     btns.push('<button class="btn btn-primary" id="wa-approve">Approve</button>');
   }
   if (p.status === 'approved') btns.push('<button class="btn btn-primary" id="wa-pdf">Download / print PDF</button>', p.members?.phone ? '<button class="btn btn-ghost wa" id="wa-wa">WhatsApp</button>' : '', '<button class="btn btn-ghost" id="wa-ver">Make changes (new version)</button>');
   if ((owner || mine) && ['draft', 'changes'].includes(p.status)) btns.push('<button class="btn btn-ghost danger" id="wa-del">Delete draft</button>');
-  box.innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the administrator. You can take it back if you need to change something.</p>' : ''}
+  box.innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the administrator.</p>' : ''}
     ${['draft', 'changes'].includes(p.status) && !owner ? '<p class="muted small">Drafts can’t be printed, downloaded or shared. Send it for approval; once approved you can give it to the member.</p>' : ''}
     <div class="btn-row wrap end">${btns.join('')}</div>`;
   $('wa-save')?.addEventListener('click', e => busy(e.currentTarget, 'Saving…', async () => { if (await savePlan()) toast('Draft saved', 'good'); }));
@@ -493,7 +531,7 @@ function reviewForm(p, approve) {
     <form id="rv-form" class="form" novalidate>
       <p class="muted" style="margin-top:0">${esc(p.members?.full_name || '')} · ${esc(p.name)}${p.version > 1 ? ' · version ' + p.version : ''}</p>
       <label>${approve ? 'Note <span class="muted small">(optional, shown on the plan)</span>' : 'What needs changing *'}<textarea name="note" rows="3" maxlength="400" placeholder="${approve ? 'e.g. Keep RPE at 6 for the first two weeks' : 'e.g. Swap back squat for goblet squat (knee); add a warm-up'}"></textarea></label>
-      ${approve ? '<p class="muted small">Approving locks the plan and replaces the member’s current plan. The trainer can then print or share it.</p>' : ''}
+      ${approve ? `<p class="muted small">Approving locks the plan and replaces the member’s current plan. The trainer can then print or share it.${(WK.reqs || []).some(r => r.member_id === p.member_id && r.trainer_id === p.created_by) ? ` <b>It also puts ${esc(p.members?.full_name || 'the member')} on personal training with ${esc(realName(p.created_by) || 'the trainer')}.</b>` : ''}</p>` : ''}
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn ${approve ? 'btn-primary' : 'btn-ghost danger'}" id="rv-go">${approve ? 'Approve' : 'Send back'}</button></div>
     </form>` });
   body.querySelector('#rv-form').addEventListener('submit', async e => {

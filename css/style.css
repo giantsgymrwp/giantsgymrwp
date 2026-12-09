@@ -1518,3 +1518,17 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .cal-key i.off { border: 1px solid var(--border); }
 .cal-key i.late-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffcf33; }
 .hr-cal-panel .panel-head { flex-wrap: nowrap; gap: .5rem; } .hr-cal-nav b { white-space: nowrap; }
+/* Trainer: ask for a member */
+.tr-find { margin-bottom: 1rem; }
+.tr-find h2 { margin-top: 0; }
+.tr-find input[type=search] { width: 100%; max-width: 420px; }
+.tr-found { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.tr-found li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .55rem .7rem; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.tr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: .8rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.pt-reqs { margin-bottom: 1rem; }
+.pt-reqs h2 { margin-top: 0; }
+.pt-reqs .hr-list li { grid-template-columns: minmax(0, 1fr) auto; }
+.pt-reqs .hr-list li > .btn-row { grid-column: 1 / -1; grid-row: 3; justify-content: flex-end; margin: .3rem 0 0; }
+.wk-locked { margin-top: .5rem; }
+.pt-reqs .hr-list li > .muted.small:nth-child(2) { grid-column: 2; grid-row: 1; align-self: start; }
+.wk-tabs button { white-space: nowrap; }

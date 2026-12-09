@@ -20,10 +20,17 @@ async function renderTrainees(el) {
   try { list = await myTrainees(); } catch (e) { el.innerHTML = /my_trainees|function|schema cache/i.test(e.message || '') ? TR_SETUP : `<p class="error">${esc(errText(e))}</p>`; return; }
   TR.list = list;
   el.innerHTML = `
+    <section class="panel tr-find">
+      <h2>Ask for a member</h2>
+      <p class="muted small">Search members of your section and ask for them to be put on personal training with you. You can start their workout plan straight away; the administrator approves both.</p>
+      <input type="search" id="tr-find" placeholder="Type a name or member no." autocomplete="off">
+      <div id="tr-found"></div>
+    </section>
     <div class="tr-head"><div><h2 style="margin:0">My members <span class="muted">${list.length}</span></h2>
-      <p class="muted small" style="margin:.2rem 0 0">Members the administrator has given you for personal training.</p></div>
+      <p class="muted small" style="margin:.2rem 0 0">Members given to you for personal training, and the ones you’ve asked for.</p></div>
       ${list.length > 6 ? '<input type="search" id="tr-q" placeholder="Search my members">' : ''}</div>
     <div id="tr-list"></div>`;
+  $('tr-find').addEventListener('input', debounce(() => trFind(), 250));
   const draw = () => {
     const q = TR.q.toLowerCase();
     const rows = list.filter(m => !q || m.full_name.toLowerCase().includes(q) || (m.member_code || '').toLowerCase().includes(q));
@@ -33,7 +40,7 @@ async function renderTrainees(el) {
         <span class="wk-main"><strong>${esc(m.full_name)}</strong>
           <span class="muted small">${esc(m.member_code || '')} · ${SECTION_LABEL[m.section] || ''}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>
           <span class="muted small">${m.plan ? `Workout plan: <span class="${WK_STATUS[m.plan.status][1]} tiny">${WK_STATUS[m.plan.status][0]}</span>` : 'No workout plan yet'}</span></span>
-        ${statusPill(m.status, m.days_left)}
+        ${m.requested ? '<span class="pill pill-yellow">Asked · waiting for approval</span>' : statusPill(m.status, m.days_left)}
       </button>`).join('')}</div>`
       : `<div class="empty-big"><strong>${list.length ? 'No member matches' : 'No members given to you yet'}</strong>${list.length ? '' : '<span class="muted">The administrator assigns members to you under Personal training.</span>'}</div>`;
     $('tr-list').querySelectorAll('[data-tm]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.tm)));
@@ -59,6 +66,7 @@ async function openTrainee(id) {
   const wa = m.phone && typeof waNumber === 'function' && waNumber(m.phone) ? `https://wa.me/${waNumber(m.phone)}` : null;
   const body = openModal({ title: esc(m.full_name), body: `
     <div class="tr-detail">
+      ${m.requested ? '<div class="hint small">You’ve asked for this member. You can make their workout plan now; the administrator approves the request and the plan together.</div>' : ''}
       <div class="hr-facts">
         <div><span>Member no.</span><b>${esc(m.member_code || '—')}</b></div><div><span>Section</span><b>${SECTION_LABEL[m.section] || '—'}</b></div>
         <div><span>Phone</span><b>${esc(m.phone || '—')}</b></div><div><span>Age</span><b>${age ?? '—'}</b></div>
@@ -81,9 +89,16 @@ async function openTrainee(id) {
         ${m.plan ? `<button class="btn btn-primary" id="tr-plan">Open workout plan</button>` : `<button class="btn btn-primary" id="tr-new">Make a workout plan</button>`}
         ${wa ? `<a class="btn btn-ghost wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
         ${m.phone ? `<a class="btn btn-ghost" href="tel:${esc(m.phone)}">Call</a>` : ''}
+        ${m.requested ? '<button class="btn btn-ghost danger" id="tr-withdraw">Withdraw request</button>' : ''}
       </div>
     </div>` });
   body.querySelector('#tr-plan')?.addEventListener('click', () => { closeModal(); openPlan(m.plan.id); });
+  body.querySelector('#tr-withdraw')?.addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Withdraw?')) return;
+    const { error } = await sb.from('pt_requests').update({ status: 'withdrawn' }).eq('member_id', m.member_id).eq('trainer_id', ME.user.id).eq('status', 'requested');
+    if (error) return toast(errText(error), 'bad');
+    closeModal(); toast('Request withdrawn'); TR.list = null; route(true);
+  });
   body.querySelector('#tr-new')?.addEventListener('click', () => templatePicker({ id: m.member_id, full_name: m.full_name, section: m.section, pt_active: true, pt_trainer: ME.user.id }));
 }
 
@@ -120,4 +135,36 @@ async function renderTrainerDashboard() {
     </div>`;
   stagger($('content')); animateCounts($('content'));
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
+}
+
+// Search members of my section and ask for them
+async function trFind() {
+  const q = $('tr-find').value.trim(), box = $('tr-found');
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  const { data, error } = await sb.rpc('pt_search', { q });
+  if (error) { box.innerHTML = `<p class="small error">${/pt_search|function|schema cache/i.test(error.message) ? 'Ask the administrator to run 030_pt_requests.sql in Supabase.' : esc(errText(error))}</p>`; return; }
+  box.innerHTML = data.length ? `<ul class="tr-found">${data.map(m => `<li>
+      <span><span class="sec-dot sec-${m.section}"></span> <b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}</span>
+        ${m.has_trainer ? '<span class="muted small"> · has another trainer</span>' : ''}</span>
+      ${m.mine ? '<span class="pill pill-green">Yours</span>' : m.requested ? '<span class="pill pill-yellow">Asked</span>'
+        : `<button class="btn btn-primary sm" data-ask="${m.member_id}">Ask for personal training</button>`}
+    </li>`).join('')}</ul>` : '<p class="muted small">No member found in your section.</p>';
+  box.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => trAsk(data.find(x => x.member_id === b.dataset.ask))));
+}
+function trAsk(m) {
+  const body = openModal({ title: `Ask for ${esc(m.full_name)}`, body: `
+    <form id="ask-form" class="form" novalidate>
+      <p class="muted" style="margin-top:0">The administrator gets your request. Meanwhile you can make their workout plan and send it for approval.</p>
+      ${m.has_trainer ? '<p class="hint small">This member already has another trainer. If approved, they move to you.</p>' : ''}
+      <label>Note <span class="muted small">(optional)</span><textarea name="note" rows="2" maxlength="300" placeholder="e.g. Wants fat loss, spoke to me at the gym"></textarea></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ask-go">Send request</button></div>
+    </form>` });
+  body.querySelector('#ask-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    await busy($('ask-go'), 'Sending…', async () => {
+      const { error } = await sb.from('pt_requests').insert({ member_id: m.member_id, note: e.target.note.value.trim() || null });
+      if (error) return toast(/duplicate|unique/i.test(error.message) ? 'You’ve already asked for this member.' : errText(error), 'bad');
+      closeModal(); toast(`Request sent for ${m.full_name}`, 'good'); TR.list = null; route(true);
+    });
+  });
 }
