@@ -1164,3 +1164,8 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 }
 .inv-group + .inv-group { margin-top: .6rem; }
 .mem-danger { border-top: 1px dashed var(--border); padding-top: .8rem; margin-top: .4rem; }
+.waive-box { margin-top: .7rem; display: grid; gap: .5rem; }
+.waive-switch { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; }
+.waive-more { display: grid; gap: .4rem; }
+.waive-more p { margin: 0; }
+.waiver-bar { border-color: rgba(255, 230, 0, .45); }

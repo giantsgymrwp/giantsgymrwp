@@ -236,6 +236,7 @@ async function showScanForm({ img, parsed, scan = null }) {
             <label>Start date ${flag('date')}<input name="start" type="date" value="${esc(v('date') || todayISO())}" class="f-${F.date?.flag || 'missing'}"></label>
             ${boss ? `<div class="grid2 tight"><label>Plan fee<input name="price" type="number" min="0" step="1"></label>
               <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${Number(ME.gymRow?.admission_fee || 0)}"></label></div>` : ''}
+            ${waiveAdmHTML(Number(ME.gymRow?.admission_fee || 0))}
           </div>
           <div class="fees" id="fees"></div>
         </div>
@@ -315,7 +316,7 @@ async function showScanForm({ img, parsed, scan = null }) {
     const em = f.emergency.value.trim(), emNum = /\d{7}/.test(em);
     await busy(body.querySelector('#sc-save'), 'Saving…', async () => {
       const pl = (MEM.plans || []).find(p => p.id === plan), price = Number(f.price?.value || pl?.price || 0);
-      const total = price - Math.min(formDiscount(form), price) + (Number(f.admission?.value ?? ME.gymRow?.admission_fee) || 0);
+      const total = price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(f.admission?.value ?? ME.gymRow?.admission_fee) || 0));
       const { data, error } = await rpcFees('register_member', {
         ...(plan ? feeArgs(form, total) : {}),
         p_full_name: titleCase(f.full_name.value.trim()), p_phone: f.phone.value.trim(),
@@ -324,10 +325,12 @@ async function showScanForm({ img, parsed, scan = null }) {
         p_emergency_name: emNum ? null : (em || null), p_emergency_phone: emNum ? em : null,
         p_notes: [f.notes.value.trim(), f.form_no.value.trim() ? `Paper ${parsed.kind === 'membership_form' ? 'form' : 'receipt'} no. ${f.form_no.value.trim()}` : ''].filter(Boolean).join(' · ') || null,
         p_plan: plan, p_start: f.start?.value || null,
-        p_price: boss && f.price ? Number(f.price.value) : null, p_admission: boss && f.admission ? Number(f.admission.value) : null,
+        p_price: boss && f.price ? Number(f.price.value) : null, p_admission: boss && f.admission && !f.admission.disabled ? Number(f.admission.value) : null,
+        ...(waiveOn(form) ? { p_waive_admission: true } : {}),
         p_amount: f.amount ? Number(f.amount.value || 0) : 0, p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
       });
       if (error) return fail(errText(error));
+      if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
       const extra = { father_name: titleCase(f.father_name.value.trim()) || null, cnic: f.cnic.value.trim() || null, address: f.address.value.trim() || null };
       if (extra.father_name || extra.cnic || extra.address) {
         const { error: e2 } = await sb.from('members').update(extra).eq('id', data.member_id);

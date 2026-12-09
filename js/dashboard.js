@@ -108,7 +108,7 @@ async function renderStaffDashboard() {
   const lmISO = lm0.toLocaleDateString('en-CA'), lmEndISO = lmEnd.toLocaleDateString('en-CA'), m0ISO = m0.toLocaleDateString('en-CA');
   const safe = p => p.then(x => x, () => ({ data: null, count: 0, error: true }));
 
-  const [st, plansN, pays, checkins, scans, leave, duty, inv] = await Promise.all([
+  const [st, plansN, pays, checkins, scans, leave, duty, inv, waivers] = await Promise.all([
     safe(sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, end_date, plan_name, balance, join_date').limit(5000)),
     countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
     canSeeMoney ? safe(sb.from('payments').select('amount, paid_at').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
@@ -117,6 +117,7 @@ async function renderStaffDashboard() {
     boss ? safe(sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : Promise.resolve({ count: 0 }),
     safe(sb.rpc('staff_on_duty')),
     inventoryAttention().catch(() => []),
+    ME.role === 'owner' ? safe(sb.from('admission_waivers').select('id', { count: 'exact', head: true }).eq('status', 'requested')) : Promise.resolve({ count: 0 }),
   ]);
   if ($('content').dataset.view !== 'dashboard') return;
 
@@ -157,6 +158,7 @@ async function renderStaffDashboard() {
 
   // Things someone should act on
   const att = [];
+  if (waivers?.count) att.push([`${waivers.count} admission fee switch-off${waivers.count === 1 ? '' : 's'} to approve`, '#dashboard', 'event.preventDefault();openWaivers()']);
   if (boss && pending.length) att.push([`${pending.length} new registration${pending.length === 1 ? '' : 's'} awaiting approval`, '#members', "MEM.filter='pending'"]);
   if (boss && scans.count) att.push([`${scans.count} paper form${scans.count === 1 ? '' : 's'} sent to you to check`, '#members', 'setTimeout(openScanQueue, 400)']);
   if (boss && leave.count) att.push([`${leave.count} staff leave request${leave.count === 1 ? '' : 's'}`, '#staff', "TEAM.tab='leave'"]);

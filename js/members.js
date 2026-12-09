@@ -145,6 +145,7 @@ async function openMember(id) {
     sb.from('payments').select('*').eq('member_id', id).order('paid_at', { ascending: false }).limit(50),
     sb.from('whatsapp_messages').select('sent_at').eq('member_id', id).ilike('body', '%chat.whatsapp.com%').order('sent_at', { ascending: false }).limit(1),
   ]);
+  const { data: waiver } = await sb.from('admission_waivers').select('*').eq('member_id', id).eq('status', 'requested').limit(1).maybeSingle();
   const invitedAt = inv?.data?.[0]?.sent_at;
   if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
   const mem = m.data, s = st.data || {}, owner = isOwner();
@@ -166,6 +167,11 @@ async function openMember(id) {
         <span class="btn-row"><button class="btn btn-primary" id="m-approve">Approve</button><button class="btn btn-ghost" id="m-reject">Reject</button></span>
       </div>` : ''}
 
+    ${waiver ? `<div class="approve-bar waiver-bar">
+        <span><strong>Admission fee switch-off asked</strong> · ${money(waiver.amount)}${waiver.reason ? ` · “${esc(waiver.reason)}”` : ''}<br>
+          <span class="muted small">by ${esc((STAFF_NAMES || {})[waiver.requested_by] || 'staff')}, ${new Date(waiver.requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Until approved it stays in what they owe.</span></span>
+        ${ME.role === 'owner' ? `<span class="btn-row"><button class="btn btn-primary" data-waive="${waiver.id}:1">Switch it off</button><button class="btn btn-ghost" data-waive="${waiver.id}:0">Keep the fee</button></span>` : ''}
+      </div>` : ''}
     ${canWrite() && mem.registration_status !== 'rejected' ? `
     <div class="btn-row wrap">
       <button class="btn btn-primary" id="m-renew">${s.subscription_id ? 'Renew / new plan' : 'Add a plan'}</button>
@@ -228,6 +234,7 @@ async function openMember(id) {
   };
   body.querySelector('#m-remove')?.addEventListener('click', e => setActive(false, e.currentTarget));
   body.querySelector('#m-delete')?.addEventListener('click', () => deleteMemberForm(mem));
+  body.querySelectorAll('[data-waive]').forEach(b => b.addEventListener('click', () => decideWaiver(b, () => openMember(mem.id))));
   body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
 }
 
@@ -340,6 +347,11 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     const d = form.querySelector('.due-by'); if (d) d.hidden = !part;
     update();
   });
+  get('waive_adm')?.addEventListener('change', e => {
+    const more = form.querySelector('.waive-more'); if (more) { more.hidden = !e.target.checked; if (e.target.checked) form.elements.waive_reason?.focus(); }
+    const a = get('admission'); if (a && owner && ME.role === 'owner') { a.disabled = e.target.checked; }
+    update();
+  });
   form.querySelectorAll('[name=disc]').forEach(r => r.addEventListener('change', () => {
     const o = get('disc_other'); if (o) { o.hidden = r.value !== 'other' || !r.checked; if (!o.hidden) o.focus(); }
   }));
@@ -353,19 +365,25 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     else if (get('price') && (!get('price').dataset.touched)) get('price').value = plan.price;
     const price = Number(get('price')?.value || plan.price);
     const disc = Math.min(formDiscount(form), price);
-    const adm = Number(get('admission')?.value ?? admission) || 0;
-    const total = price - disc + adm; curTotal = total;
+    const admFull = Number(get('admission')?.value ?? admission) || 0;
+    const waive = waiveOn(form), admin = ME.role === 'owner';
+    const adm = waive && admin ? 0 : admFull;              // administrator: off straight away
+    const pendingAdm = waive && !admin ? admFull : 0;      // others: stays owed until approved
+    const total = price - disc + adm; curTotal = total - pendingAdm;
     out.innerHTML = `
       <div class="fee-row"><span>Ends</span><b>${fmtDay(planEnd(plan, start))}</b></div>
       <div class="fee-row"><span>Plan fee</span><b>${money(price)}</b></div>
       ${disc ? `<div class="fee-row disc"><span>Discount</span><b>− ${money(disc)}</b></div>` : ''}
-      ${adm ? `<div class="fee-row"><span>Admission fee</span><b>${money(adm)}</b></div>` : ''}
+      ${pendingAdm ? `<div class="fee-row"><span>Admission fee <span class="muted small">(switch-off asked)</span></span><b>${money(pendingAdm)}</b></div>`
+        : waive && admFull ? `<div class="fee-row disc"><span>Admission fee</span><b><s>${money(admFull)}</s> Off</b></div>`
+        : adm ? `<div class="fee-row"><span>Admission fee</span><b>${money(adm)}</b></div>` : ''}
       <div class="fee-row total"><span>Total</span><b>${money(total)}</b></div>`;
-    if (!part && get('amount')) get('amount').value = total;
+    if (!part && get('amount')) get('amount').value = total - pendingAdm;
     const paid = Number(get('amount')?.value || 0);
+    const left = total - paid - pendingAdm;
     form.querySelector('#bal-line').innerHTML = paid > total ? `<span class="due">More than the total. Check the amount.</span>`
-      : paid < total ? `Paying ${money(paid)} now · <b class="due">${money(total - paid)} left to pay</b>${part && get('due_by')?.value ? ` by ${fmtDay(get('due_by').value)}` : ''}`
-      : '✓ Paid in full';
+      : (left > 0 ? `Paying ${money(paid)} now · <b class="due">${money(left)} left to pay</b>${part && get('due_by')?.value ? ` by ${fmtDay(get('due_by').value)}` : ''}` : '✓ Paid in full')
+        + (pendingAdm ? `<br><span class="muted small">+ ${money(pendingAdm)} admission fee waits for the administrator’s OK</span>` : '');
   }
   form.addEventListener('change', update);
   form.addEventListener('input', e => { if (['price', 'admission', 'disc_other', 'due_by'].includes(e.target.name)) { if (e.target.name !== 'due_by' && e.target.name !== 'disc_other') e.target.dataset.touched = 1; update(); } });
@@ -373,11 +391,60 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
   return update;
 }
 
+// Administrator: approve / decline an admission fee switch-off
+async function decideWaiver(btn, after) {
+  const [id, ok] = btn.dataset.waive.split(':');
+  await busy(btn, '…', async () => {
+    const { error } = await sb.rpc('decide_waiver', { p_id: id, p_approve: ok === '1', p_note: null });
+    if (error) return toast(errText(error), 'bad');
+    toast(ok === '1' ? 'Admission fee switched off' : 'Admission fee kept', 'good'); after?.();
+  });
+}
+async function openWaivers() {
+  const body = openModal({ title: 'Admission fee switch-offs', body: '<div class="charging"><span></span></div>', onClose: () => { if (currentView === 'dashboard') route(true); } });
+  await staffNames().catch(() => {});
+  const { data, error } = await sb.from('admission_waivers').select('*, members(full_name, member_code, section)').eq('status', 'requested').order('requested_at');
+  if (error) return setModal('Admission fee switch-offs', `<p class="error">${esc(errText(error))}</p>`);
+  const b = setModal('Admission fee switch-offs', data.length ? `<div class="cx-list">${data.map(w => `
+    <article class="cx-card requested">
+      <div class="cx-top"><b>${esc(w.members?.full_name || '')} <span class="muted small">${esc(w.members?.member_code || '')} · ${SECTION_LABEL[w.section] || ''}</span></b><b>${money(w.amount)}</b></div>
+      ${w.reason ? `<p class="cx-reason">“${esc(w.reason)}”</p>` : ''}
+      <p class="muted small">Asked by ${esc(STAFF_NAMES?.[w.requested_by] || 'staff')}, ${new Date(w.requested_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+      <div class="btn-row"><button class="btn btn-primary sm" data-waive="${w.id}:1">Switch it off</button><button class="btn btn-ghost sm" data-waive="${w.id}:0">Keep the fee</button><button class="btn btn-ghost sm" data-openm="${w.member_id}">Open member</button></div>
+    </article>`).join('')}</div>` : '<p class="empty">Nothing waiting.</p>');
+  b.querySelectorAll('[data-waive]').forEach(x => x.addEventListener('click', () => decideWaiver(x, openWaivers)));
+  b.querySelectorAll('[data-openm]').forEach(x => x.addEventListener('click', () => openMember(x.dataset.openm)));
+}
+
+// "No admission fee" switch for the registration forms
+function waiveAdmHTML(admission) {
+  if (!admission) return '';
+  const admin = ME.role === 'owner';
+  return `<div class="waive-box">
+    <label class="switch waive-switch"><input type="checkbox" name="waive_adm"><span class="track"></span>
+      <span>No admission fee <span class="muted small">(${money(admission)})</span></span></label>
+    ${admin ? '' : `<div class="waive-more" hidden>
+      <p class="muted small">The administrator has to approve this. Until then the ${money(admission)} stays owed; once approved it is removed.</p>
+      <label>Why? <span class="muted small">(helps the administrator decide)</span><input name="waive_reason" maxlength="160" placeholder="e.g. Old member coming back, family of a member, offer"></label>
+    </div>`}
+  </div>`;
+}
+const waiveOn = form => !!form.elements.waive_adm?.checked;
+// After registering: send the reason with the request
+async function sendWaiverReason(memberId, reason) {
+  if (!reason) return;
+  const { data } = await sb.from('admission_waivers').select('id').eq('member_id', memberId).eq('status', 'requested').limit(1).maybeSingle();
+  if (data) await sb.rpc('waiver_reason', { p_id: data.id, p_reason: reason });
+}
+
 // Call register / renew; works before 014_part_payment_discount.sql is run (without discount and pay-by date)
 async function rpcFees(name, args) {
   let r = await sb.rpc(name, args);
+  if (r.error && /function|p_waive|schema cache/i.test(r.error.message) && args.p_waive_admission) {
+    return { error: { message: 'To switch off the admission fee, run 020_admission_waiver.sql in Supabase first.' } };
+  }
   if (r.error && /function|p_discount|p_due_by|schema cache/i.test(r.error.message) && (args.p_discount != null || args.p_due_by != null)) {
-    const { p_discount, p_due_by, ...rest } = args;
+    const { p_discount, p_due_by, p_waive_admission, ...rest } = args;
     if (p_discount) return { error: { message: 'To give discounts here, run 014_part_payment_discount.sql in Supabase first.' } };
     r = await sb.rpc(name, rest);
   }
@@ -438,6 +505,7 @@ async function openRegistration() {
           ${owner ? `<div class="grid2 tight">
             <label>Plan fee<input name="price" type="number" min="0" step="1"></label>
             <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${admission}"></label></div>` : ''}
+          ${waiveAdmHTML(admission)}
         </div>
         <div class="fees" id="fees"></div>
       </div>
@@ -458,7 +526,7 @@ async function openRegistration() {
   const regTotal = () => {
     const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value); if (!pl) return 0;
     const price = Number(form.elements.price?.value || pl.price);
-    return price - Math.min(formDiscount(form), price) + (Number(form.elements.admission?.value ?? admission) || 0);
+    return price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(form.elements.admission?.value ?? admission) || 0));
   };
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
 
@@ -521,14 +589,16 @@ async function openRegistration() {
         p_injuries: f.injuries.value || null, p_medications: f.meds.value || null,
         p_plan: plan, p_start: f.start?.value || null,
         p_price: owner && f.price ? Number(f.price.value) : null,
-        p_admission: owner && f.admission ? Number(f.admission.value) : null,
+        p_admission: owner && f.admission && !f.admission.disabled ? Number(f.admission.value) : null,
         p_amount: f.amount ? Number(f.amount.value || 0) : 0,
+        ...(waiveOn(form) ? { p_waive_admission: true } : {}),
         p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
       };
       if (plan) Object.assign(args, feeArgs(form, regTotal()));
       if (args.p_amount > regTotal() && plan) return fail('The amount received is more than the total.');
       const { data, error } = await rpcFees('register_member', args);
       if (error) return fail(errText(error));
+      if (data.waiver === 'requested') await sendWaiverReason(data.member_id, f.waive_reason?.value.trim());
       showReceipt({ ...data, kind: 'register' }, 'Member registered', args.p_phone);
     });
   });
