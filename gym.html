@@ -47,7 +47,7 @@ a{color:inherit}
 .sec .t{display:flex;align-items:center;gap:7px;font-weight:800;font-size:.9rem}
 .sec .t::before{content:"";width:9px;height:9px;border-radius:50%;background:#4f8cff}
 .sec.ladies .t::before{background:#ff6fa8}
-.sec b{display:block;font-size:1.15rem;margin-top:4px;letter-spacing:.01em}
+.sec b{display:block;font-size:1.1rem;margin-top:4px;letter-spacing:.01em}.sec b + b{margin-top:2px}
 .sec small{display:block;color:var(--soft);font-size:.78rem;margin-top:2px}
 .sec .st{display:inline-block;margin-top:6px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(53,201,114,.15);color:var(--green)}
 .sec .st.x{background:rgba(255,97,97,.12);color:var(--red)}
@@ -138,14 +138,14 @@ const T = {
     admission:"Admission (one time)", dayPass:"Day pass", month:"month", months:"months", days:"days", both:"Gents & Ladies", withPT:"with personal trainer",
     clinicLbl:"Medical supervision", clinicWhy:"Personal training and nutrition plans at Giants Gym are checked and approved by our medical supervisor. For pain, injuries, diet or any medical question, consult at the clinic.",
     supervisor:"Medical supervisor", clinicHours:"Clinic timings", clinicAddr:"Clinic address", clinicSvc:"Clinic services", follow:"Follow us",
-    lang:"اردو", noTime:"Ask at the front desk", staff:"Staff login"},
+    lang:"اردو", noTime:"Ask at the front desk", staff:"Staff login", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
     gymOpen:"ابھی کھلا ہے", gymClosed:"ابھی بند ہے", address:"پتہ", about:"ہمارے بارے میں", services:"سہولیات", prices:"فیس",
     admission:"داخلہ فیس (ایک بار)", dayPass:"ایک دن کا پاس", month:"مہینہ", months:"مہینے", days:"دن", both:"مردانہ و زنانہ", withPT:"پرسنل ٹرینر کے ساتھ",
     clinicLbl:"طبی نگرانی", clinicWhy:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے میڈیکل سپروائزر چیک اور منظور کرتے ہیں۔ درد، چوٹ، غذا یا کسی طبی سوال کے لیے کلینک میں مشورہ کریں۔",
     supervisor:"میڈیکل سپروائزر", clinicHours:"کلینک کے اوقات", clinicAddr:"کلینک کا پتہ", clinicSvc:"کلینک کی سہولیات", follow:"ہمیں فالو کریں",
-    lang:"English", noTime:"ریسیپشن سے معلوم کریں", staff:"اسٹاف لاگ اِن"}
+    lang:"English", noTime:"ریسیپشن سے معلوم کریں", staff:"اسٹاف لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
 let lang = (() => { try { return localStorage.getItem("gg.pub.lang") || "en"; } catch (e) { return "en"; } })();
@@ -167,10 +167,13 @@ function applyLang() {
   $("lang").textContent = t("lang");
   draw();
 }
-function secCard(key, o, c, tz) {
-  const open = isOpen(o, c, tz);
+// Today's timings for a section: [["06:00","11:00"], ["16:00","23:00"]]
+const slotsOf = key => Array.isArray(G?.slots?.[key]) ? G.slots[key] : (G?.[key + "_open"] && G?.[key + "_close"] ? [[G[key + "_open"], G[key + "_close"]]] : []);
+const openNow = key => { const l = slotsOf(key); return l.length ? l.some(r => isOpen(r[0], r[1], G.timezone)) : null; };
+function secCard(key) {
+  const l = slotsOf(key), open = openNow(key);
   return `<div class="sec ${key}"><span class="t">${esc(t(key))}</span>
-    <b>${o && c ? `<bdi dir="ltr">${esc(ampm(o))} – ${esc(ampm(c))}</bdi>` : `<span style="font-size:.9rem">${esc(t("noTime"))}</span>`}</b>
+    ${l.length ? l.map(r => `<b><bdi dir="ltr">${esc(ampm(r[0]))} – ${esc(ampm(r[1]))}</bdi></b>`).join("") : `<b><span style="font-size:.9rem">${esc(t("noTime"))}</span></b>`}
     ${open === null ? "" : `<span class="st ${open ? "" : "x"}">${esc(t(open ? "openNow" : "closedNow"))}</span>`}</div>`;
 }
 function draw() {
@@ -180,7 +183,7 @@ function draw() {
   $("gName").innerHTML = `<b>${esc(parts[0])}</b> ${esc(parts.slice(1).join(" "))}`;
   document.title = `${nm} · Timings, WhatsApp & directions`;
   $("gAddr").className = ""; $("gAddr").textContent = G.address || "";
-  const og = isOpen(G.gents_open, G.gents_close, G.timezone), ol = isOpen(G.ladies_open, G.ladies_close, G.timezone);
+  const og = openNow("gents"), ol = openNow("ladies");
   const anyOpen = og || ol;
   $("now").className = "now" + (og === null && ol === null ? "" : anyOpen ? "" : " closed");
   $("now").textContent = og === null && ol === null ? "" : anyOpen ? `${t("gymOpen")} · ${[og ? t("gents") : "", ol ? t("ladies") : ""].filter(Boolean).join(" & ")}` : t("gymClosed");
@@ -197,7 +200,7 @@ function draw() {
     </div>` : "";
   const soc = [I.instagram ? `<a href="${esc(I.instagram)}" target="_blank" rel="noopener">Instagram</a>` : "", I.facebook ? `<a href="${esc(I.facebook)}" target="_blank" rel="noopener">Facebook</a>` : ""].filter(Boolean).join("");
   $("info").innerHTML =
-      card("hours", `<div class="hours">${secCard("gents", G.gents_open, G.gents_close, G.timezone)}${secCard("ladies", G.ladies_open, G.ladies_close, G.timezone)}</div>${I.days ? `<p class="days" dir="auto">${esc(I.days)}</p>` : ""}`)
+      card("hours", `${G.season && G.seasons && Object.keys(G.seasons).some(k => k === "summer" || k === "winter") ? `<p class="days" style="margin:0 0 8px">${G.season === "summer" ? "☀️ " + esc(t("summer")) : "❄️ " + esc(t("winter"))}</p>` : ""}<div class="hours">${secCard("gents")}${secCard("ladies")}</div>${I.days ? `<p class="days" dir="auto">${esc(I.days)}</p>` : ""}`)
     + card("address", G.address ? `<p dir="auto">${esc(G.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
     + card("about", I.about ? `<p dir="auto">${esc(I.about)}</p>${soc ? `<div class="soc">${soc}</div>` : ""}` : soc ? `<div class="soc">${soc}</div>` : "")
     + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`)

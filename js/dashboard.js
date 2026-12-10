@@ -423,7 +423,7 @@ function showClosed(st) {
   $('content').innerHTML = `
     <div class="panel narrow closed-box">
       <h2>${SECTION_LABEL[st.section]} section is closed now</h2>
-      <p class="muted">${st.opens && st.closes ? `Your hours are <strong>${fmtTime(st.opens)} – ${fmtTime(st.closes)}</strong>.` : ''}
+      <p class="muted">${Array.isArray(st.slots) && st.slots.length ? `Your section’s timings today are <strong>${st.slots.map(r => `${fmtTime(r[0])} – ${fmtTime(r[1])}`).join(' and ')}</strong>.` : st.opens && st.closes ? `Your hours are <strong>${fmtTime(st.opens)} – ${fmtTime(st.closes)}</strong>.` : ''}
       You can use the app again when your section opens. You can still check in for your shift and see your roster and leave.</p>
       <div class="btn-row wrap" style="justify-content:center">
         <button class="btn btn-primary" onclick="openScanner()">Scan attendance QR</button>
@@ -497,7 +497,7 @@ function openPublicPage() {
       </div>
     </div>` });
   body.querySelector('#pm-copy').addEventListener('click', () => navigator.clipboard?.writeText(url).then(() => toast('Link copied', 'good')));
-  body.querySelector('#pm-edit')?.addEventListener('click', () => { closeModal(); setTimeout(() => $('pub-form')?.scrollIntoView({ behavior: 'smooth' }), 700); });
+  body.querySelector('#pm-edit')?.addEventListener('click', () => { SETTINGS_TAB = 'public'; closeModal(); });
   body.querySelector('#pm-print').addEventListener('click', () => {
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the poster.', 'bad');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(ME.gym?.name || 'Giants Gym')} QR</title><style>

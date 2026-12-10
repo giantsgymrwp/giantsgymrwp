@@ -1565,3 +1565,39 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
   .home-quick #dp-today { flex: 1 1 100%; text-align: center; margin-top: -.4rem; }
   .home-head .pub-btn { padding: .5rem .9rem; font-size: .85rem; }
 }
+/* Settings: tabs and timings */
+.set-tabs { margin-bottom: 1rem; flex-wrap: wrap; }
+.set-tabs button { white-space: nowrap; }
+.set-pane > .panel + .panel, .set-pane > .panel + .btn-row { margin-top: 1rem; }
+.season-box { padding: .8rem .9rem; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: .9rem; }
+.season-box .seg { margin-top: .35rem; }
+.season-dates { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: .7rem; }
+.season-dates label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: 0; font-size: .9rem; }
+.md-pick { display: inline-flex; gap: .3rem; }
+.md-pick select { width: auto; padding: .35rem .5rem; }
+.season-tabs { margin-bottom: .8rem; }
+.season-tabs small { opacity: .7; font-weight: 500; }
+.slot-card { border: 1px solid var(--border); border-radius: 14px; padding: .7rem .9rem; margin-bottom: .7rem; }
+.slot-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .4rem; }
+.slot-row { display: flex; align-items: flex-end; gap: .6rem; margin-bottom: .5rem; }
+.slot-row label { flex: 1; margin: 0; min-width: 0; }
+.slot-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 800; background: var(--surface-2); color: var(--muted); margin-bottom: .55rem; flex: none; }
+.slot-row .icon-btn { margin-bottom: .3rem; }
+.set-pane, #hrs-form, #hrs-body, .season-box, .slot-card { min-width: 0; max-width: 100%; }
+.slot-row input[type=time] { width: 100%; min-width: 0; }
+.season-box .seg, .season-tabs { display: flex; flex-wrap: wrap; width: 100%; }
+.season-box .seg label, .season-tabs button { flex: 1 1 0; min-width: 0; text-align: center; }
+@media (max-width: 600px) {
+  .slot-row { gap: .4rem; }
+  .slot-n { display: none; }
+  .season-tabs button { font-size: .85rem; padding: .5rem .4rem; }
+  .season-tabs small { display: block; }
+  .season-box .seg span { font-size: .85rem; }
+  .set-tabs button { font-size: .82rem; padding: .45rem .7rem; }
+}
+@media (max-width: 600px) {
+  .slot-row input[type=time] { padding: .55rem .35rem .55rem .55rem; letter-spacing: -.02em; }
+  .slot-row input[type=time]::-webkit-calendar-picker-indicator { margin-left: 0; padding: 0; width: 14px; }
+  .slot-row .icon-btn { width: 32px; height: 32px; flex: none; }
+  .slot-card { padding: .6rem .7rem; }
+}

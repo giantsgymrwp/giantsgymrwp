@@ -316,88 +316,81 @@ function manageStaff(s) {
 // =====================================================================
 // Settings: section timings, approval, gym name
 // =====================================================================
+let SETTINGS_TAB = 'timings';
 VIEWS.settings = {
   title: 'Settings',
   async render(el) {
     const { data: g, error } = await sb.from('gyms').select('*').eq('id', ME.gym.id).single();
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
-    const t = v => (v || '').slice(0, 5);
-    const hoursRow = s => `
-      <div class="hours-row">
-        <span class="sec-badge sec-${s}">${SECTION_LABEL[s]}</span>
-        <label>Opens<input type="time" name="${s}_open" value="${t(g[s + '_open'])}"></label>
-        <label>Closes<input type="time" name="${s}_close" value="${t(g[s + '_close'])}"></label>
-        <button type="button" class="btn btn-ghost sm" data-clear="${s}">No limit</button>
-      </div>`;
+    const owner = ME.role === 'owner';
+    if (typeof SETTINGS_JUMP !== 'undefined' && SETTINGS_JUMP) { SETTINGS_TAB = SETTINGS_JUMP === 'notif' ? 'notif' : SETTINGS_JUMP; SETTINGS_JUMP = null; }
+    const TABS = [['timings', 'Timings'], ['desk', 'Front desk'], ...(owner ? [['gym', 'Gym details'], ['notif', 'Notifications'], ['supervisor', 'Medical supervisor'], ['public', 'Public page']] : [])];
+    if (!TABS.some(([k]) => k === SETTINGS_TAB)) SETTINGS_TAB = 'timings';
     el.innerHTML = `
+      <div class="seg seg-scroll set-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" data-stab="${k}" aria-selected="${k === SETTINGS_TAB}">${l}</button>`).join('')}</div>
+      <section class="set-pane" data-pane="timings">${timingsPanel(g)}</section>
       <form id="set-form" class="settings">
-        <div class="panel">
-          <h2>Section timings</h2>
-          <p class="muted small">Each receptionist can open the app only during their own section's hours. Leave blank for no limit. Hours past midnight (e.g. 6 pm to 1 am) work too. You can always use the app.</p>
-          ${hoursRow('gents')}${hoursRow('ladies')}
-        </div>
-        ${ME.role === 'owner' ? '' : '<p class="hint small">As manager you can change section timings. Only the administrator can change the approval switch and gym details.</p>'}
-        ${'desk_sees_all_plans' in g ? `<div class="panel">
-          <h2>Plans for receptionists</h2>
-          <label class="switch"><input type="checkbox" name="desk_sees_all_plans" ${g.desk_sees_all_plans ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>
-            <span class="track"></span><span><strong>Receptionists can see both Gents and Ladies plans</strong><br>
-            <span class="muted small">When off, the gents receptionist sees only Gents plans and the ladies receptionist only Ladies plans (plus plans for both sections).</span></span></label>
-        </div>` : ''}
-        <div class="panel">
-          <h2>New registrations</h2>
-          <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${ME.role === 'owner' ? '' : 'disabled'}>
-            <span class="track"></span><span><strong>I approve every new registration</strong><br>
-            <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you or a manager approve them. When off, they're active straight away.</span></span></label>
-        </div>
-        <div class="panel">
-          <h2>WhatsApp community</h2>
-          <p class="muted small">New members get an invite to this link from the registration receipt and their member page.</p>
-          ${'whatsapp_community_url' in g ? `<label>Community link<input name="community" type="url" value="${esc(g.whatsapp_community_url || GG_CONFIG.COMMUNITY_URL || '')}" placeholder="https://chat.whatsapp.com/..." ${ME.role === 'owner' ? '' : 'disabled'}></label>`
-            : `<p><a href="${esc(GG_CONFIG.COMMUNITY_URL)}" target="_blank" rel="noopener">${esc(GG_CONFIG.COMMUNITY_URL)}</a></p><p class="muted small">To change it here, run <b>008_community_link.sql</b> in Supabase.</p>`}
-        </div>
-        <div class="panel" ${ME.role === 'owner' ? '' : 'hidden'}>
-          <h2>Gym</h2>
-          <div class="grid2">
-            <label>Gym name<input name="name" value="${esc(g.name)}"></label>
-            <label>Phone<input name="phone" value="${esc(g.phone || '')}"></label>
+        <section class="set-pane" data-pane="desk">
+          ${owner ? '' : '<p class="hint small">As manager you can change the timings. Only the administrator can change these switches and the gym details.</p>'}
+          ${'desk_sees_all_plans' in g ? `<div class="panel">
+            <h2>Plans for receptionists</h2>
+            <label class="switch"><input type="checkbox" name="desk_sees_all_plans" ${g.desk_sees_all_plans ? 'checked' : ''} ${owner ? '' : 'disabled'}>
+              <span class="track"></span><span><strong>Receptionists can see both Gents and Ladies plans</strong><br>
+              <span class="muted small">When off, the gents receptionist sees only Gents plans and the ladies receptionist only Ladies plans (plus plans for both sections).</span></span></label>
+          </div>` : ''}
+          <div class="panel">
+            <h2>New registrations</h2>
+            <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${owner ? '' : 'disabled'}>
+              <span class="track"></span><span><strong>I approve every new registration</strong><br>
+              <span class="muted small">When on, members registered by receptionists stay “Awaiting approval” until you or a manager approve them. When off, they're active straight away.</span></span></label>
           </div>
-          <label>Address<input name="address" value="${esc(g.address || '')}"></label>
-        </div>
-        <div class="btn-row end"><button class="btn btn-primary" id="set-save">Save settings</button></div>
+          <div class="panel">
+            <h2>WhatsApp community</h2>
+            <p class="muted small">New members get an invite to this link from the registration receipt and their member page.</p>
+            ${'whatsapp_community_url' in g ? `<label>Community link<input name="community" type="url" value="${esc(g.whatsapp_community_url || GG_CONFIG.COMMUNITY_URL || '')}" placeholder="https://chat.whatsapp.com/..." ${owner ? '' : 'disabled'}></label>`
+              : `<p><a href="${esc(GG_CONFIG.COMMUNITY_URL)}" target="_blank" rel="noopener">${esc(GG_CONFIG.COMMUNITY_URL)}</a></p><p class="muted small">To change it here, run <b>008_community_link.sql</b> in Supabase.</p>`}
+          </div>
+          ${owner ? '<div class="btn-row end"><button class="btn btn-primary set-save">Save</button></div>' : ''}
+        </section>
+        <section class="set-pane" data-pane="gym">
+          <div class="panel" ${owner ? '' : 'hidden'}>
+            <h2>Gym</h2>
+            <div class="grid2">
+              <label>Gym name<input name="name" value="${esc(g.name)}"></label>
+              <label>Phone<input name="phone" value="${esc(g.phone || '')}"></label>
+            </div>
+            <label>Address<input name="address" value="${esc(g.address || '')}"></label>
+          </div>
+          <div class="btn-row end"><button class="btn btn-primary set-save">Save</button></div>
+        </section>
       </form>
-      ${ME.role === 'owner' ? '<div class="panel settings" id="notif-settings" style="margin-top:1.25rem"><h2>Notifications</h2><p class="muted">Loading…</p></div>' : ''}
-      ${ME.role === 'owner' ? supervisorPanel(g) : ''}
-      ${ME.role === 'owner' ? publicPanel(g) : ''}`;
-    wireSupervisor(g); wirePublic(g);
-    if ($('notif-settings')) {
-      drawNotifSettings($('notif-settings'));
-      if (SETTINGS_JUMP === 'notif') { SETTINGS_JUMP = null; setTimeout(() => $('notif-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
-    }
+      ${owner ? `<section class="set-pane" data-pane="notif"><div class="panel settings" id="notif-settings"><h2>Notifications</h2><p class="muted">Loading…</p></div></section>
+        <section class="set-pane" data-pane="supervisor">${supervisorPanel(g)}</section>
+        <section class="set-pane" data-pane="public">${publicPanel(g)}</section>` : ''}`;
+    const show = k => {
+      SETTINGS_TAB = k;
+      el.querySelectorAll('[data-stab]').forEach(b => b.setAttribute('aria-selected', b.dataset.stab === k));
+      el.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== k; });
+    };
+    el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => show(b.dataset.stab)));
+    show(SETTINGS_TAB);
+    wireTimings(g); wireSupervisor(g); wirePublic(g);
+    if ($('notif-settings')) drawNotifSettings($('notif-settings'));
     const form = el.querySelector('#set-form');
-    form.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
-      form.elements[b.dataset.clear + '_open'].value = ''; form.elements[b.dataset.clear + '_close'].value = '';
-    }));
     form.addEventListener('submit', async e => {
       e.preventDefault();
+      if (!owner) return;
       const f = form.elements;
-      for (const s of ['gents', 'ladies']) {
-        if (!!f[s + '_open'].value !== !!f[s + '_close'].value) return toast(`Set both opening and closing time for ${SECTION_LABEL[s]}, or neither.`, 'bad');
-      }
-      await busy(el.querySelector('#set-save'), 'Saving…', async () => {
-        const upd = {
-          gents_open: f.gents_open.value || null, gents_close: f.gents_close.value || null,
-          ladies_open: f.ladies_open.value || null, ladies_close: f.ladies_close.value || null,
-        };
-        if (ME.role === 'owner' && f.community) {
+      await busy(e.submitter || form.querySelector('.set-save'), 'Saving…', async () => {
+        const upd = {};
+        if (f.community) {
           const link = f.community.value.trim();
           if (link && !/^https:\/\/chat\.whatsapp\.com\//.test(link)) return toast('The community link should start with https://chat.whatsapp.com/', 'bad');
           upd.whatsapp_community_url = link || null;
         }
-        if (ME.role === 'owner' && f.desk_sees_all_plans) upd.desk_sees_all_plans = f.desk_sees_all_plans.checked;
-        if (ME.role === 'owner') Object.assign(upd, {
-          require_approval: f.require_approval.checked,
-          name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null,
-        });
+        if (f.desk_sees_all_plans) upd.desk_sees_all_plans = f.desk_sees_all_plans.checked;
+        Object.assign(upd, { require_approval: f.require_approval.checked,
+          name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null });
         const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
         if (error) return toast(errText(error), 'bad');
         Object.assign(ME.gymRow, upd); if (upd.name) $('gym-name').textContent = upd.name;
@@ -406,6 +399,90 @@ VIEWS.settings = {
     });
   },
 };
+
+/* ---------- Section timings: several per day, summer and winter ---------- */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function hoursState(g) {
+  const H = JSON.parse(JSON.stringify(g.section_hours || {}));
+  const legacy = s => g[s + '_open'] && g[s + '_close'] ? [[g[s + '_open'].slice(0, 5), g[s + '_close'].slice(0, 5)]] : [];
+  H.mode = H.mode || 'auto'; H.summer_from = H.summer_from || '04-01'; H.winter_from = H.winter_from || '10-15';
+  for (const season of ['summer', 'winter']) {
+    H[season] = H[season] || {};
+    for (const s of ['gents', 'ladies']) if (!Array.isArray(H[season][s])) H[season][s] = legacy(s);
+  }
+  return H;
+}
+function seasonNow(H) {
+  if (H.mode === 'summer' || H.mode === 'winter') return H.mode;
+  const d = todayISO().slice(5), a = H.summer_from || '04-01', b = H.winter_from || '10-15';
+  return (a <= b ? d >= a && d < b : d >= a || d < b) ? 'summer' : 'winter';
+}
+function timingsPanel(g) {
+  const ok = 'section_hours' in g;
+  return `<form class="panel settings" id="hrs-form" novalidate>
+    <h2>Section timings</h2>
+    <p class="muted small">Receptionists can use the app only during their section’s timings. Add a second timing for a break in the day (e.g. Gents 6 am – 11 am and 4 pm – 11 pm). Timings past midnight work too. A section with no timings has no limit. You can always use the app. The public page shows the timings in use.</p>
+    ${ok ? '' : '<p class="hint small">Run <b>033_seasonal_timings.sql</b> in Supabase to add second timings and summer / winter timings. Until then only the first Gents and Ladies timing is saved.</p>'}
+    <div id="hrs-body"></div>
+    <div class="btn-row end"><button class="btn btn-primary" id="hrs-save">Save timings</button></div>
+  </form>`;
+}
+function wireTimings(g) {
+  const f = $('hrs-form'); if (!f) return;
+  const ok = 'section_hours' in g, H = hoursState(g);
+  let edit = seasonNow(H);
+  const dateSel = (k, v) => { const [m, d] = (v || '04-01').split('-').map(Number);
+    return `<span class="md-pick"><select data-md="${k}:d" aria-label="Day">${Array.from({ length: 31 }, (_, i) => `<option ${i + 1 === d ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>
+      <select data-md="${k}:m" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select></span>`; };
+  const draw = () => {
+    const now = seasonNow(H);
+    $('hrs-body').innerHTML = `
+      ${ok ? `<div class="season-box">
+        <span class="lbl">Which timings are in use</span>
+        <div class="seg" role="radiogroup">${[['auto', 'By date'], ['summer', 'Summer now'], ['winter', 'Winter now']].map(([k, l]) => `<label><input type="radio" name="mode" value="${k}" ${H.mode === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+        ${H.mode === 'auto' ? `<div class="season-dates"><label>☀️ Summer timings from ${dateSel('summer_from', H.summer_from)}</label><label>❄️ Winter timings from ${dateSel('winter_from', H.winter_from)}</label></div>` : ''}
+        <p class="small" style="margin:.5rem 0 0">In use today: <b>${now === 'summer' ? '☀️ Summer' : '❄️ Winter'} timings</b></p>
+      </div>
+      <div class="seg season-tabs">${['summer', 'winter'].map(k => `<button type="button" data-ed="${k}" aria-selected="${edit === k}">${k === 'summer' ? '☀️ Summer timings' : '❄️ Winter timings'}${k === now ? ' <small>(in use)</small>' : ''}</button>`).join('')}</div>` : ''}
+      ${['gents', 'ladies'].map(s => { const list = H[edit][s]; return `<div class="slot-card">
+        <div class="slot-head"><span class="sec-badge sec-${s}">${SECTION_LABEL[s]}</span>${list.length ? '' : '<span class="muted small">No limit</span>'}</div>
+        ${list.map((r, i) => `<div class="slot-row"><span class="slot-n">${i + 1}</span>
+          <label>Opens<input type="time" data-slot="${s}:${i}:0" value="${esc(r[0] || '')}"></label>
+          <label>Closes<input type="time" data-slot="${s}:${i}:1" value="${esc(r[1] || '')}"></label>
+          <button type="button" class="icon-btn sm danger" data-del="${s}:${i}" aria-label="Remove this timing">✕</button></div>`).join('')}
+        ${list.length < (ok ? 3 : 1) ? `<button type="button" class="btn btn-ghost sm" data-add="${s}">+ ${list.length ? 'Add another timing' : 'Add a timing'}</button>` : ''}
+      </div>`; }).join('')}
+      ${ok ? `<button type="button" class="btn btn-ghost sm" id="hrs-copy">Copy ${edit === 'summer' ? 'summer' : 'winter'} timings to ${edit === 'summer' ? 'winter' : 'summer'}</button>` : ''}`;
+    $('hrs-body').querySelectorAll('[name=mode]').forEach(r => r.addEventListener('change', () => { H.mode = r.value; draw(); }));
+    $('hrs-body').querySelectorAll('[data-md]').forEach(x => x.addEventListener('change', () => {
+      const [k] = x.dataset.md.split(':'), d = $('hrs-body').querySelector(`[data-md="${k}:d"]`).value, m = $('hrs-body').querySelector(`[data-md="${k}:m"]`).value;
+      H[k] = `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; draw();
+    }));
+    $('hrs-body').querySelectorAll('[data-ed]').forEach(b => b.addEventListener('click', () => { edit = b.dataset.ed; draw(); }));
+    $('hrs-body').querySelectorAll('[data-slot]').forEach(i => i.addEventListener('input', () => { const [s, n, k] = i.dataset.slot.split(':'); H[edit][s][n][k] = i.value; }));
+    $('hrs-body').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { const [s, n] = b.dataset.del.split(':'); H[edit][s].splice(n, 1); draw(); }));
+    $('hrs-body').querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { const l = H[edit][b.dataset.add]; l.push(l.length ? [l[l.length - 1][1] || '', ''] : ['', '']); draw(); }));
+    $('hrs-copy')?.addEventListener('click', () => { const other = edit === 'summer' ? 'winter' : 'summer'; H[other] = JSON.parse(JSON.stringify(H[edit])); toast(`Copied to ${other}`, 'good'); });
+  };
+  draw();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    for (const season of ['summer', 'winter']) for (const s of ['gents', 'ladies']) {
+      const list = H[season][s];
+      if (list.some(r => !r[0] || !r[1])) return toast(`${season === 'summer' ? 'Summer' : 'Winter'} · ${SECTION_LABEL[s]}: set both the opening and closing time, or remove that timing.`, 'bad');
+      if (list.some(r => r[0] === r[1])) return toast(`${SECTION_LABEL[s]}: opening and closing can’t be the same time.`, 'bad');
+      list.sort((a, b) => a[0].localeCompare(b[0]));
+    }
+    await busy($('hrs-save'), 'Saving…', async () => {
+      const cur = seasonNow(H), first = s => H[cur][s][0] || [null, null];
+      const upd = ok ? { section_hours: H, gents_open: null, gents_close: null, ladies_open: null, ladies_close: null }
+        : { gents_open: first('gents')[0], gents_close: first('gents')[1], ladies_open: first('ladies')[0], ladies_close: first('ladies')[1] };
+      const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
+      if (error) return toast(errText(error), 'bad');
+      Object.assign(ME.gymRow, upd); toast('Timings saved', 'good'); draw();
+    });
+  });
+}
 
 /* ---------- Medical supervisor details (printed on approved workout plans) ---------- */
 const SUP_DEFAULT = { name: 'Dr Hammad', title: 'Medical supervisor',
@@ -416,7 +493,7 @@ const supervisorOf = g => ({ ...SUP_DEFAULT, ...((g || {}).supervisor || {}) });
 function supervisorPanel(g) {
   if (!('supervisor' in g)) return `<div class="panel settings" style="margin-top:1.25rem"><h2>Medical supervisor</h2><p class="hint small">Run <b>031_supervisor_details.sql</b> in Supabase to set the name, credentials and clinic printed on workout plans.</p></div>`;
   const S = supervisorOf(g);
-  return `<form class="panel settings form" id="sup-form" style="margin-top:1.25rem" novalidate>
+  return `<form class="panel settings form" id="sup-form" novalidate>
     <div class="panel-head"><h2>Medical supervisor</h2><button type="button" class="btn btn-ghost sm" id="sup-import">Import from clinic app</button></div>
     <p class="muted small">Printed on every approved workout plan: your signature, credentials, clinic logo and details, and a line inviting members to contact you for a consultation.</p>
     <div class="grid2">
@@ -591,7 +668,7 @@ const PUBLIC_URL = () => new URL('gym.html', location.href).href.split('#')[0].s
 function publicPanel(g) {
   if (!('public_info' in g)) return `<div class="panel settings" style="margin-top:1.25rem"><h2>Public page</h2><p class="hint small">Run <b>032_public_page.sql</b> in Supabase to switch on the public page (timings, WhatsApp, directions, services, clinic) that the QR code on receipts opens.</p></div>`;
   const I = g.public_info || {};
-  return `<form class="panel settings form" id="pub-form" style="margin-top:1.25rem" novalidate>
+  return `<form class="panel settings form" id="pub-form" novalidate>
     <div class="panel-head"><h2>Public page</h2><span class="btn-row" style="margin:0"><a class="btn btn-ghost sm" href="gym.html" target="_blank" rel="noopener">Open</a><button type="button" class="btn btn-ghost sm" id="pub-copy">Copy link</button></span></div>
     <p class="muted small">Anyone can open it (no login). It shows the gym name, address, phone and the Gents / Ladies timings from above, plus what you fill in here and your clinic’s details. The QR code on every receipt opens it.</p>
     <div class="grid2">
