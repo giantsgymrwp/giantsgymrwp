@@ -100,7 +100,7 @@ VIEWS.members = {
     $('mf-dkind').addEventListener('change', e => setF('dateKind', e.target.value));
     $('mf-from').addEventListener('change', e => setF('from', e.target.value));
     $('mf-to').addEventListener('change', e => setF('to', e.target.value));
-    $('mf-sort').addEventListener('change', e => setF('sort', e.target.value));
+    $('mf-sort').addEventListener('change', e => { MEM.colSort = null; setF('sort', e.target.value); });
     $('mf-clear').addEventListener('click', () => {
       MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = '';
       route(true);
@@ -260,7 +260,32 @@ function filteredMembers() {
     ending: (a, b) => (a.end_date || '9999').localeCompare(b.end_date || '9999'),
     owed: (a, b) => owedOf(b) - owedOf(a),
   };
-  return rows.sort(sorters[F.sort] || sorters.name);
+  rows.sort(sorters[F.sort] || sorters.name);
+  // A column heading tapped in the list overrides the sort in Filters
+  const C = MEM.colSort;
+  if (C && C.key !== 'sno') {
+    const rank = { pending: 0, expiring_soon: 1, active: 2, expired: 3, no_plan: 4, removed: 5, rejected: 6 };
+    const rcNo = r => Number(MEM.extra?.[r.member_id]?.paper_receipt_no?.replace?.(/\D/g, '') || 0) || Number(MEM.lastRc?.[r.member_id]?.receipt_no || 0);
+    const cmp = {
+      name: (a, b) => a.full_name.localeCompare(b.full_name),
+      phone: (a, b) => (a.phone || '~').localeCompare(b.phone || '~'),
+      plan: (a, b) => (a.plan_name || '~').localeCompare(b.plan_name || '~'),
+      ends: (a, b) => (a.end_date || '9999').localeCompare(b.end_date || '9999'),
+      status: (a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || (a.days_left ?? 0) - (b.days_left ?? 0),
+      due: (a, b) => (Number(a.balance) || 0) - (Number(b.balance) || 0),
+      receipt: (a, b) => rcNo(a) - rcNo(b),
+      code: (a, b) => num(a) - num(b),
+    }[C.key];
+    if (cmp) rows.sort((a, b) => (C.dir === 'desc' ? -1 : 1) * cmp(a, b) || a.full_name.localeCompare(b.full_name));
+  }
+  if (C && C.key === 'sno' && C.dir === 'desc') rows.reverse();
+  return rows;
+}
+// Tap a heading: A→Z, tap again: Z→A
+function sortHead(key, label, cls = '') {
+  const C = MEM.colSort, on = C && C.key === key;
+  return `<th class="${cls} sortable ${on ? 'sorted' : ''}" data-sort="${key}" aria-sort="${on ? (C.dir === 'asc' ? 'ascending' : 'descending') : 'none'}" tabindex="0" role="button" title="Sort by ${label.replace(/<[^>]+>/g, '')}">
+    ${label}<span class="sort-ic" aria-hidden="true">${on ? (C.dir === 'asc' ? '▲' : '▼') : '⇅'}</span></th>`;
 }
 
 const FILTERS = [
@@ -294,8 +319,10 @@ function drawList() {
   }
   list.innerHTML = `
     <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}<span class="rc-phone">${rcHeadHTML()}</span></p>
+    <div class="sort-strip" role="group" aria-label="Sort">${[['name', 'Name'], ['ends', 'Ends'], ['status', 'Status'], ['due', 'Due'], ['code', 'Member no.']].map(([k, l]) => { const on = MEM.colSort?.key === k;
+      return `<button type="button" class="chip ${on ? 'on' : ''}" data-sort="${k}">${l}${on ? (MEM.colSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button>`; }).join('')}</div>
     <table class="table mem-table">
-      <thead><tr><th class="sno">S.No.</th><th>Member<span class="rc-sm">${rcHeadHTML()}</span></th><th class="hide-sm">Phone</th><th class="hide-sm">Plan</th><th>Ends</th><th>Status</th><th class="num">Due</th><th class="hide-sm rc-col">${rcHeadHTML()}</th></tr></thead>
+      <thead><tr>${sortHead('sno', 'S.No.', 'sno')}${sortHead('name', `Member<span class="rc-sm">${rcHeadHTML()}</span>`)}${sortHead('phone', 'Phone', 'hide-sm')}${sortHead('plan', 'Plan', 'hide-sm')}${sortHead('ends', 'Ends')}${sortHead('status', 'Status')}${sortHead('due', 'Due', 'num')}${sortHead('receipt', rcHeadHTML(), 'hide-sm rc-col')}</tr></thead>
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
@@ -310,6 +337,16 @@ function drawList() {
         </tr>`).join('')}
       </tbody>
     </table>`;
+  list.querySelectorAll('th[data-sort], .sort-strip [data-sort]').forEach(th => {
+    const go = e => {
+      if (e.target.closest('.rc-swap')) return;
+      const k = th.dataset.sort, C = MEM.colSort;
+      MEM.colSort = C && C.key === k ? { key: k, dir: C.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: k === 'due' ? 'desc' : 'asc' };
+      drawList();
+    };
+    th.addEventListener('click', go);
+    th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+  });
   list.querySelectorAll('.row-link').forEach(tr => {
     tr.addEventListener('click', () => openMember(tr.dataset.id));
     tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMember(tr.dataset.id); } });

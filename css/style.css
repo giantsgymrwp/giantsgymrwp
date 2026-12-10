@@ -1627,3 +1627,15 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .fb-tag { font-size: .76rem; padding: .1rem .5rem; border-radius: 99px; background: rgba(64, 200, 120, .12); border: 1px solid rgba(64, 200, 120, .35); }
 .fb-tag.bad { background: rgba(255, 90, 90, .1); border-color: rgba(255, 90, 90, .4); }
 .fb-latest a { display: flex; justify-content: space-between; gap: .6rem; align-items: flex-start; text-decoration: none; color: inherit; width: 100%; }
+/* Members: sort by tapping a column heading */
+.mem-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.mem-table th.sortable:hover { color: var(--text); }
+.mem-table th.sorted { color: var(--brand-text); }
+.mem-table th .sort-ic { margin-left: .3rem; font-size: .7em; opacity: .45; }
+.mem-table th.sorted .sort-ic { opacity: 1; }
+.mem-table th.num .sort-ic { margin-left: .2rem; }
+.sort-strip { display: none; }
+@media (max-width: 600px) {
+  .sort-strip { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .3rem; margin-bottom: .2rem; scrollbar-width: none; }
+  .sort-strip .chip { flex: none; }
+}
