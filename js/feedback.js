@@ -84,3 +84,40 @@ async function fbBadgeRefresh() {
   const { count, error } = await sb.from('gym_feedback').select('id', { count: 'exact', head: true }).eq('status', 'new');
   if (!error) fbBadge(count || 0);
 }
+
+/* ---------- Dashboard: feedback & complaints at a glance (like the clinic's) ---------- */
+const fbStars = n => n ? `<span class="fb-stars" aria-label="${n} out of 5">${'★'.repeat(n)}<span>${'★'.repeat(5 - n)}</span></span>` : '';
+function fbTopics(list) {
+  const good = new Map(), bad = new Map();
+  list.forEach(f => (f.tags || []).forEach(t => {
+    const m = f.kind === 'complaint' || (f.rating && f.rating <= 3) ? bad : f.kind === 'suggestion' ? null : good;
+    if (m) m.set(t, (m.get(t) || 0) + 1);
+  }));
+  const top = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return { good: top(good), bad: top(bad) };
+}
+function drawHomeFeedback(box, res) {
+  if (!box) return;
+  if (!res || res.error) {
+    box.innerHTML = `<h2>Feedback &amp; complaints</h2><p class="muted small">Run <b>035_feedback.sql</b> in Supabase to collect feedback from the public page.</p>`;
+    return;
+  }
+  const list = res.data || [], rated = list.filter(f => f.rating);
+  const avg = rated.length ? rated.reduce((t, f) => t + f.rating, 0) / rated.length : null;
+  const fresh = list.filter(f => f.status === 'new').length, openC = list.filter(f => f.kind === 'complaint' && f.status !== 'resolved').length;
+  const tp = fbTopics(list), latest = list.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  box.innerHTML = `<div class="panel-head"><h2>Feedback &amp; complaints</h2><a class="btn btn-ghost sm" href="#feedback" onclick="FBK.status='new'">Open</a></div>
+    <div class="fb-kpis">
+      <div><b>${avg != null ? avg.toFixed(1) : '–'}</b><span>${avg != null ? `${fbStars(Math.round(avg))}<br>${rated.length} rating${rated.length === 1 ? '' : 's'}, 30 days` : 'No ratings yet'}</span></div>
+      <div><b>${fresh}</b><span>new to read</span></div>
+      <div><b class="${openC ? 'due' : ''}">${openC}</b><span>open complaint${openC === 1 ? '' : 's'}</span></div>
+    </div>
+    ${tp.bad.length ? `<p class="fb-tops"><b class="due">Needs work:</b> ${tp.bad.map(([t, n]) => `<span class="fb-tag bad">${esc(t)} ×${n}</span>`).join(' ')}</p>` : ''}
+    ${tp.good.length ? `<p class="fb-tops"><b class="ok">Going well:</b> ${tp.good.map(([t, n]) => `<span class="fb-tag">${esc(t)} ×${n}</span>`).join(' ')}</p>` : ''}
+    ${latest.length ? `<ul class="hist fb-latest">${latest.map(f => `<li><a href="#feedback" onclick="FBK.status='all'"><span><span class="pill ${FB_KIND[f.kind][1]}">${FB_KIND[f.kind][0]}</span> ${fbStars(f.rating)}
+        <span class="muted small">${f.section ? SECTION_LABEL[f.section] + ' · ' : ''}${new Date(f.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><br>
+        <span class="small">${esc(f.message.slice(0, 110))}${f.message.length > 110 ? '…' : ''}</span></span>${f.status === 'new' ? '<span class="pill pill-yellow">New</span>' : ''}</a></li>`).join('')}</ul>`
+      : '<p class="muted small">Nothing yet. Members can leave feedback from the QR on their receipt, or put up the QR poster at the front desk.</p>'}
+    <div class="btn-row"><button class="btn btn-ghost sm" id="hf-poster">QR poster &amp; link</button></div>`;
+  box.querySelector('#hf-poster').addEventListener('click', () => typeof openPublicPage === 'function' && openPublicPage());
+}

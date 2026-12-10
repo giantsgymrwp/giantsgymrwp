@@ -171,7 +171,7 @@ async function renderStaffDashboard() {
     safe(sb.rpc('staff_on_duty')),
     inventoryAttention().catch(() => []),
     ME.role === 'owner' ? safe(sb.from('admission_waivers').select('id', { count: 'exact', head: true }).eq('status', 'requested')) : Promise.resolve({ count: 0 }),
-    boss ? safe(sb.from('gym_feedback').select('kind, rating, status, created_at').gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).limit(500)) : Promise.resolve({ data: [] }),
+    boss ? safe(sb.from('gym_feedback').select('id, kind, rating, status, message, tags, section, name, created_at').gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).limit(500)) : Promise.resolve({ data: [] }),
   ]);
   if ($('content').dataset.view !== 'dashboard') return;
 
@@ -261,6 +261,7 @@ async function renderStaffDashboard() {
       </div>
       <div class="home-col">
         <section class="panel" id="h-tasks"><h2>${boss ? 'Staff tasks' : 'My tasks'}</h2><p class="muted">Loading…</p></section>
+        ${boss ? '<section class="panel" id="h-fb"><h2>Feedback &amp; complaints</h2><p class="muted">Loading…</p></section>' : ''}
         ${boss ? '<section class="panel" id="h-how"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>' : ''}
         ${dutyList ? `<section class="panel"><div class="panel-head"><h2>Staff today</h2>${boss ? '<a class="btn btn-ghost sm" href="#staff">Staff</a>' : ''}</div>
           ${dutyList.length ? `<ul class="hist">${dutyList.map(x => `<li><span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[x.role] || x.role} · ${fmtTime(x.start_time)} – ${fmtTime(x.end_time)}</span></span>
@@ -278,6 +279,7 @@ async function renderStaffDashboard() {
   stagger($('content'));
   animateCounts($('content'));
   if ($('h-how')) drawHomeAnalysis($('h-how'));
+  if ($('h-fb')) drawHomeFeedback($('h-fb'), fb);
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
   refreshDayPassCount();
 }
