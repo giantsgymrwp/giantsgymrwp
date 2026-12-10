@@ -75,6 +75,10 @@ a{color:inherit}
 .clinic .row{margin-top:10px;font-size:.9rem;white-space:pre-line}
 .clinic .row b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:#5f5c57}
 .clinic .svc li{background:#fff;border-color:#dcdcd3;color:#231f20}
+.cvisit{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--lime);color:#231f20;text-decoration:none;font-weight:800;position:relative;z-index:1}
+.cvisit small{display:block;font-weight:600;font-size:.78rem;opacity:.75}
+.cvisit span[aria-hidden]{font-size:1.3rem}
+[dir="rtl"] .cvisit span[aria-hidden]{transform:scaleX(-1)}
 .cacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .cacts a{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-weight:800;font-size:.85rem;padding:10px 6px;border-radius:12px;background:#231f20;color:#fff}
 .cacts a.wa{background:#1faa53}
@@ -213,6 +217,7 @@ const T = {
     gymOpen:"Open now", gymClosed:"Closed right now", address:"Address", about:"About us", services:"What we offer", prices:"Fees",
     admission:"Admission (one time)", dayPass:"Day pass", month:"month", months:"months", days:"days", both:"Gents & Ladies", withPT:"with personal trainer",
     clinicLbl:"Medical supervision", clinicWhy:"Personal training and nutrition plans at Giants Gym are checked and approved by our medical supervisor. For pain, injuries, diet or any medical question, consult at the clinic.",
+    visitClinic:"Visit the clinic's page", visitClinicSub:"Timings, services, WhatsApp and feedback",
     supervisor:"Medical supervisor", clinicHours:"Clinic timings", clinicAddr:"Clinic address", clinicSvc:"Clinic services", follow:"Follow us",
     join:"Join our WhatsApp community", joinSub:"Announcements, timing changes, offers and tips",
     fbTitle:"Tell us how we're doing", q1:"How is your experience at the gym?", s1:"Tap a face. It takes less than a minute.", f1:"Very bad", f2:"Bad", f3:"Okay", f4:"Good", f5:"Excellent",
@@ -231,6 +236,7 @@ const T = {
     gymOpen:"ابھی کھلا ہے", gymClosed:"ابھی بند ہے", address:"پتہ", about:"ہمارے بارے میں", services:"سہولیات", prices:"فیس",
     admission:"داخلہ فیس (ایک بار)", dayPass:"ایک دن کا پاس", month:"مہینہ", months:"مہینے", days:"دن", both:"مردانہ و زنانہ", withPT:"پرسنل ٹرینر کے ساتھ",
     clinicLbl:"طبی نگرانی", clinicWhy:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے میڈیکل سپروائزر چیک اور منظور کرتے ہیں۔ درد، چوٹ، غذا یا کسی طبی سوال کے لیے کلینک میں مشورہ کریں۔",
+    visitClinic:"کلینک کا صفحہ دیکھیں", visitClinicSub:"اوقات، سہولیات، واٹس ایپ اور رائے",
     supervisor:"میڈیکل سپروائزر", clinicHours:"کلینک کے اوقات", clinicAddr:"کلینک کا پتہ", clinicSvc:"کلینک کی سہولیات", follow:"ہمیں فالو کریں",
     join:"ہماری واٹس ایپ کمیونٹی میں شامل ہوں", joinSub:"اعلانات، اوقات میں تبدیلی، آفرز اور ٹپس",
     fbTitle:"ہمیں اپنی رائے دیں", q1:"جم میں آپ کا تجربہ کیسا ہے؟", s1:"کسی چہرے پر ٹیپ کریں۔ ایک منٹ سے کم لگے گا۔", f1:"بہت برا", f2:"برا", f3:"ٹھیک", f4:"اچھا", f5:"بہترین",
@@ -316,6 +322,7 @@ function clinicCard() {
   const docName = c.doctor_name || S.name, quals = c.qualifications || String(S.credentials || "").split(/\n/).filter(Boolean).join(" · ");
   const cServices = String(c.services || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone), map = mapOf(c.map, c.address);
+  const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {}, clinicPage = cfg.CLINIC_PAGE || "";
   return `<section class="card clinic">
     <span class="lbl">✚ ${esc(t("clinicLbl"))}</span>
     <div class="ch"><img src="assets/clinic-logo.png" alt="${esc(c.clinic_name || "Dr Rasheed Wellness Clinic")}"></div>
@@ -324,6 +331,7 @@ function clinicCard() {
     ${c.hours ? `<div class="row" dir="auto"><b>${esc(t("clinicHours"))}</b>${esc(c.hours)}</div>` : ""}
     ${c.address ? `<div class="row" dir="auto"><b>${esc(t("clinicAddr"))}</b>${esc(c.address)}</div>` : ""}
     ${cServices.length ? `<div class="row"><b>${esc(t("clinicSvc"))}</b></div><ul class="svc" style="margin-top:6px">${cServices.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>` : ""}
+    ${clinicPage ? `<a class="cvisit" href="${esc(clinicPage)}" target="_blank" rel="noopener"><span>${esc(t("visitClinic"))}<small>${esc(t("visitClinicSub"))}</small></span><span aria-hidden="true">→</span></a>` : ""}
     <div class="cacts">
       <a ${tel ? `href="tel:${esc(tel)}"` : 'aria-disabled="true"'}>${esc(t("call"))}</a>
       <a class="wa" ${wa ? `href="https://wa.me/${wa}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>WhatsApp</a>

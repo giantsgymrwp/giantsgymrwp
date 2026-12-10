@@ -8,6 +8,8 @@ window.GG_CONFIG = {
   COMMUNITY_URL: 'https://chat.whatsapp.com/KQdZ7ahp98YH2Xs5t7SlWZ',
   LOCALE: 'en-PK',
   // Dr Rasheed Wellness Clinic app: used only to import the doctor's details and signature (Settings → Medical supervisor)
+  // The clinic's public page (timings, services, feedback), linked from gym.html
+  CLINIC_PAGE: 'https://drrasheedwellnessclinic.vercel.app/feedback.html',
   CLINIC_URL: 'https://igaggkrsdhwczlcejkml.supabase.co',
   CLINIC_KEY: 'sb_publishable_A6yG_seBWEqHxyd-xRQbYw_JF5cFE-s',
 };
