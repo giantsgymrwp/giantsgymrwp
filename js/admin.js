@@ -687,6 +687,7 @@ Day pass for visitors">${esc(I.services || '')}</textarea></label>
       <label>Facebook link<input name="facebook" value="${esc(I.facebook || '')}" placeholder="https://facebook.com/…"></label>
     </div>
     <label class="check"><input type="checkbox" name="show_prices" ${I.show_prices ? 'checked' : ''}> Show membership fees, admission fee and day pass prices</label>
+    <label class="check"><input type="checkbox" name="show_community" ${I.show_community !== false ? 'checked' : ''}> Show “Join our WhatsApp community” (uses the community link in the Front desk tab)</label>
     <label class="check"><input type="checkbox" name="show_clinic" ${I.show_clinic !== false ? 'checked' : ''}> Show the clinic (medical supervision, timings, call / WhatsApp / directions)</label>
     <div class="btn-row end"><button class="btn btn-primary" id="pub-save">Save</button></div>
   </form>`;
@@ -697,7 +698,7 @@ function wirePublic(g) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const v = Object.fromEntries(['whatsapp', 'days', 'map', 'about', 'services', 'instagram', 'facebook'].map(k => [k, f.elements[k].value.trim()]));
-    v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked;
+    v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked; v.show_community = f.elements.show_community.checked;
     for (const k of ['map', 'instagram', 'facebook']) if (v[k] && !/^https?:\/\//i.test(v[k])) v[k] = 'https://' + v[k];
     await busy($('pub-save'), 'Saving…', async () => {
       const { error } = await sb.from('gyms').update({ public_info: v }).eq('id', ME.gym.id);

@@ -79,6 +79,14 @@ a{color:inherit}
 .cacts a{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-weight:800;font-size:.85rem;padding:10px 6px;border-radius:12px;background:#231f20;color:#fff}
 .cacts a.wa{background:#1faa53}
 .cacts a[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.join{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#128c4a,#1faa53 60%,#25d366);box-shadow:0 10px 26px rgba(37,211,102,.25);position:relative;overflow:hidden}
+.join[hidden]{display:none}
+.join::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.12)}
+.join .ji{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#1faa53;display:grid;place-items:center}.join .ji svg{width:26px;height:26px}
+.join .jt{flex:1;min-width:0}.join b{display:block;font-size:1.02rem;font-weight:800}.join small{display:block;opacity:.9;font-size:.8rem}
+.join .ja{font-size:1.4rem;font-weight:900;position:relative;z-index:1}
+.ready .join{animation:pop .45s .2s cubic-bezier(.2,1.4,.4,1) both}.waiting .join{opacity:0}
+[dir="rtl"] .join .ja{transform:scaleX(-1)}
 .share{display:block;margin:20px auto 0;background:none;border:0;color:var(--soft);font:600 .9rem Montserrat,sans-serif;text-decoration:underline;cursor:pointer}
 footer{text-align:center;color:var(--soft);font-size:.8rem;margin-top:18px}
 footer a{color:var(--soft)}
@@ -122,6 +130,10 @@ footer a{color:var(--soft)}
     <a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a>
     <a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a>
   </nav>
+  <a class="join" id="join" hidden target="_blank" rel="noopener">
+    <span class="ji"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg></span>
+    <span class="jt"><b data-t="join">Join our WhatsApp community</b><small data-t="joinSub">Announcements, timings changes, offers and tips</small></span><span class="ja" aria-hidden="true">→</span>
+  </a>
   <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <button class="share" id="share" type="button" data-t="share">Share this page</button>
   <footer id="foot"></footer>
@@ -138,6 +150,7 @@ const T = {
     admission:"Admission (one time)", dayPass:"Day pass", month:"month", months:"months", days:"days", both:"Gents & Ladies", withPT:"with personal trainer",
     clinicLbl:"Medical supervision", clinicWhy:"Personal training and nutrition plans at Giants Gym are checked and approved by our medical supervisor. For pain, injuries, diet or any medical question, consult at the clinic.",
     supervisor:"Medical supervisor", clinicHours:"Clinic timings", clinicAddr:"Clinic address", clinicSvc:"Clinic services", follow:"Follow us",
+    join:"Join our WhatsApp community", joinSub:"Announcements, timing changes, offers and tips",
     lang:"اردو", noTime:"Ask at the front desk", staff:"Staff login", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
@@ -145,6 +158,7 @@ const T = {
     admission:"داخلہ فیس (ایک بار)", dayPass:"ایک دن کا پاس", month:"مہینہ", months:"مہینے", days:"دن", both:"مردانہ و زنانہ", withPT:"پرسنل ٹرینر کے ساتھ",
     clinicLbl:"طبی نگرانی", clinicWhy:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے میڈیکل سپروائزر چیک اور منظور کرتے ہیں۔ درد، چوٹ، غذا یا کسی طبی سوال کے لیے کلینک میں مشورہ کریں۔",
     supervisor:"میڈیکل سپروائزر", clinicHours:"کلینک کے اوقات", clinicAddr:"کلینک کا پتہ", clinicSvc:"کلینک کی سہولیات", follow:"ہمیں فالو کریں",
+    join:"ہماری واٹس ایپ کمیونٹی میں شامل ہوں", joinSub:"اعلانات، اوقات میں تبدیلی، آفرز اور ٹپس",
     lang:"English", noTime:"ریسیپشن سے معلوم کریں", staff:"اسٹاف لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
@@ -188,6 +202,10 @@ function draw() {
   $("now").className = "now" + (og === null && ol === null ? "" : anyOpen ? "" : " closed");
   $("now").textContent = og === null && ol === null ? "" : anyOpen ? `${t("gymOpen")} · ${[og ? t("gents") : "", ol ? t("ladies") : ""].filter(Boolean).join(" & ")}` : t("gymClosed");
   const tel = String(G.phone || "").replace(/[^\d+]/g, ""), wa = waNum(I.whatsapp || G.phone);
+  // WhatsApp community: from the database, or the app's default link
+  const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {};
+  const comm = I.show_community === false ? "" : ("community" in G ? G.community : cfg.COMMUNITY_URL) || "";
+  const j = $("join"); if (/^https:\/\/chat\.whatsapp\.com\//.test(comm)) { j.href = comm; j.hidden = false; } else j.hidden = true;
   set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", mapOf(I.map, G.address));
   const services = String(I.services || DEFAULT_SERVICES).split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const plans = Array.isArray(G.plans) ? G.plans : [];
