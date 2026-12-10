@@ -555,7 +555,7 @@ function planHTMLForPrint(p) {
   const creds = String(sup.credentials || '').split(/\n|·/).map(x => x.trim()).filter(Boolean);
   const logo = new URL('assets/giants-gym-logo.jpg', location.href).href;
   const clinicLogo = sup.clinic_logo !== false ? new URL('assets/clinic-logo.png', location.href).href : '';
-  const sig = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sup.signature || '') ? sup.signature : '';
+  const sig = WK.sigPrint || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sup.signature || '') ? sup.signature : '');
   const consult = sup.consult_phone || sup.clinic_phone || '';
   const end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null;
   const approvedOn = p.reviewed_at ? fmtDay(p.reviewed_at.slice(0, 10)) : '';
@@ -603,12 +603,13 @@ function planHTMLForPrint(p) {
     .scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-bottom: 4px; } .scale i { height: 8px; border-radius: 2px; }
     .scale-l { display: flex; justify-content: space-between; font-size: 9.5px; color: #6c6d75; }
     .stop { color: #b42323; font-weight: 700; }
-    .sign { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; border-top: 3px solid #ffd400; padding-top: 10px; margin-top: 6px; }
+    .sign { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; border-top: 3px solid #ffd400; padding-top: 10px; margin-top: 6px; }
     .sup b.nm { font-size: 14px; display: block; } .sup .tt { color: #b88a00; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; font-size: 9.5px; display: block; margin-bottom: 3px; }
     .creds { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .creds span { border: 1px solid #e0e0e6; border-radius: 99px; padding: 2px 8px; font-size: 10px; font-weight: 600; background: #fafafb; }
     .clinic { font-size: 10.5px; color: #55565e; } .clinic b { color: #15161a; }
     .sigline { align-self: end; text-align: center; } .sigline .ln { border-bottom: 1.5px solid #15161a; min-height: 34px; margin-bottom: 4px; font-family: 'Brush Script MT', cursive; font-size: 22px; color: #1b3a8a; display: flex; align-items: flex-end; justify-content: center; }
-    .sigline .ln img { max-height: 62px; max-width: 100%; margin-bottom: -6px; }
+    .sigline .ln { min-height: 24mm; }
+    .sigline .ln img { flex: none; display: block; height: 22mm; width: auto; max-width: 68mm; object-fit: contain; margin-bottom: -2.5mm; image-rendering: -webkit-optimize-contrast; }
     .clogo { height: 44px; width: auto; flex: none; } .sup { display: flex; gap: 12px; align-items: flex-start; } .sup > div { min-width: 0; }
     .closing { break-inside: avoid; page-break-inside: avoid; }
     .consult { margin-top: 10px; display: flex; align-items: center; gap: 10px; border-radius: 10px; padding: 7px 12px; background: linear-gradient(90deg, #0d0d0f, #23242a); color: #fff; break-inside: avoid; }
@@ -662,11 +663,42 @@ function planHTMLForPrint(p) {
   <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div></div>
   </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
 }
-function printPlan(p) {
+async function printPlan(p) {
   if (p.status !== 'approved') return toast('Only approved plans can be printed.', 'bad');
   const w = window.open('', '_blank');
   if (!w) return toast('Allow pop-ups for this site to download the PDF.', 'bad');
-  w.document.write(planHTMLForPrint(p)); w.document.close();
+  w.document.write('<p style="font:14px sans-serif;padding:2rem">Preparing the plan…</p>');
+  WK.sigPrint = await crispSignature(supervisorOf?.(ME.gymRow)?.signature).catch(() => null);
+  w.document.open(); w.document.write(planHTMLForPrint(p)); w.document.close();
+}
+// Make the signature print sharp: trim the empty edges, darken faint strokes to one deep ink colour,
+// and keep it at high resolution so it isn't squashed or blurred on paper
+async function crispSignature(src) {
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(src || '')) return null;
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const up = Math.max(1, Math.min(3, 360 / img.height));
+  const w = Math.round(img.width * up), h = Math.round(img.height * up);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), px = d.data;
+  let opaque = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 250) opaque++;
+  const onPaper = opaque > w * h * 0.9;   // a photo with a white background rather than a see-through image
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const i = (y * w + xx) * 4, lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    let a = onPaper ? Math.max(0, (215 - lum) / 150) : (px[i + 3] / 255) * Math.min(1, (255 - lum) / 120 + 0.35);
+    a = Math.min(1, a * 1.7); if (a < 0.12) a = 0;
+    px[i] = 12; px[i + 1] = 28; px[i + 2] = 92; px[i + 3] = Math.round(a * 255);
+    if (a > 0.3) { if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  if (maxX < 0) return src;
+  x.putImageData(d, 0, 0);
+  const pad = Math.round(4 * up), sx = Math.max(0, minX - pad), sy = Math.max(0, minY - pad);
+  const cw = Math.min(w - sx, maxX - minX + pad * 2), ch = Math.min(h - sy, maxY - minY + pad * 2);
+  const o = document.createElement('canvas'); o.width = cw; o.height = ch;
+  const ox = o.getContext('2d'), t = Math.max(0.6, up * 0.45);   // a touch bolder so thin pen lines stay legible on paper
+  [[0, 0], [t, 0], [0, t], [t, t]].forEach(([dx, dy]) => ox.drawImage(c, sx, sy, cw, ch, dx, dy, cw, ch));
+  return o.toDataURL('image/png');
 }
 function sharePlanWa(p) {
   if (p.status !== 'approved') return;

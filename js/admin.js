@@ -465,29 +465,88 @@ function wireSupervisor(g) {
   });
 }
 
-// Photo of a signature on white paper -> transparent PNG with dark ink, trimmed (kept small for printing)
-async function cleanSignature(file) {
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That picture didn’t open.')); i.src = URL.createObjectURL(file); });
-  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
-  const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h), px = d.data;
-  let sum = 0; for (let i = 0; i < px.length; i += 4) sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
-  const bg = sum / (px.length / 4), cut = bg * 0.72;
-  let minX = w, minY = h, maxX = 0, maxY = 0;
-  for (let y = 0; y < h; y++) for (let x2 = 0; x2 < w; x2++) {
-    const i = (y * w + x2) * 4, v = (px[i] + px[i + 1] + px[i + 2]) / 3;
-    if (v < cut) { const a = Math.min(255, Math.round((cut - v) / cut * 255 * 2.2)); px[i] = 20; px[i + 1] = 40; px[i + 2] = 110; px[i + 3] = a;
-      if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-    else px[i + 3] = 0;
+// Photo of a signature on white paper -> clean see-through ink (same method as the clinic app)
+async function cleanSignature(file){
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(bmp, 0, 0, w, h);
+  const img = ctx.getImageData(0, 0, w, h), px = img.data;
+  // Paper brightness varies across a photo, so compare each pixel with the brightness around it
+  let clear = 0; for(let i = 3; i < px.length; i += 4) if(px[i] < 250) clear++;
+  const seeThrough = clear > w * h * 0.05;   // already cut out (e.g. a cleaned PNG): keep every stroke
+  const lum = new Float32Array(w * h);
+  for(let i = 0; i < w * h; i++){
+    const a = px[i*4+3] / 255;   // a see-through image counts as white paper
+    lum[i] = (0.299 * px[i*4] + 0.587 * px[i*4+1] + 0.114 * px[i*4+2]) * a + 255 * (1 - a);
   }
-  if (maxX <= minX || maxY <= minY) throw new Error('No signature found. Use a dark pen on white paper.');
-  x.putImageData(d, 0, 0);
-  const pad = 6, cw = maxX - minX + pad * 2, ch = maxY - minY + pad * 2;
-  const o = document.createElement('canvas'); o.width = cw; o.height = ch;
-  o.getContext('2d').drawImage(c, minX - pad, minY - pad, cw, ch, 0, 0, cw, ch);
-  return o.toDataURL('image/png');
+  const cell = Math.max(16, Math.round(Math.max(w, h) / 24)), cw = Math.ceil(w / cell), ch = Math.ceil(h / cell);
+  const paper = new Float32Array(cw * ch);
+  for(let cy = 0; cy < ch; cy++) for(let cx = 0; cx < cw; cx++){
+    const vals = [];
+    for(let y = cy * cell; y < Math.min(h, (cy + 1) * cell); y += 2) for(let x = cx * cell; x < Math.min(w, (cx + 1) * cell); x += 2) vals.push(lum[y * w + x]);
+    vals.sort((a, b) => a - b); paper[cy * cw + cx] = vals[Math.floor(vals.length * 0.8)] || 255;
+  }
+  // 1. How dark each pixel is compared with the paper around it
+  const A = new Float32Array(w * h);
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    const i = y * w + x, bg = paper[Math.floor(y / cell) * cw + Math.floor(x / cell)];
+    A[i] = Math.max(0, Math.min(1, (bg - lum[i] - 25) / Math.max(40, bg * 0.45)));
+  }
+  // 2. Group the ink into connected strokes, so scanner edges and watermarks can be left out
+  const lab = new Int32Array(w * h), comps = [], stack = [];
+  for(let start = 0; start < w * h; start++){
+    if(A[start] <= 0.3 || lab[start]) continue;
+    const c = {id: comps.length + 1, n: 0, x0: w, y0: h, x1: 0, y1: 0};
+    lab[start] = c.id; stack.push(start);
+    while(stack.length){
+      const i = stack.pop(), x = i % w, y = (i - x) / w;
+      c.n++; if(x < c.x0) c.x0 = x; if(x > c.x1) c.x1 = x; if(y < c.y0) c.y0 = y; if(y > c.y1) c.y1 = y;
+      for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++){
+        const nx = x + dx, ny = y + dy; if(nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx; if(!lab[j] && A[j] > 0.3){ lab[j] = c.id; stack.push(j); }
+      }
+    }
+    comps.push(c);
+  }
+  // Scanner edges are long thin strips along a side of the photo; leave those out
+  const edge = Math.max(3, Math.round(Math.min(w, h) * 0.01));
+  const isEdgeStrip = c => {
+    const touches = c.x0 <= edge || c.y0 <= edge || c.x1 >= w - 1 - edge || c.y1 >= h - 1 - edge;
+    const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+    return touches && ((bw > w * 0.4 && bh < h * 0.08) || (bh > h * 0.4 && bw < w * 0.08));
+  };
+  let cands = comps.filter(c => c.n >= 20 && (seeThrough || !isEdgeStrip(c)));
+  if(!cands.length) cands = comps.filter(c => c.n >= 20);
+  if(!cands.length) throw new Error("No signature found in that photo. Use a dark pen on white paper.");
+  // The signature is the biggest stroke plus anything close to it (dots, separate letters)
+  const main = cands.reduce((a, b) => b.n > a.n ? b : a);
+  const grow = Math.max(main.x1 - main.x0, main.y1 - main.y0) * 0.3;
+  const keep = seeThrough ? new Set(cands.map(c => c.id)) : new Set(cands.filter(c => c.x1 >= main.x0 - grow && c.x0 <= main.x1 + grow && c.y1 >= main.y0 - grow && c.y0 <= main.y1 + grow).map(c => c.id));
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for(const c of comps) if(keep.has(c.id)){ minX = Math.min(minX, c.x0); minY = Math.min(minY, c.y0); maxX = Math.max(maxX, c.x1); maxY = Math.max(maxY, c.y1); }
+  // 3. One even ink colour, taken from the darkest part of the signature
+  let ir = 0, ig = 0, ib = 0, cnt = 0;
+  for(let i = 0; i < w * h; i++) if(keep.has(lab[i]) && A[i] > 0.6){ ir += px[i*4]; ig += px[i*4+1]; ib += px[i*4+2]; cnt++; }
+  const k = cnt ? 0.6 / cnt : 0;
+  const ink = cnt ? [ir * k, ig * k, ib * k].map(Math.round) : [20, 20, 30];
+  // 4. Keep the signature (faint pen strokes made solid, edges kept smooth), clear everything else
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    const i = y * w + x;
+    let a = Math.min(1, A[i] / 0.55);
+    if(lab[i] && !keep.has(lab[i])) a = 0;
+    if(x < minX - 3 || x > maxX + 3 || y < minY - 3 || y > maxY + 3) a = 0;
+    px[i*4] = ink[0]; px[i*4+1] = ink[1]; px[i*4+2] = ink[2];
+    px[i*4+3] = Math.round(a * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  const pad = 6; minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad); maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+  const cw2 = maxX - minX + 1, ch2 = maxY - minY + 1, s2 = Math.min(1, 220 / ch2, 700 / cw2);
+  const out = document.createElement("canvas"); out.width = Math.round(cw2 * s2); out.height = Math.round(ch2 * s2);
+  out.getContext("2d").drawImage(cv, minX, minY, cw2, ch2, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
 }
 
 // Sign in to the clinic app once (nothing is kept) and copy the doctor's details and signature
