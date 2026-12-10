@@ -231,8 +231,9 @@ async function renderStaffDashboard() {
     staff logins under <a href="#staff">Staff</a>, then register members under <a href="#members">Members</a>.</div>`;
 
   $('content').innerHTML = `
-    <div class="home-head"><h2 class="home-greet">${greet}, ${esc(ME.name.split(' ').slice(0, 2).join(' '))}</h2>
+    <div class="home-head"><div><h2 class="home-greet">${greet}, ${esc(ME.name.split(' ').slice(0, 2).join(' '))}</h2>
       <p class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${desk ? ` · ${SECTION_LABEL[ME.section]} section` : ''}</p></div>
+      ${boss ? `<button class="btn btn-ghost pub-btn" id="pub-open" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Public page</button>` : ''}</div>
     ${setupHint}
     ${ME.role !== 'trainer' ? `<div class="home-quick">${dayPassBtn('big')}<span class="muted small" id="dp-today"></span></div>` : ''}
     <div class="stats">${cards.join('')}</div>
@@ -266,6 +267,7 @@ async function renderStaffDashboard() {
             <span class="muted">${new Date(a2.checked_in_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></li>`).join('')}</ul></section>` : ''}
       </div>
     </div>`;
+  $('pub-open')?.addEventListener('click', openPublicPage);
   stagger($('content'));
   animateCounts($('content'));
   if ($('h-how')) drawHomeAnalysis($('h-how'));
@@ -477,3 +479,35 @@ async function fillME(me) {
     renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym administrator to add you as staff or as a member.");
   }
 })();
+
+// The gym's public page (gym.html): view it, share it, print its QR code
+function openPublicPage() {
+  const url = new URL('gym.html', location.href).href.split('#')[0].split('?')[0];
+  const qr = window.GymQR ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(url, 'M'))}` : '';
+  const body = openModal({ title: 'Public page', body: `
+    <div class="pub-modal">
+      ${qr ? `<img class="pub-qr" src="${qr}" alt="QR code for the public page">` : ''}
+      <p class="muted small" style="margin:.2rem 0 .6rem">Timings, WhatsApp, directions, services and your clinic. Members get this QR on every receipt.</p>
+      <div class="pub-link"><input readonly value="${esc(url)}" aria-label="Link"><button class="btn btn-ghost sm" id="pm-copy">Copy</button></div>
+      <div class="btn-row wrap end">
+        ${ME.role === 'owner' ? '<a class="btn btn-ghost" href="#settings" id="pm-edit">Edit details</a>' : ''}
+        <a class="btn btn-ghost wa" href="https://wa.me/?text=${encodeURIComponent(`${ME.gym?.name || 'Giants Gym'}: timings, WhatsApp and directions\n${url}`)}" target="_blank" rel="noopener">Share on WhatsApp</a>
+        <button class="btn btn-ghost" id="pm-print">Print QR poster</button>
+        <a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">View page</a>
+      </div>
+    </div>` });
+  body.querySelector('#pm-copy').addEventListener('click', () => navigator.clipboard?.writeText(url).then(() => toast('Link copied', 'good')));
+  body.querySelector('#pm-edit')?.addEventListener('click', () => { closeModal(); setTimeout(() => $('pub-form')?.scrollIntoView({ behavior: 'smooth' }), 700); });
+  body.querySelector('#pm-print').addEventListener('click', () => {
+    const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the poster.', 'bad');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(ME.gym?.name || 'Giants Gym')} QR</title><style>
+      @page{size:A4;margin:14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Montserrat,Segoe UI,Arial,sans-serif;text-align:center;margin:0;color:#111}
+      .top{background:#0d0d0f;color:#fff;border-radius:18px;padding:22px}.top img{width:90px;height:90px;border-radius:50%;border:4px solid #ffd400}
+      h1{margin:10px 0 0;font-size:34px;letter-spacing:.04em;text-transform:uppercase}h1 b{color:#ffd400}.q{width:120mm;height:120mm;margin:14mm auto 6mm;display:block}
+      p{font-size:20px;font-weight:700;margin:0}small{display:block;color:#555;font-size:14px;margin-top:6px}</style></head><body>
+      <div class="top"><img src="${new URL('assets/giants-gym-logo.jpg', location.href).href}" alt=""><h1>${esc(ME.gym?.name || 'Giants Gym')}</h1></div>
+      <img class="q" src="${qr}" alt=""><p>Scan for timings, WhatsApp, directions &amp; our clinic</p><small>${esc(url)}</small>
+      <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+    w.document.close();
+  });
+}

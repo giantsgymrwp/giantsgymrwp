@@ -1552,3 +1552,16 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .rc-qr b { display: block; color: #111; font-size: .95rem; }
 .receipt .rc-qr span { color: #555; } .receipt .rc-qr { border-color: #ccc; }
 @media print { .rc-qr { border-color: #999; } .rc-qr span, .rc-qr b { color: #111 !important; } .rc-qr img { width: 30mm; height: 30mm; } }
+.home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.pub-btn { gap: .45rem; }
+.pub-btn svg { width: 18px; height: 18px; color: var(--brand-text); }
+.pub-modal { text-align: center; }
+.pub-qr { width: 200px; height: 200px; background: #fff; padding: 6px; border-radius: 14px; image-rendering: pixelated; }
+.pub-link { display: flex; gap: .4rem; margin-bottom: .8rem; }
+.pub-link input { flex: 1; min-width: 0; font-size: .85rem; }
+.pub-btn { display: inline-flex; align-items: center; }
+@media (max-width: 600px) {
+  .home-quick .daypass-btn { flex: 1 1 100%; }
+  .home-quick #dp-today { flex: 1 1 100%; text-align: center; margin-top: -.4rem; }
+  .home-head .pub-btn { padding: .5rem .9rem; font-size: .85rem; }
+}
