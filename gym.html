@@ -103,7 +103,8 @@ footer a{color:var(--soft)}
 .intro b{display:block;text-align:center;margin-top:14px;font-weight:900;letter-spacing:.18em;animation:rise .5s .45s both}
 @keyframes land{from{transform:scale(.3) rotate(-20deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.waiting .hero .in,.waiting .acts,.waiting #info{opacity:0}
+.waiting .hero .in,.waiting .acts,.waiting #info,.waiting .fb{opacity:0}
+.ready .fb{animation:rise .45s .4s ease both}
 .ready .hero .in{animation:rise .5s ease-out both}
 .ready .act{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
 .ready .act:nth-child(2){animation-delay:.08s}.ready .act:nth-child(3){animation-delay:.16s}
@@ -113,6 +114,62 @@ footer a{color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.intro{display:none}.waiting .hero .in,.waiting .acts,.waiting #info{opacity:1}}
 @media (max-width:420px){.hero h1{font-size:1.45rem}.logo{width:68px;height:68px}.cacts a{font-size:.8rem}.sec b{font-size:1rem}}
 @media (max-width:340px){.hours{grid-template-columns:1fr}}
+
+/* ---- feedback ---- */
+.fb{border:2px solid var(--y);background:linear-gradient(180deg,#1a1a10,var(--card) 40%)}
+.prog{display:flex;gap:6px;margin:2px 0 14px}
+.prog i{flex:1;height:5px;border-radius:9px;background:var(--line);overflow:hidden;position:relative}
+.prog i::after{content:"";position:absolute;inset:0;background:var(--y);transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.prog i.on::after{transform:scaleX(1)}
+[dir="rtl"] .prog i::after{transform-origin:right}
+.step{animation:rise .32s ease both}
+.q{font-size:1.15rem;font-weight:800;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 14px;font-size:.92rem}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.face{background:none;border:2px solid transparent;border-radius:16px;padding:8px 2px 6px;cursor:pointer;font:inherit;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .15s,background .2s,border-color .2s}
+.face .e{font-size:2.4rem;line-height:1;filter:grayscale(.35);transition:transform .2s,filter .2s}
+.face small{font-size:.72rem;color:var(--soft);text-align:center;line-height:1.2}
+.face:hover .e{transform:scale(1.12);filter:none}
+.face[aria-pressed="true"]{background:rgba(255,212,0,.12);border-color:var(--y)}
+.face[aria-pressed="true"] .e{filter:none;animation:fpop .45s ease}
+.face[aria-pressed="true"] small{color:var(--text);font-weight:700}
+@keyframes fpop{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}70%{transform:scale(.95) rotate(4deg)}100%{transform:scale(1.1)}}
+.alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.alt button,.tag,.kseg button{background:var(--card2);border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font:600 .88rem Montserrat,sans-serif;cursor:pointer;color:var(--text)}
+.alt button:hover{border-color:var(--y)}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag[aria-pressed="true"]{background:var(--y);border-color:var(--y);color:#111}
+.tag[aria-pressed="true"]::before{content:"✓ "}
+.tag.bad[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.kseg{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.kseg button{flex:1 1 auto;border-radius:10px}
+.kseg button[aria-pressed="true"]{border-color:var(--y);background:rgba(255,212,0,.14);font-weight:800}
+.fb textarea,.fb input,.fb select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#0f0f12;color:var(--text)}
+.fb textarea{min-height:110px;resize:vertical}
+.fb label{display:block;font-weight:700;font-size:.88rem;margin:12px 0 6px}
+.fb label small{font-weight:500;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:#121215}
+.more summary{cursor:pointer;padding:12px 0;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"＋"}.more[open] summary::after{content:"－"}.more[open]{padding-bottom:12px}
+.fnav{display:flex;gap:10px;margin-top:16px}
+.fnav .back{flex:none;background:none;border:1.5px solid var(--line);border-radius:12px;padding:0 16px;font:700 .95rem Montserrat,sans-serif;cursor:pointer;color:var(--text)}
+.send{flex:1;border:0;border-radius:12px;background:var(--y);color:#111;font:800 1rem Montserrat,sans-serif;padding:13px;cursor:pointer}
+.send:disabled{opacity:.6}
+.chosen{display:inline-flex;align-items:center;gap:6px;background:rgba(255,212,0,.12);border-radius:999px;padding:3px 12px 3px 6px;font-size:.88rem;margin-bottom:10px}
+.chosen .e{font-size:1.3rem}
+.count{text-align:right;font-size:.78rem;color:var(--soft);margin-top:4px}
+.err{color:var(--red);font-weight:700;margin:10px 0 0;min-height:1.2em}
+.note{font-size:.82rem;color:var(--soft);margin-top:10px}
+.thanks{text-align:center;padding:18px 6px}
+.thanks .tick{width:64px;height:64px;border-radius:50%;background:var(--y);color:#111;display:grid;place-items:center;margin:0 auto 12px;font-size:2rem;animation:tickIn .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes tickIn{from{transform:scale(0)}to{transform:scale(1)}}
+.thanks button{margin-top:12px;background:none;border:1.5px solid var(--line);color:var(--text);border-radius:10px;padding:10px 16px;font:700 .9rem Montserrat,sans-serif;cursor:pointer}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+.hp{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip-path:inset(50%);border:0;padding:0}
+[dir="rtl"] .fb textarea,[dir="rtl"] .fb input{font-family:"Noto Nastaliq Urdu",Montserrat,serif}
+@media (max-width:380px){.two{grid-template-columns:1fr}.face .e{font-size:2rem}}
 </style>
 </head>
 <body class="waiting">
@@ -135,6 +192,13 @@ footer a{color:var(--soft)}
     <span class="jt"><b data-t="join">Join our WhatsApp community</b><small data-t="joinSub">Announcements, timings changes, offers and tips</small></span><span class="ja" aria-hidden="true">→</span>
   </a>
   <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
+  <section class="card fb" id="fbCard" aria-labelledby="fbH">
+    <h2 id="fbH"><i></i><span data-t="fbTitle">Tell us how we're doing</span></h2>
+    <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div id="fbStep"></div>
+  </section>
+  <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <canvas id="confetti" aria-hidden="true"></canvas>
   <button class="share" id="share" type="button" data-t="share">Share this page</button>
   <footer id="foot"></footer>
 </main>
@@ -151,6 +215,16 @@ const T = {
     clinicLbl:"Medical supervision", clinicWhy:"Personal training and nutrition plans at Giants Gym are checked and approved by our medical supervisor. For pain, injuries, diet or any medical question, consult at the clinic.",
     supervisor:"Medical supervisor", clinicHours:"Clinic timings", clinicAddr:"Clinic address", clinicSvc:"Clinic services", follow:"Follow us",
     join:"Join our WhatsApp community", joinSub:"Announcements, timing changes, offers and tips",
+    fbTitle:"Tell us how we're doing", q1:"How is your experience at the gym?", s1:"Tap a face. It takes less than a minute.", f1:"Very bad", f2:"Bad", f3:"Okay", f4:"Good", f5:"Excellent",
+    altComplaint:"I want to make a complaint", altSuggestion:"I have a suggestion", q2good:"What do you like?", q2bad:"What could be better?", q2c:"What is the complaint about?", q2s:"What is the suggestion about?", s2:"Tap all that apply.",
+    kind:"This is a", kFeedback:"Feedback", kComplaint:"Complaint", kSuggestion:"Suggestion", kCompliment:"Compliment",
+    q3:"Anything you'd like to add?", s3opt:"Optional, but it helps us understand.", s3req:"Please tell us what happened.",
+    ph_fb:"What's going well, and what could be better?", ph_co:"What happened? When, and who was involved?", ph_su:"What would you like us to do?", ph_cm:"Who would you like to thank, and why?",
+    reply:"Want a reply? Add your details", name:"Your name", phone:"Phone", member:"Member no.", section:"Section", opt:"(optional)",
+    next:"Next", back:"Back", send:"Send", sending:"Sending…", needMsg:"Please write a few words, or go back and tap a topic.",
+    failed:"It couldn't be sent. Check your internet and try again.", privacy:"Only the gym management sees your phone number.",
+    thanks:"Thank you!", thanksMsg:"Your message has reached the management.", thanksComplaint:"Your complaint has reached the management. We'll look into it.",
+    thanksHappy:"We're so glad you enjoy training with us. 💪", again:"Send another",
     lang:"اردو", noTime:"Ask at the front desk", staff:"Staff login", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
@@ -159,6 +233,16 @@ const T = {
     clinicLbl:"طبی نگرانی", clinicWhy:"جائنٹس جم میں پرسنل ٹریننگ اور غذائی پلان ہمارے میڈیکل سپروائزر چیک اور منظور کرتے ہیں۔ درد، چوٹ، غذا یا کسی طبی سوال کے لیے کلینک میں مشورہ کریں۔",
     supervisor:"میڈیکل سپروائزر", clinicHours:"کلینک کے اوقات", clinicAddr:"کلینک کا پتہ", clinicSvc:"کلینک کی سہولیات", follow:"ہمیں فالو کریں",
     join:"ہماری واٹس ایپ کمیونٹی میں شامل ہوں", joinSub:"اعلانات، اوقات میں تبدیلی، آفرز اور ٹپس",
+    fbTitle:"ہمیں اپنی رائے دیں", q1:"جم میں آپ کا تجربہ کیسا ہے؟", s1:"کسی چہرے پر ٹیپ کریں۔ ایک منٹ سے کم لگے گا۔", f1:"بہت برا", f2:"برا", f3:"ٹھیک", f4:"اچھا", f5:"بہترین",
+    altComplaint:"میں شکایت کرنا چاہتا/چاہتی ہوں", altSuggestion:"میری ایک تجویز ہے", q2good:"کیا اچھا لگتا ہے؟", q2bad:"کیا بہتر ہو سکتا ہے؟", q2c:"شکایت کس بارے میں ہے؟", q2s:"تجویز کس بارے میں ہے؟", s2:"جو لاگو ہوں سب پر ٹیپ کریں۔",
+    kind:"یہ ہے", kFeedback:"رائے", kComplaint:"شکایت", kSuggestion:"تجویز", kCompliment:"تعریف",
+    q3:"کچھ اور بتانا چاہیں گے؟", s3opt:"اختیاری، لیکن اس سے ہمیں سمجھنے میں مدد ملتی ہے۔", s3req:"براہِ کرم بتائیں کیا ہوا۔",
+    ph_fb:"کیا اچھا ہے اور کیا بہتر ہو سکتا ہے؟", ph_co:"کیا ہوا؟ کب اور کس کے ساتھ؟", ph_su:"آپ کیا چاہیں گے کہ ہم کریں؟", ph_cm:"آپ کس کا شکریہ ادا کرنا چاہتے ہیں اور کیوں؟",
+    reply:"جواب چاہیے؟ اپنی تفصیل لکھیں", name:"آپ کا نام", phone:"فون", member:"ممبر نمبر", section:"سیکشن", opt:"(اختیاری)",
+    next:"آگے", back:"واپس", send:"بھیجیں", sending:"بھیجا جا رہا ہے…", needMsg:"براہِ کرم چند الفاظ لکھیں، یا واپس جا کر کوئی موضوع چنیں۔",
+    failed:"پیغام نہیں بھیجا جا سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔", privacy:"آپ کا فون نمبر صرف جم انتظامیہ دیکھتی ہے۔",
+    thanks:"شکریہ!", thanksMsg:"آپ کا پیغام انتظامیہ تک پہنچ گیا ہے۔", thanksComplaint:"آپ کی شکایت انتظامیہ تک پہنچ گئی ہے۔ ہم اسے دیکھیں گے۔",
+    thanksHappy:"ہمیں خوشی ہے کہ آپ کو ہمارے ساتھ ٹریننگ اچھی لگتی ہے۔ 💪", again:"ایک اور بھیجیں",
     lang:"English", noTime:"ریسیپشن سے معلوم کریں", staff:"اسٹاف لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
@@ -179,7 +263,7 @@ function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach(e => { e.textContent = t(e.dataset.t); });
   $("lang").textContent = t("lang");
-  draw();
+  draw(); if (typeof drawStep === "function") drawStep(false);
 }
 // Today's timings for a section: [["06:00","11:00"], ["16:00","23:00"]]
 const slotsOf = key => Array.isArray(G?.slots?.[key]) ? G.slots[key] : (G?.[key + "_open"] && G?.[key + "_close"] ? [[G[key + "_open"], G[key + "_close"]]] : []);
@@ -250,7 +334,7 @@ function clinicCard() {
 async function load() {
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || window.GG_CONFIG || {};
   try {
-    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {auth: {persistSession: false}});
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {auth: {persistSession: false}}); SB = sb;
     const {data, error} = await sb.rpc("public_gym_info");
     if (error) throw error;
     G = data || {name: "Giants Gym"};
@@ -265,6 +349,123 @@ async function load() {
     } catch (e) {}
   }
 }
+
+/* ---------- feedback ---------- */
+const TAGS = {
+  good: [["Trainers", "ٹرینرز"], ["Equipment", "مشینیں"], ["Clean gym", "صاف ستھرا جم"], ["Reception", "ریسیپشن"], ["Atmosphere", "ماحول"],
+         ["Ladies section", "زنانہ سیکشن"], ["Timings", "اوقات"], ["Fair fees", "مناسب فیس"]],
+  bad:  [["Crowded", "رش"], ["Broken equipment", "خراب مشینیں"], ["Cleanliness", "صفائی"], ["Washrooms", "واش روم"], ["AC / fans", "اے سی / پنکھے"],
+         ["Trainers", "ٹرینرز"], ["Reception", "ریسیپشن"], ["Timings", "اوقات"], ["Fees", "فیس"], ["Music", "میوزک"]],
+  idea: [["New equipment", "نئی مشینیں"], ["Timings", "اوقات"], ["Classes", "کلاسز"], ["Ladies section", "زنانہ سیکشن"], ["Drinking water", "پینے کا پانی"],
+         ["Parking", "پارکنگ"], ["Lockers", "لاکرز"], ["Other", "دیگر"]]
+};
+const FACES = ["😠", "🙁", "😐", "🙂", "🤩"];
+const F = {step: 1, rating: null, kind: "feedback", tags: new Set(), msg: "", name: "", phone: "", member: (new URLSearchParams(location.search).get("m") || "").slice(0, 20), section: ""};
+const noMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const vibe = () => { try { navigator.vibrate?.(12); } catch (e) {} };
+const tagSet = () => F.kind === "suggestion" ? "idea" : (F.kind === "complaint" || (F.rating != null && F.rating <= 3)) ? "bad" : "good";
+function progress() { document.querySelectorAll(".prog i").forEach((e, i) => e.classList.toggle("on", F.step === 4 || i < F.step)); }
+function drawStep(animate = true) {
+  const box = $("fbStep"); if (!box) return;
+  progress();
+  const wrap = html => `<div class="step"${animate ? "" : ' style="animation:none"'}>${html}</div>`;
+  if (F.step === 1) {
+    box.innerHTML = wrap(`<p class="q">${esc(t("q1"))}</p><p class="sub">${esc(t("s1"))}</p>
+      <div class="faces" role="group" aria-label="${esc(t("q1"))}">${FACES.map((e, i) => `<button type="button" class="face" data-r="${i + 1}" aria-pressed="${F.rating === i + 1}"><span class="e" aria-hidden="true">${e}</span><small>${esc(t("f" + (i + 1)))}</small></button>`).join("")}</div>
+      <div class="alt"><button type="button" data-alt="complaint">⚠️ ${esc(t("altComplaint"))}</button><button type="button" data-alt="suggestion">💡 ${esc(t("altSuggestion"))}</button></div>`);
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
+      vibe(); F.rating = +b.dataset.r; F.kind = F.rating <= 2 ? "complaint" : "feedback"; F.tags.clear();
+      box.querySelectorAll("[data-r]").forEach(x => x.setAttribute("aria-pressed", x === b));
+      setTimeout(() => { F.step = 2; drawStep(); }, noMotion() ? 0 : 420);
+    });
+    box.querySelectorAll("[data-alt]").forEach(b => b.onclick = () => { vibe(); F.kind = b.dataset.alt; F.rating = null; F.tags.clear(); F.step = 2; drawStep(); });
+    return;
+  }
+  const chosen = F.rating ? `<span class="chosen"><span class="e">${FACES[F.rating - 1]}</span>${esc(t("f" + F.rating))}</span>` : "";
+  if (F.step === 2) {
+    const set = tagSet(), q = F.kind === "complaint" && !F.rating ? "q2c" : F.kind === "suggestion" ? "q2s" : set === "good" ? "q2good" : "q2bad";
+    box.innerHTML = wrap(`${chosen}<p class="q">${esc(t(q))}</p><p class="sub">${esc(t("s2"))}</p>
+      <div class="tags">${TAGS[set].map(([en, ur]) => `<button type="button" class="tag ${set === "bad" ? "bad" : ""}" data-tag="${esc(en)}" aria-pressed="${F.tags.has(en)}">${esc(lang === "ur" ? ur : en)}</button>`).join("")}</div>
+      <div class="kseg" role="group" aria-label="${esc(t("kind"))}">${["feedback", "complaint", "suggestion", "compliment"].map(k => `<button type="button" data-kind="${k}" aria-pressed="${F.kind === k}">${esc(t("k" + k[0].toUpperCase() + k.slice(1)))}</button>`).join("")}</div>
+      <div class="fnav"><button type="button" class="back" id="bk">${esc(t("back"))}</button><button type="button" class="send" id="nx">${esc(t("next"))}</button></div>`);
+    box.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { vibe(); const k = b.dataset.tag; F.tags.has(k) ? F.tags.delete(k) : F.tags.add(k); b.setAttribute("aria-pressed", F.tags.has(k)); });
+    box.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { const before = tagSet(); F.kind = b.dataset.kind; if (tagSet() !== before) F.tags.clear(); drawStep(false); });
+    $("bk").onclick = () => { F.step = 1; drawStep(); };
+    $("nx").onclick = () => { F.step = 3; drawStep(); };
+    return;
+  }
+  if (F.step === 3) {
+    const need = (F.kind === "complaint" || F.kind === "suggestion") && !F.tags.size;
+    const ph = {feedback: "ph_fb", complaint: "ph_co", suggestion: "ph_su", compliment: "ph_cm"}[F.kind];
+    const tagLine = [...F.tags].map(en => { const x = TAGS[tagSet()].find(([e]) => e === en); return lang === "ur" && x ? x[1] : en; }).join(" · ");
+    box.innerHTML = wrap(`${chosen}${tagLine ? `<p class="sub" style="margin:0 0 8px">${esc(tagLine)}</p>` : ""}
+      <p class="q">${esc(t("q3"))}</p><p class="sub">${esc(t(need ? "s3req" : "s3opt"))}</p>
+      <textarea id="msg" maxlength="2000" dir="auto" placeholder="${esc(t(ph))}">${esc(F.msg)}</textarea><div class="count" id="cnt"></div>
+      <details class="more" ${F.phone || F.name || F.kind === "complaint" ? "open" : ""}><summary>${esc(t("reply"))}</summary>
+        <label for="nm">${esc(t("name"))} <small>${esc(t("opt"))}</small></label><input id="nm" maxlength="80" autocomplete="name" dir="auto" value="${esc(F.name)}">
+        <div class="two">
+          <div><label for="ph">${esc(t("phone"))} <small>${esc(t("opt"))}</small></label><input id="ph" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="03xx xxxxxxx" value="${esc(F.phone)}"></div>
+          <div><label for="mb">${esc(t("member"))} <small>${esc(t("opt"))}</small></label><input id="mb" maxlength="20" placeholder="GG-0012" autocomplete="off" value="${esc(F.member)}"></div>
+        </div>
+        <label for="sc">${esc(t("section"))} <small>${esc(t("opt"))}</small></label>
+        <select id="sc"><option value=""></option><option value="gents" ${F.section === "gents" ? "selected" : ""}>${esc(t("gents"))}</option><option value="ladies" ${F.section === "ladies" ? "selected" : ""}>${esc(t("ladies"))}</option></select>
+        <p class="note">${esc(t("privacy"))}</p></details>
+      <p class="err" id="err" role="alert"></p>
+      <div class="fnav"><button type="button" class="back" id="bk">${esc(t("back"))}</button><button type="button" class="send" id="go">${esc(t("send"))}</button></div>`);
+    const keep = () => { F.msg = $("msg").value; F.name = $("nm").value; F.phone = $("ph").value; F.member = $("mb").value; F.section = $("sc").value; };
+    const cnt = () => { const n = $("msg").value.length; $("cnt").textContent = n > 1500 ? `${n} / 2000` : ""; };
+    $("msg").oninput = () => { keep(); cnt(); }; cnt();
+    ["nm", "ph", "mb", "sc"].forEach(id => $(id).oninput = keep); $("sc").onchange = keep;
+    $("bk").onclick = () => { keep(); F.step = 2; drawStep(); };
+    $("go").onclick = () => { keep(); sendFb(); };
+    return;
+  }
+  const happy = F.rating >= 4 && F.kind !== "complaint";
+  box.innerHTML = wrap(`<div class="thanks"><div class="tick" aria-hidden="true">${happy ? "💪" : "✓"}</div>
+    <h2 style="justify-content:center">${esc(t("thanks"))}</h2>
+    <p>${esc(t(F.kind === "complaint" ? "thanksComplaint" : happy ? "thanksHappy" : "thanksMsg"))}</p>
+    <button type="button" id="again">${esc(t("again"))}</button></div>`);
+  $("again").onclick = () => { Object.assign(F, {step: 1, rating: null, kind: "feedback", msg: "", name: "", phone: "", section: ""}); F.tags.clear(); drawStep(); };
+}
+let SB = null;
+async function sendFb() {
+  $("err").textContent = "";
+  if ($("hp").value) return;   // filled only by robots
+  const msg = F.msg.trim();
+  if (msg.length < 2 && !F.tags.size) { $("err").textContent = t("needMsg"); $("msg").focus(); return; }
+  const btn = $("go"); btn.disabled = true; btn.textContent = t("sending");
+  try {
+    if (!SB) throw new Error("offline");
+    const {error} = await SB.rpc("submit_gym_feedback", {p_kind: F.kind, p_rating: F.rating, p_message: msg, p_tags: [...F.tags],
+      p_section: F.section || null, p_name: F.name.trim() || null, p_phone: F.phone.trim() || null, p_member: F.member.trim() || null});
+    if (error) throw error;
+    F.step = 4; drawStep(); $("fbCard").scrollIntoView({behavior: noMotion() ? "auto" : "smooth", block: "start"});
+    if (F.rating >= 4 && F.kind !== "complaint") confetti();
+  } catch (e) {
+    $("err").textContent = /Too many|Please/.test(e?.message || "") ? e.message : t("failed");
+    btn.disabled = false; btn.textContent = t("send");
+  }
+}
+function confetti() {
+  if (noMotion()) return;
+  const c = $("confetti"), g = c.getContext("2d"), dpr = devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; g.scale(dpr, dpr);
+  const cols = ["#ffd400", "#ffffff", "#35c972", "#ffb800", "#111111"];
+  const P = Array.from({length: 90}, () => ({x: innerWidth / 2, y: innerHeight * .45, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 4,
+    s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)]}));
+  const end = performance.now() + 1800;
+  (function frame(now) {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    P.forEach(p => { p.vy += .32; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.globalAlpha = Math.max(0, (end - now) / 900); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); });
+    if (now < end) requestAnimationFrame(frame); else g.clearRect(0, 0, innerWidth, innerHeight);
+  })(performance.now());
+}
+// a link like gym.html#complaint or #feedback opens straight on the form
+const pre = location.hash.slice(1);
+if (["complaint", "suggestion"].includes(pre)) { F.kind = pre; F.step = 2; }
+if (pre) setTimeout(() => $("fbCard")?.scrollIntoView({block: "start"}), 1700);
+
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try { localStorage.setItem("gg.pub.lang", lang); } catch (e) {} applyLang(); };
 $("share").onclick = async () => {
   const data = {title: G?.name || document.title, url: location.href.split("#")[0]};

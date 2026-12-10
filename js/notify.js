@@ -134,6 +134,7 @@ const NOTIF_KINDS = {
   payment_to_verify: ['Online payment to verify', 'A fee, day pass or other income is paid by JazzCash, Easypaisa, bank or card'],
   waiver_request:   ['Admission fee switch-off asked', 'A receptionist or the manager asks to switch off a new member’s admission fee'],
   waiver_decided:   ['Admission fee decision', 'The administrator switches the admission fee off or keeps it', 'The person who asked'],
+  feedback:         ['Feedback or complaint', 'Someone sends feedback, a complaint or a suggestion from the public page'],
   pt_request:       ['Personal training request', 'A trainer asks for a member to be put on personal training with them'],
   pt_decided:       ['Personal training request decided', 'The medical supervisor approves or declines a trainer’s request', 'The trainer who asked'],
   plan_submitted:   ['Workout plan to approve', 'A trainer sends a workout plan for approval'],
@@ -142,7 +143,7 @@ const NOTIF_KINDS = {
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 

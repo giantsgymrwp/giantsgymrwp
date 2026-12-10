@@ -14,6 +14,7 @@ const NAV = [
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
   { id: 'analysis',   label: 'Analysis',      roles: ['owner', 'manager'], ready: true },
+  { id: 'feedback',   label: 'Feedback',      roles: ['owner', 'manager'], ready: true },
   { id: 'settings',   label: 'Settings',      roles: ['owner', 'manager'], ready: true },
 ];
 
@@ -34,12 +35,13 @@ const NAV_ICON = {
   plans: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 12v4"/>',
   analysis: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  feedback: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
   ['Front desk', ['members', 'fees', 'payments', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts']],
-  ['Manage', ['plans', 'staff', 'analysis', 'settings']],
+  ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
 
@@ -159,7 +161,7 @@ async function renderStaffDashboard() {
   const lmISO = lm0.toLocaleDateString('en-CA'), lmEndISO = lmEnd.toLocaleDateString('en-CA'), m0ISO = m0.toLocaleDateString('en-CA');
   const safe = p => p.then(x => x, () => ({ data: null, count: 0, error: true }));
 
-  const [st, plansN, pays, checkins, scans, leave, duty, inv, waivers] = await Promise.all([
+  const [st, plansN, pays, checkins, scans, leave, duty, inv, waivers, fb] = await Promise.all([
     safe(sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, end_date, plan_name, balance, join_date').limit(5000)),
     countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
     canSeeMoney ? safe(sb.from('payments').select('amount, paid_at').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
@@ -169,6 +171,7 @@ async function renderStaffDashboard() {
     safe(sb.rpc('staff_on_duty')),
     inventoryAttention().catch(() => []),
     ME.role === 'owner' ? safe(sb.from('admission_waivers').select('id', { count: 'exact', head: true }).eq('status', 'requested')) : Promise.resolve({ count: 0 }),
+    boss ? safe(sb.from('gym_feedback').select('kind, rating, status, created_at').gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).limit(500)) : Promise.resolve({ data: [] }),
   ]);
   if ($('content').dataset.view !== 'dashboard') return;
 
@@ -191,6 +194,8 @@ async function renderStaffDashboard() {
       <span class="stat-label">${label}</span>
       <span class="stat-value" data-count="${Number(value) || 0}" ${isMoney ? 'data-money="1"' : ''}>${isMoney ? money(0) : 0}</span>
       ${note ? `<span class="stat-note">${note}</span>` : ''}</a>`;
+  const FB = fb?.data || [], fbNew = FB.filter(x => x.status === 'new'), fbComplaints = fbNew.filter(x => x.kind === 'complaint');
+  const rated = FB.filter(x => x.rating), avgR = rated.length ? rated.reduce((t2, x) => t2 + x.rating, 0) / rated.length : 0;
   const cards = [
     card('Active members', active.length, desk ? `${SECTION_LABEL[ME.section] || ''} section` : `Gents ${g} · Ladies ${l}`, '#members', '', false, "MEM.filter='active'"),
     card('Renewals due', expiring.length, 'in the next 7 days', ME.role === 'trainer' ? '#members' : '#fees', expiring.length ? 'tone-yellow' : '', false, ME.role === 'trainer' ? "MEM.filter='expiring'" : "FEES.tab='week'"),
@@ -198,6 +203,7 @@ async function renderStaffDashboard() {
     boss ? card(`Revenue · ${monthName}`, revNow, `Today ${money(revToday)}`, '#analysis', 'tone-brand', true)
          : desk ? card('Collected today', revToday, `${monthName}: ${money(revNow)}`, '#members', 'tone-brand', true) : card('Expired recently', lapsed.length, 'last 14 days', '#members'),
   ];
+  if (boss && !fb?.error) cards.push(card('Feedback', fbNew.length, FB.length ? `new · last 30 days ${FB.length}${avgR ? ` · ★ ${avgR.toFixed(1)}` : ''}` : 'from the public page', '#feedback', fbComplaints.length ? 'tone-red' : fbNew.length ? 'tone-yellow' : '', false, "FBK.status='new'"));
 
   // Progress against the same days of last month
   const meter = (label, a2, b2, fmt = v => v) => {
@@ -213,6 +219,7 @@ async function renderStaffDashboard() {
   if (oneName.length) att.push([`${oneName.length} member${oneName.length === 1 ? ' has' : 's have'} only one name: add the full name (${oneName.slice(0, 2).map(m => m.full_name).join(', ')}${oneName.length > 2 ? ' +' + (oneName.length - 2) : ''})`, '#members', "MEM.filter='onename'"]);
   const needDetails = rows.filter(m => m.details_pending);
   if (needDetails.length) att.push([`${needDetails.length} member${needDetails.length === 1 ? '' : 's'} need${needDetails.length === 1 ? 's' : ''} details filled in: ${needDetails.slice(0, 2).map(m => m.full_name).join(', ')}${needDetails.length > 2 ? ' +' + (needDetails.length - 2) : ''}`, '#members', "MEM.filter='incomplete'"]);
+  if (fbNew.length) att.push([`${fbNew.length} new feedback message${fbNew.length === 1 ? '' : 's'}${fbComplaints.length ? ` · ${fbComplaints.length} complaint${fbComplaints.length === 1 ? '' : 's'}` : ''}`, '#feedback', "FBK.status='new'"]);
   if (waivers?.count) att.push([`${waivers.count} admission fee switch-off${waivers.count === 1 ? '' : 's'} to approve`, '#dashboard', 'event.preventDefault();openWaivers()']);
   if (boss && pending.length) att.push([`${pending.length} new registration${pending.length === 1 ? '' : 's'} awaiting approval`, '#members', "MEM.filter='pending'"]);
   if (boss && scans.count) att.push([`${scans.count} paper form${scans.count === 1 ? '' : 's'} sent to you to check`, '#members', 'setTimeout(openScanQueue, 400)']);
@@ -469,7 +476,7 @@ async function fillME(me) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
-    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {});
+    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); fbBadgeRefresh().catch(() => {});
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {

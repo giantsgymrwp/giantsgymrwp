@@ -1601,3 +1601,19 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
   .slot-row .icon-btn { width: 32px; height: 32px; flex: none; }
   .slot-card { padding: .6rem .7rem; }
 }
+/* Feedback inbox */
+.fb-stats { margin-bottom: 1rem; }
+.fb-bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: .9rem; }
+.fb-bar select { width: auto; }
+.fb-list { display: grid; gap: .7rem; }
+.fb-card { padding: .9rem 1rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); border-left: 4px solid var(--border); }
+.fb-card.complaint { border-left-color: var(--red); } .fb-card.compliment { border-left-color: var(--green); } .fb-card.suggestion { border-left-color: var(--blue); } .fb-card.feedback { border-left-color: var(--brand-text); }
+.fb-top { display: flex; gap: .7rem; align-items: center; }
+.fb-face { font-size: 1.8rem; line-height: 1; }
+.fb-meta { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.fb-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0 0; }
+.fb-tags span { font-size: .78rem; padding: .15rem .55rem; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); }
+.fb-msg { margin: .6rem 0 .3rem; white-space: pre-wrap; font-size: .98rem; }
+.fb-who { margin: 0 0 .4rem; }
+.fb-note { margin: .2rem 0 .5rem; padding: .4rem .6rem; border-radius: 8px; background: var(--surface-2); }
+.fb-card .btn-row { margin: .4rem 0 0; }
