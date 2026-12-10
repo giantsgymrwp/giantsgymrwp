@@ -286,7 +286,7 @@ async function openReceipt(r) {
   const { data: pend } = r.t === 'fee' ? await sb.from('payment_cancels').select('id, status, reason').eq('payment_id', r.id).eq('status', 'requested').maybeSingle() : { data: null };
   const canProof = isBossRole(ME.role) || (r.by === ME.user.id && Date.now() - new Date(r.at) < 3 * 864e5);
   const proofUrl = r.proof ? (await sb.storage.from('paper-forms').createSignedUrl(r.proof, 600)).data?.signedUrl : null;
-  const text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${rcWhen(r)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪`;
+  const text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${rcWhen(r)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪\nTimings, WhatsApp & directions: ${new URL('gym.html', location.href).href.split('#')[0]}`;
   const num = r.phone ? waNumber(r.phone) : null;
   setModal(`Receipt ${r.no}`, `
     <div class="receipt print-area" id="receipt">
@@ -300,6 +300,7 @@ async function openReceipt(r) {
         <div class="rc-total"><dt>Paid</dt><dd>${money(r.amount)}</dd></div>
         ${owed ? `<div class="rc-due"><dt>Still owed</dt><dd>${money(owed)}</dd></div>` : ''}
       </dl>
+      ${typeof receiptQR === 'function' ? receiptQR() : ''}
       <p class="rc-foot">Received by ${esc(nameOf(r.by) === 'You' ? ME.name || '' : nameOf(r.by))} · Thank you for training with us</p>
     </div>
     ${pend ? `<p class="hint small no-print">A cancel request is waiting: “${esc(pend.reason)}”.</p>` : ''}

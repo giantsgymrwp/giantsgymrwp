@@ -1545,3 +1545,10 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
   .wk-card > .btn-row .btn { flex: 1; justify-content: center; }
   .wk-card .wk-main strong { font-size: 1rem; }
 }
+/* Receipt QR: opens the public gym page */
+.rc-qr { display: flex; align-items: center; gap: .8rem; margin: .8rem 0 .2rem; padding: .6rem .7rem; border: 1px dashed var(--border); border-radius: 12px; }
+.rc-qr img { width: 84px; height: 84px; flex: none; border-radius: 6px; background: #fff; padding: 2px; image-rendering: pixelated; }
+.rc-qr span { font-size: .82rem; color: var(--muted); line-height: 1.35; }
+.rc-qr b { display: block; color: #111; font-size: .95rem; }
+.receipt .rc-qr span { color: #555; } .receipt .rc-qr { border-color: #ccc; }
+@media print { .rc-qr { border-color: #999; } .rc-qr span, .rc-qr b { color: #111 !important; } .rc-qr img { width: 30mm; height: 30mm; } }

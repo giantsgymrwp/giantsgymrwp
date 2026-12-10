@@ -366,8 +366,9 @@ VIEWS.settings = {
         <div class="btn-row end"><button class="btn btn-primary" id="set-save">Save settings</button></div>
       </form>
       ${ME.role === 'owner' ? '<div class="panel settings" id="notif-settings" style="margin-top:1.25rem"><h2>Notifications</h2><p class="muted">Loading…</p></div>' : ''}
-      ${ME.role === 'owner' ? supervisorPanel(g) : ''}`;
-    wireSupervisor(g);
+      ${ME.role === 'owner' ? supervisorPanel(g) : ''}
+      ${ME.role === 'owner' ? publicPanel(g) : ''}`;
+    wireSupervisor(g); wirePublic(g);
     if ($('notif-settings')) {
       drawNotifSettings($('notif-settings'));
       if (SETTINGS_JUMP === 'notif') { SETTINGS_JUMP = null; setTimeout(() => $('notif-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
@@ -581,6 +582,50 @@ function importFromClinic(f, setSig) {
         toast(`Imported from the clinic app${SIG_OK(c.signature) ? ' with your signature' : ' (no signature there yet)'}. Check the details, then tap Save.`, 'good');
       } catch (ex) { err.textContent = errText(ex); err.hidden = false; }
       finally { cl.auth.signOut().catch(() => {}); }
+    });
+  });
+}
+
+/* ---------- Public page (gym.html): what anyone scanning the receipt QR sees ---------- */
+const PUBLIC_URL = () => new URL('gym.html', location.href).href.split('#')[0].split('?')[0];
+function publicPanel(g) {
+  if (!('public_info' in g)) return `<div class="panel settings" style="margin-top:1.25rem"><h2>Public page</h2><p class="hint small">Run <b>032_public_page.sql</b> in Supabase to switch on the public page (timings, WhatsApp, directions, services, clinic) that the QR code on receipts opens.</p></div>`;
+  const I = g.public_info || {};
+  return `<form class="panel settings form" id="pub-form" style="margin-top:1.25rem" novalidate>
+    <div class="panel-head"><h2>Public page</h2><span class="btn-row" style="margin:0"><a class="btn btn-ghost sm" href="gym.html" target="_blank" rel="noopener">Open</a><button type="button" class="btn btn-ghost sm" id="pub-copy">Copy link</button></span></div>
+    <p class="muted small">Anyone can open it (no login). It shows the gym name, address, phone and the Gents / Ladies timings from above, plus what you fill in here and your clinic’s details. The QR code on every receipt opens it.</p>
+    <div class="grid2">
+      <label>WhatsApp number<input name="whatsapp" type="tel" value="${esc(I.whatsapp || '')}" placeholder="${esc(g.phone || '03xx xxxxxxx')}"></label>
+      <label>Open days <span class="muted small">(optional)</span><input name="days" value="${esc(I.days || '')}" placeholder="e.g. Monday to Saturday · Sunday closed"></label>
+    </div>
+    <label>Google Maps link <span class="muted small">(optional; otherwise the address is used)</span><input name="map" value="${esc(I.map || '')}" placeholder="https://maps.app.goo.gl/…"></label>
+    <label>About the gym<textarea name="about" rows="3" placeholder="A few lines about Giants Gym">${esc(I.about || '')}</textarea></label>
+    <label>Services <span class="muted small">(one per line)</span><textarea name="services" rows="5" placeholder="Strength &amp; cardio training
+Separate Ladies section
+Personal training (medically supervised)
+Nutrition &amp; diet plans
+Day pass for visitors">${esc(I.services || '')}</textarea></label>
+    <div class="grid2">
+      <label>Instagram link<input name="instagram" value="${esc(I.instagram || '')}" placeholder="https://instagram.com/…"></label>
+      <label>Facebook link<input name="facebook" value="${esc(I.facebook || '')}" placeholder="https://facebook.com/…"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="show_prices" ${I.show_prices ? 'checked' : ''}> Show membership fees, admission fee and day pass prices</label>
+    <label class="check"><input type="checkbox" name="show_clinic" ${I.show_clinic !== false ? 'checked' : ''}> Show the clinic (medical supervision, timings, call / WhatsApp / directions)</label>
+    <div class="btn-row end"><button class="btn btn-primary" id="pub-save">Save</button></div>
+  </form>`;
+}
+function wirePublic(g) {
+  const f = $('pub-form'); if (!f) return;
+  $('pub-copy').addEventListener('click', () => navigator.clipboard?.writeText(PUBLIC_URL()).then(() => toast('Link copied', 'good')));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(['whatsapp', 'days', 'map', 'about', 'services', 'instagram', 'facebook'].map(k => [k, f.elements[k].value.trim()]));
+    v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked;
+    for (const k of ['map', 'instagram', 'facebook']) if (v[k] && !/^https?:\/\//i.test(v[k])) v[k] = 'https://' + v[k];
+    await busy($('pub-save'), 'Saving…', async () => {
+      const { error } = await sb.from('gyms').update({ public_info: v }).eq('id', ME.gym.id);
+      if (error) return toast(errText(error), 'bad');
+      ME.gymRow.public_info = v; toast('Public page updated', 'good');
     });
   });
 }

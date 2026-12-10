@@ -123,6 +123,13 @@ async function busy(btn, label, fn) {
 }
 
 // ---------- Receipt (printable) ----------
+// QR code on receipts: opens the gym's public page (timings, WhatsApp, directions, clinic)
+function receiptQR() {
+  if (!window.GymQR) return '';
+  const url = new URL('gym.html', location.href).href.split('#')[0].split('?')[0];
+  return `<div class="rc-qr"><img alt="QR code: gym timings, WhatsApp and directions" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(url, 'M'))}">
+    <span><b>Scan me</b>Timings, WhatsApp, directions & our clinic</span></div>`;
+}
 function receiptHTML(r) {
   const total = Number(r.price || 0) + Number(r.admission_fee || 0);
   const now = new Date();
@@ -147,6 +154,7 @@ function receiptHTML(r) {
       ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${fmtDay(r.due_by)})` : ''}${r.waiver === 'requested' ? ` <span class="muted">(incl. admission fee waiting for the administrator’s OK)</span>` : ''}</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
     </dl>
     ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the administrator\'s approval.</p>' : ''}
+    ${receiptQR()}
     <p class="rc-foot">Received by ${esc(r.received_by_name || ME.name || '')} · Thank you for training with us</p>
   </div>`;
 }
