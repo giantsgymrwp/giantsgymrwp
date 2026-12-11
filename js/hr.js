@@ -7,10 +7,10 @@ function hrRange() {
   return { from: d.toLocaleDateString('en-CA'), to: addDaysISO(t, 30), t };
 }
 async function hrStaffAll() {
-  const { data, error } = await sb.from('staff').select('id, full_name, role, section, active, phone, email, created_at').order('full_name');
+  const { data, error } = await sb.from('staff').select('*').order('full_name');
   if (error) throw error;
   const owner = ME.role === 'owner';
-  return data.filter(x => x.id !== ME.user.id && (owner ? x.role !== 'owner' : ['front_desk', 'trainer'].includes(x.role)));
+  return data.filter(x => x.id !== ME.user.id && (owner ? x.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(x.role)));
 }
 const yearsSince = iso => { if (!iso) return ''; const m = Math.floor((Date.now() - new Date(iso)) / (30.44 * 864e5)); return m < 1 ? 'new' : m < 12 ? `${m} month${m === 1 ? '' : 's'}` : `${Math.floor(m / 12)} yr${m >= 24 ? 's' : ''}${m % 12 ? ` ${m % 12} mo` : ''}`; };
 
@@ -21,19 +21,22 @@ async function teamPeople(body) {
   catch (e) { body.innerHTML = isMissing(e) ? SETUP_MSG : `<p class="error">${esc(errText(e))}</p>`; return; }
   TEAM.D = D;
   const ym = t.slice(0, 7);
-  body.innerHTML = people.length ? `
+  const roleTxt = p => p.role === 'worker' ? esc(p.job_title || 'Support staff') : ROLE_OF(p.role);
+  body.innerHTML = `<div class="hr-top"><p class="muted" style="margin:0">Everyone on the payroll. People who don’t use the app (cleaners, guards …) are added here without a login.</p>
+      <button class="btn btn-ghost" id="hr-add">+ Staff without login</button></div>` + (people.length ? `
     <p class="muted">Tap a person to see everything about them: details, roster, attendance, lateness, leave${ME.role === 'owner' ? ', pay' : ''}, tasks and their work in the app.</p>
     <div class="hr-grid">${people.map(p => {
       const on = D.staff.some(x => x.id === p.id), m = on ? monthSummary(p.id, ym, D) : null, d = on ? dayStatus(p.id, t, D) : null;
       return `<button class="hr-card ${p.active ? '' : 'off'}" data-person="${p.id}">
         <span class="avatar big ${p.section ? 'sec-' + p.section : ''}">${esc(initials(p.full_name))}</span>
         <span class="hr-card-main"><strong>${esc(p.full_name)}</strong>
-          <span class="muted small">${ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}</span>
-          <span class="hr-chips">${p.active ? (d ? dayPill(d.s) : '') : '<span class="pill pill-red">Access off</span>'}
+          <span class="muted small">${roleTxt(p)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}${p.has_login === false || p.role === 'worker' ? ' · no login' : ''}</span>
+          <span class="hr-chips">${p.active ? (d ? dayPill(d.s) : '') : `<span class="pill pill-red">${p.role === 'worker' ? 'Left' : 'Access off'}</span>`}
             ${m && m.late ? `<span class="pill pill-yellow">${m.late} late</span>` : ''}${m && m.absent ? `<span class="pill pill-red">${m.absent} absent</span>` : ''}</span>
           <span class="muted small">This month: ${m ? `${m.present + m.late}/${m.rostered} days` : '—'}</span></span>
       </button>`; }).join('')}</div>`
-    : '<div class="empty-big"><strong>No staff yet</strong><span class="muted">Add logins in the Logins tab.</span></div>';
+    : '<div class="empty-big"><strong>No staff yet</strong><span class="muted">Add logins in the Logins tab, or staff without a login with the button above.</span></div>');
+  $('hr-add').addEventListener('click', () => addWorkerForm());
   body.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => { TEAM.person = b.dataset.person; route(true); }));
 }
 
@@ -48,6 +51,7 @@ async function staffProfile(body, id) {
   catch (e) { body.innerHTML = isMissing(e) ? SETUP_MSG : `<p class="error">${esc(errText(e))}</p>`; return; }
   const p = people.find(x => x.id === id);
   if (!p) { TEAM.person = null; return teamPeople(body); }
+  const noLog = p.role === 'worker' || p.has_login === false;
   TEAM.D = D;
   const [hr, tasks, pays, regs, closes, plans, leaveAll] = await Promise.all([
     safe(sb.from('staff_hr').select('*').eq('staff_id', id).maybeSingle()),
@@ -91,12 +95,12 @@ async function staffProfile(body, id) {
         <button class="btn btn-ghost sm" id="hr-back">← People</button>
         <span class="avatar big ${p.section ? 'sec-' + p.section : ''}">${esc(initials(p.full_name))}</span>
         <div class="hr-title"><h2>${esc(p.full_name)}</h2>
-          <span class="muted">${ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ' · both sections'}${H.joined_on ? ` · with the gym ${yearsSince(H.joined_on)}` : ''}</span>
-          <span class="hr-chips">${p.active ? '<span class="pill pill-green">Access on</span>' : '<span class="pill pill-red">Access off</span>'}${on ? dayPill(dayStatus(id, t, D).s) : ''}</span></div>
+          <span class="muted">${p.role === 'worker' ? esc(p.job_title || 'Support staff') : ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ' · both sections'}${H.joined_on ? ` · with the gym ${yearsSince(H.joined_on)}` : ''}</span>
+          <span class="hr-chips">${p.role === 'worker' || p.has_login === false ? `<span class="pill">No app login</span>${p.active ? '' : '<span class="pill pill-red">Left</span>'}` : p.active ? '<span class="pill pill-green">Access on</span>' : '<span class="pill pill-red">Access off</span>'}${on ? dayPill(dayStatus(id, t, D).s) : ''}</span></div>
         <div class="btn-row hr-head-btns">
           ${wa ? `<a class="btn btn-ghost wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           ${p.phone ? `<a class="btn btn-ghost" href="tel:${esc(p.phone)}">Call</a>` : ''}
-          ${typeof manageStaff === 'function' && canManage(p) ? '<button class="btn btn-ghost" id="hr-login">Login & role</button>' : ''}
+          ${p.role === 'worker' ? '<button class="btn btn-ghost" id="hr-worker">Edit</button>' : typeof manageStaff === 'function' && canManage(p) ? '<button class="btn btn-ghost" id="hr-login">Login & role</button>' : ''}
         </div>
       </div>
 
@@ -104,8 +108,8 @@ async function staffProfile(body, id) {
         <section class="panel">
           <div class="panel-head"><h2>Personal details</h2>${hrOk ? '<button class="btn btn-ghost sm" id="hr-edit">Edit</button>' : ''}</div>
           ${hrOk ? `<div class="hr-facts">
-            ${fact('Phone', esc(p.phone || ''))}${fact('Email (login)', esc(p.email || ''))}
-            ${fact('Joined', H.joined_on ? fmtDay(H.joined_on) : '')}${fact('Login made', p.created_at ? fmtDay(p.created_at.slice(0, 10)) : '')}
+            ${fact('Phone', esc(p.phone || ''))}${noLog ? fact('Job', esc(p.job_title || '')) : fact('Email (login)', esc(p.email || ''))}
+            ${fact('Joined', H.joined_on ? fmtDay(H.joined_on) : '')}${noLog ? '' : fact('Login made', p.created_at ? fmtDay(p.created_at.slice(0, 10)) : '')}
             ${fact('Date of birth', H.date_of_birth ? `${fmtDay(H.date_of_birth)} (${age})` : '')}${fact('CNIC', esc(H.cnic || ''))}
             ${fact('Emergency contact', esc([H.emergency_name, H.emergency_phone].filter(Boolean).join(' · ')))}${fact('Qualifications', esc(H.qualifications || ''))}
           </div>
@@ -118,7 +122,8 @@ async function staffProfile(body, id) {
           <div class="panel-head"><h2>Attendance</h2>
             <span class="hr-cal-nav"><button class="icon-btn sm" id="cal-prev" aria-label="Previous month">‹</button><b>${new Date(TEAM.calMonth + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</b>
               <button class="icon-btn sm" id="cal-next" aria-label="Next month" ${TEAM.calMonth >= ym ? 'disabled' : ''}>›</button></span></div>
-          ${on ? hrCalendar(id, TEAM.calMonth, D, H.joined_on) : '<p class="muted">Not tracked: access is off.</p>'}
+          ${on ? hrCalendar(id, TEAM.calMonth, D, H.joined_on) : `<p class="muted">Not tracked: ${p.role === 'worker' ? 'marked as left' : 'access is off'}.</p>`}
+          ${on && p.role === 'worker' ? '<p class="muted small">No app login, so they can’t scan in. Tap a day to mark them present, or use the Today tab.</p>' : ''}
         </section>
 
         <section class="panel">
@@ -161,7 +166,7 @@ async function staffProfile(body, id) {
             : '<p class="muted small">No leave taken.</p>'}
         </section>
 
-        <section class="panel">
+        ${noLog ? '' : `<section class="panel">
           <h2>Tasks</h2>
           <div class="hr-stats sm"><div><b>${openT.length}</b><span>open</span></div><div class="${overdue.length ? 'bad' : ''}"><b>${overdue.length}</b><span>overdue</span></div><div><b>${doneM.length}</b><span>done this month</span></div></div>
           ${T.length ? `<ul class="hr-list">${T.slice(0, 5).map(k => `<li><span>${k.urgent && k.status === 'open' ? '🔴 ' : ''}${esc(k.title)}</span><span class="muted small">${k.status === 'done' ? 'Done ' + fmtDay((k.done_at || '').slice(0, 10)) : 'Due ' + fmtDay(k.due_date)}</span>
@@ -177,7 +182,7 @@ async function staffProfile(body, id) {
           </div>
           ${C.length ? `<p class="small" style="margin-bottom:.3rem">Recent day closings:</p><ul class="hr-list">${C.map(c => `<li><span>${fmtDay(c.closed_at.slice(0, 10))}</span><span class="muted small">counted ${money(c.cash_counted || 0)}</span>
             ${Number(c.difference) ? `<b class="${Number(c.difference) < 0 ? 'due' : 'ok'}">${Number(c.difference) < 0 ? 'Short ' : 'Extra '}${money(Math.abs(c.difference))}</b>` : '<span class="pill pill-green">Matched</span>'}</li>`).join('')}</ul>` : ''}
-        </section>
+        </section>`}
       </div>
     </div>`;
   body.querySelector('#hr-back').addEventListener('click', () => { TEAM.person = null; route(true); });
@@ -186,6 +191,7 @@ async function staffProfile(body, id) {
   body.querySelector('#cal-next').addEventListener('click', () => shiftCal(1));
   body.querySelectorAll('[data-calday]').forEach(b => b.addEventListener('click', () => markAttendance(p, b.dataset.calday, D)));
   body.querySelector('#hr-login')?.addEventListener('click', () => manageStaff(p));
+  body.querySelector('#hr-worker')?.addEventListener('click', () => addWorkerForm(p));
   body.querySelector('#hr-days')?.addEventListener('click', () => { TEAM.month = ym; monthDetail(p, cur, D); });
   body.querySelector('#hr-leave').addEventListener('click', () => leaveForm([p]));
   body.querySelector('#hr-edit')?.addEventListener('click', () => hrForm(p, H));
@@ -244,4 +250,50 @@ function hrCalendar(id, ym, D, joined, readOnly = false) {
     <div class="cal-key"><span><i class="in"></i>Present ${n(['present', 'late', 'extra'])}</span><span><i class="abs"></i>Absent ${n(['absent'])}</span>
       <span><i class="lv"></i>Leave ${n(['leave', 'unpaid'])}</span><span><i class="late-dot"></i>Late ${n(['late'])}</span><span><i class="off"></i>Off</span></div>
     <p class="muted small">${readOnly ? 'Tap a day to see the times.' : 'Tap a day to see or correct it.'}</p>`;
+}
+
+// Staff who are paid but don't use the app (cleaners, guards …) — 036_staff_without_login.sql
+const WORKER_JOBS = ['Cleaner', 'Guard', 'Helper', 'Sweeper', 'Electrician', 'Maintenance', 'Cook', 'Driver', 'Gardener'];
+function addWorkerForm(p) {
+  const edit = !!p;
+  const body = openModal({ title: edit ? `Edit · ${esc(p.full_name)}` : 'Staff without login', onClose: () => route(true), body: `
+    <form id="wk-form" class="form" novalidate autocomplete="off">
+      ${edit ? '' : '<p class="muted" style="margin-top:0">For people who are paid but don’t use the app. They get a roster, attendance, leave, pay and an HR page. The administrator or a manager marks their attendance.</p>'}
+      <label>Full name *<input name="name" value="${esc(p?.full_name || '')}" maxlength="80"></label>
+      <div class="grid2">
+        <label>Job<input name="job" list="wk-jobs" value="${esc(p?.job_title || '')}" maxlength="40" placeholder="e.g. Cleaner"><datalist id="wk-jobs">${WORKER_JOBS.map(j => `<option value="${j}">`).join('')}</datalist></label>
+        <label>Phone<input name="phone" type="tel" value="${esc(p?.phone || '')}" placeholder="03xx xxxxxxx"></label>
+      </div>
+      <div><span class="lbl">Section</span><div class="seg">${[['', 'Both'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([v, l]) => `<label><input type="radio" name="sec" value="${v}" ${(p?.section || '') === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+      ${edit ? `<label class="switch" style="margin-top:.8rem"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}><span class="track"></span><span><strong>Still working here</strong><br><span class="muted small">Turn off when they leave. Their records stay.</span></span></label>` : ''}
+      <div class="btn-row end">
+        ${edit ? '<button type="button" class="btn btn-ghost danger" id="wk-del">Delete</button>' : ''}
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="wk-save">${edit ? 'Save' : 'Add'}</button></div>
+    </form>` });
+  const f = body.querySelector('#wk-form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = titleCase(f.name.value.trim()), job = titleCase(f.job.value.trim()), phone = f.phone.value.trim(), sec = f.sec.value || null;
+    if (name.length < 2) return toast('Write the full name', 'bad');
+    await busy($('wk-save'), 'Saving…', async () => {
+      if (edit) {
+        const { error } = await sb.from('staff').update({ full_name: name, job_title: job || null, phone: phone || null, section: sec, active: f.active.checked }).eq('id', p.id);
+        if (error) return toast(errText(error), 'bad');
+        toast('Saved', 'good');
+      } else {
+        const { data, error } = await sb.rpc('add_staff_no_login', { p_name: name, p_job: job || null, p_phone: phone || null, p_section: sec });
+        if (error) return toast(/add_staff_no_login|function|schema cache/i.test(error.message) ? 'Run 036_staff_without_login.sql in Supabase first.' : errText(error), 'bad');
+        toast(`${name} added. Set their roster in the Roster tab${ME.role === 'owner' ? ' and salary in Attendance & pay' : ''}.`, 'good');
+        TEAM.person = data;
+      }
+      if (typeof STAFF_NAMES !== 'undefined') STAFF_NAMES = null;
+      closeModal();
+    });
+  });
+  body.querySelector('#wk-del')?.addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Delete everything?')) return;
+    const { error } = await sb.from('staff').delete().eq('id', p.id);
+    if (error) return toast(errText(error), 'bad');
+    TEAM.person = null; toast('Deleted'); closeModal();
+  });
 }

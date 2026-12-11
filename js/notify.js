@@ -320,7 +320,7 @@ async function drawNotifSettings(box) {
   ]);
   if (error) { box.innerHTML = `<h2>Notifications</h2><p class="muted">${NOTIF_SETUP_MSG}</p>`; return; }
   const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
-  const people = (staff || []).sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
+  const people = (staff || []).filter(p => p.role !== 'worker').sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
   const set = Object.fromEntries((st || []).map(r => [r.kind, r]));
   const gets = (kind, p) => {
     const r = set[kind];

@@ -137,16 +137,17 @@ function planForm(p, hasSec = true) {
 // =====================================================================
 // Staff logins
 // =====================================================================
-const ROLE_NAMES = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' };
+const ROLE_NAMES = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer', worker: 'Support staff' };
 // Owner manages everyone; a manager manages receptionists and trainers
-const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 'owner' : ['front_desk', 'trainer'].includes(s.role));
+const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(s.role));
 
 // Logins tab of the Staff section
 const LOGINS = {
   async render(el) {
     const { data: rows, error } = await sb.from('staff').select('*').order('full_name');
     const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
-    const staff = (rows || []).sort((a, b) => rank[a.role] - rank[b.role]);
+    // People without a login are in Staff → People, not here
+    const staff = (rows || []).filter(s => s.has_login !== false && s.role !== 'worker').sort((a, b) => rank[a.role] - rank[b.role]);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     el.innerHTML = `
       <div class="panel">

@@ -659,7 +659,7 @@ async function fillRecvSelects() {
   const sels = [...document.querySelectorAll('select.recv-select:not([data-filled])')]; if (!sels.length) return;
   if (!RECV_STAFF) {
     const { data } = await sb.from('staff').select('id, full_name, role, section, active').eq('active', true).order('full_name');
-    RECV_STAFF = (data || []).filter(x => x.id !== ME.user.id);
+    RECV_STAFF = (data || []).filter(x => x.id !== ME.user.id && x.role !== 'worker' && x.has_login !== false);
   }
   sels.forEach(sel => {
     sel.dataset.filled = '1';

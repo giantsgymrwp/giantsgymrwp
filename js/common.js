@@ -1,7 +1,7 @@
 // Shared helpers for every page
 const sb = window.supabase.createClient(GG_CONFIG.SUPABASE_URL, GG_CONFIG.SUPABASE_KEY);
 
-const ROLE_LABELS = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer' };
+const ROLE_LABELS = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer', worker: 'Support staff' };
 
 function money(n) {
   const v = Number(n || 0);

@@ -71,7 +71,7 @@ async function loadTeam(from, to) {
   const boss = isBossRole(ME.role), owner = ME.role === 'owner';
   const self = { id: ME.user.id, full_name: ME.name, role: ME.role, section: ME.section, active: true };
   const [p, sh, ch, at, lv, ru, pay] = await Promise.all([
-    boss ? sb.from('staff').select('id, full_name, role, section, active, phone').order('full_name') : Promise.resolve({ data: [self] }),
+    boss ? sb.from('staff').select('*').order('full_name') : Promise.resolve({ data: [self] }),
     sb.from('staff_shifts').select('*'),
     sb.from('staff_roster_changes').select('*').gte('on_date', from).lte('on_date', to),
     sb.from('staff_attendance').select('*').gte('work_date', from).lte('work_date', to),
@@ -83,7 +83,7 @@ async function loadTeam(from, to) {
   if (err) throw err;
   const all = (p.data || []).filter(x => x.active !== false);
   // Who appears in the management tabs: owner sees everyone but themself; manager sees receptionists and trainers
-  const staff = boss ? all.filter(x => owner ? x.role !== 'owner' : ['front_desk', 'trainer'].includes(x.role)) : all;
+  const staff = boss ? all.filter(x => owner ? x.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(x.role)) : all;
   return { staff, everyone: all, shifts: sh.data || [], changes: ch.data || [], att: at.data || [], leave: lv.data || [],
     rules: ru.data || { late_grace_min: 15, lates_per_cut: 3, track_from: null }, pay: pay.data };
 }
