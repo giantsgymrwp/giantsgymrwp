@@ -10,6 +10,7 @@ const NAV = [
   { id: 'inventory',  label: 'Inventory',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
+  { id: 'training',   label: 'Training',      roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
@@ -36,11 +37,12 @@ const NAV_ICON = {
   staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 12v4"/>',
   analysis: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
   feedback: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+  training: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3z"/><path d="M8 21h8"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
   ['Front desk', ['members', 'fees', 'payments', 'whatsapp', 'attendance']],
-  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts']],
+  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
@@ -478,7 +480,7 @@ async function fillME(me) {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
-    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); fbBadgeRefresh().catch(() => {});
+    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500);
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {
