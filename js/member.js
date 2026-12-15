@@ -1,6 +1,6 @@
 // Giants Gym — member app (member.html). Members sign in with phone + 6-digit PIN.
 // Everything comes from member_home() (039_member_app.sql); the member only ever sees their own data.
-const MB = { data: null, tab: 'home', planDay: 1 };
+const MB = { data: null, tab: 'home', planDay: 1, sub: null, videos: null, vcat: 'All', vq: '' };
 const root = () => $('mb-root');
 
 // Same rules as the gym-member-admin function — keep them in step
@@ -18,7 +18,7 @@ const dtFmt = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 
 const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 const first = n => String(n || '').split(' ')[0];
 const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/>'],
-  ['plan', 'My plan', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
+  ['training', 'Training', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['receipts', 'Receipts', '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
@@ -129,11 +129,11 @@ function drawTabs() {
   t.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { MB.tab = b.dataset.tab; drawTabs(); draw(); window.scrollTo(0, 0); }));
 }
 function draw() {
-  const D = MB.data, page = { home: homeHTML, plan: planHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
+  const D = MB.data, page = { home: homeHTML, training: trainingHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = `
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div></header>
     <div class="mb-page">${page(D)}</div>`;
-  ({ home: wireHome, plan: wirePlan, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
+  ({ home: wireHome, training: wireTraining, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
 }
 
@@ -180,7 +180,7 @@ function homeHTML(D) {
     ${slots.length ? `<section class="mb-card"><h2>Today's timings · ${esc(SECTION_LABEL[m.section] || '')}</h2><p class="mb-slots">${slots.map(([a, b]) => `<span>${t12(a)} – ${t12(b)}</span>`).join('')}</p></section>` : ''}
     <section class="mb-card">
       <h2>Personal training</h2>
-      ${m.pt ? `<p>You're on personal training${m.trainer ? ` with <b>${esc(m.trainer)}</b>` : ''}.</p><button class="btn btn-ghost btn-block" data-go="plan">Open my plan</button>`
+      ${m.pt ? `<p>You're on personal training${m.trainer ? ` with <b>${esc(m.trainer)}</b>` : ''}.</p><button class="btn btn-ghost btn-block" data-go="training">Open my plan</button>`
         : (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The trainer will contact you.</p>'
         : '<p class="muted">A trainer designs a plan for your goal, checked by our medical supervisor.</p><button class="btn btn-ghost btn-block" id="mb-pt">Ask for personal training</button>'}
     </section>
@@ -266,11 +266,11 @@ function ptSheet() {
 /* ---------------- my plan ---------------- */
 function planHTML(D) {
   const W = (D.workout || [])[0], diet = D.diet || [];
-  if (!W && !diet.length) return `<h1 class="mb-h">My plan</h1><section class="mb-card"><p>${D.member.pt
+  if (!W && !diet.length) return `<section class="mb-card"><p>${D.member.pt
     ? 'Your trainer is preparing your plan. It appears here once our medical supervisor has approved it.'
     : 'Workout and nutrition plans come with personal training. Your plan appears here once it is approved.'}</p>
     ${D.member.pt ? '' : '<button class="btn btn-primary btn-block" id="mb-pt">Ask for personal training</button>'}</section>`;
-  let html = '<h1 class="mb-h">My plan</h1>';
+  let html = '';
   if (W) {
     const days = [...new Set(W.items.map(i => i.day))].sort((a, b) => a - b);
     if (!days.includes(MB.planDay)) MB.planDay = days[0] || 1;
@@ -282,7 +282,7 @@ function planHTML(D) {
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       <ol class="mb-ex">${W.items.filter(i => i.day === MB.planDay).map(i => `<li><b>${esc(i.exercise)}</b>
         <span class="muted small">${[i.sets && `${i.sets} sets`, i.reps && `${i.reps} reps`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`].filter(Boolean).join(' · ')}</span>
-        ${i.notes ? `<span class="small">${esc(i.notes)}</span>` : ''}${i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`).join('')}</ol>
+        ${i.notes ? `<span class="small">${esc(i.notes)}</span>` : ''}${vidFor(i.exercise) ? `<button class="btn btn-ghost sm mb-howto" data-vplay="${vidFor(i.exercise).id}">▶ Watch how to do it</button>` : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`).join('')}</ol>
       ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
       <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p>
     </section>`;
@@ -293,6 +293,62 @@ function planHTML(D) {
 function wirePlan() {
   root().querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { MB.planDay = Number(b.dataset.day); draw(); }));
   $('mb-pt')?.addEventListener('click', () => ptSheet());
+}
+
+/* ---------------- training: my plan + exercise videos ---------------- */
+const vidFor = name => name && (MB.videos || []).find(v => v.exercise && v.exercise.toLowerCase() === String(name).toLowerCase());
+const ytId = u => (String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1] || null;
+const vDur = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+async function loadVideos() {
+  const { data, error } = await sb.rpc('member_videos_list');
+  if (error) { MB.videos = []; MB.vErr = /member_videos_list|schema cache|function/i.test(error.message) ? 'soon' : errText(error); return; }
+  MB.videos = data || []; MB.vErr = null;
+  const paths = MB.videos.filter(v => v.thumb_path).map(v => v.thumb_path);
+  if (paths.length) {
+    const { data: urls } = await sb.storage.from('member-videos').createSignedUrls(paths, 6 * 3600);
+    (urls || []).forEach(u => { const v = MB.videos.find(x => x.thumb_path === u.path); if (v) v.thumb = u.signedUrl; });
+  }
+  MB.videos.forEach(v => { const y = ytId(v.video_url); if (y && !v.thumb) v.thumb = `https://i.ytimg.com/vi/${y}/hqdefault.jpg`; });
+}
+function trainingHTML(D) {
+  const hasPlan = (D.workout || []).length || (D.diet || []).length;
+  if (!MB.sub) MB.sub = hasPlan ? 'plan' : 'videos';
+  return `<h1 class="mb-h">Training</h1>
+    <div class="seg mb-sub" role="tablist">${[['plan', 'My plan'], ['videos', 'Exercise videos']].map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
+    ${MB.sub === 'plan' ? planHTML(D) : videosHTML()}`;
+}
+function videosHTML() {
+  if (MB.videos === null) return '<section class="mb-card"><p class="muted">Loading videos…</p></section>';
+  if (MB.vErr) return `<section class="mb-card"><p class="muted">${MB.vErr === 'soon' ? 'Exercise videos are coming soon.' : esc(MB.vErr)}</p></section>`;
+  if (!MB.videos.length) return '<section class="mb-card"><p class="muted">No videos yet. Your trainers will add exercise videos here.</p></section>';
+  const cats = ['All', ...new Set(MB.videos.map(v => v.category))];
+  const q = MB.vq.toLowerCase();
+  const list = MB.videos.filter(v => (MB.vcat === 'All' || v.category === MB.vcat) && (!q || `${v.title} ${v.exercise || ''} ${v.category}`.toLowerCase().includes(q)));
+  return `<input class="mb-search" id="mb-vq" type="search" placeholder="Search videos, e.g. squat" value="${esc(MB.vq)}">
+    <div class="chips mb-vcats">${cats.map(c => `<button class="chip ${MB.vcat === c ? 'on' : ''}" data-vcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    ${list.length ? `<div class="mb-vgrid">${list.map(v => `<button class="mb-vcard" data-vplay="${v.id}">
+        <span class="mb-vthumb" ${v.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : ''}><span class="mv-play">▶</span>${v.duration ? `<span class="mv-dur">${vDur(v.duration)}</span>` : ''}</span>
+        <span class="mb-vtxt"><b>${esc(v.title)}</b><span class="muted small">${esc(v.category)}${v.pt ? ' · PT' : ''}</span></span></button>`).join('')}</div>`
+      : '<p class="muted">No videos match.</p>'}`;
+}
+async function playVideo(id) {
+  const v = (MB.videos || []).find(x => x.id === id); if (!v) return;
+  const notes = `${v.exercise ? `<p class="muted small" style="margin:.7rem 0 0">Exercise: ${esc(v.exercise)}</p>` : ''}${v.description ? `<p class="mb-diet" dir="auto" style="margin-top:.5rem">${esc(v.description)}</p>` : ''}`;
+  const y = ytId(v.video_url);
+  if (y) return openModal({ title: esc(v.title), wide: true, body: `<div class="mv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${y}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div>${notes}` });
+  if (!v.video_path) return window.open(v.video_url, '_blank', 'noopener');
+  const { data, error } = await sb.storage.from('member-videos').createSignedUrl(v.video_path, 4 * 3600);
+  if (error) return toast(errText(error), 'bad');
+  openModal({ title: esc(v.title), wide: true, body: `<video class="mv-video" src="${esc(data.signedUrl)}" controls autoplay playsinline ${v.thumb ? `poster="${esc(v.thumb)}"` : ''}></video>${notes}` });
+}
+function wireTraining(D) {
+  root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
+  if (MB.sub === 'plan') wirePlan(D);
+  root().querySelectorAll('[data-vcat]').forEach(b => b.addEventListener('click', () => { MB.vcat = b.dataset.vcat; draw(); }));
+  root().querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => playVideo(b.dataset.vplay)));
+  const q = $('mb-vq');
+  if (q) q.addEventListener('input', debounce(() => { MB.vq = q.value; const pos = q.selectionStart; draw(); const n = $('mb-vq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 300));
+  if (MB.videos === null) loadVideos().then(() => { if (MB.tab === 'training') draw(); });
 }
 
 /* ---------------- progress ---------------- */
