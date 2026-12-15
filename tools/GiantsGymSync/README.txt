@@ -23,10 +23,15 @@ Nothing. Keep the laptop plugged in, awake (Settings > System > Power: Sleep = N
 and on the gym Wi-Fi. If the laptop is off, punches wait on the machine and are sent
 when it is back on. The app shows "Last sync ... min ago" under Settings > Biometric.
 
-ENROLLING STAFF
-Enroll each person on the machine with a User ID number (1, 2, 3 ...).
-In the app, set the same number as their Machine ID (Settings > Biometric, or their
-HR page). Unlinked IDs are listed in Settings > Biometric so you can link them.
+ADDING STAFF (no typing on the machine)
+1. In the app: Settings > Biometric > "Give Machine IDs" (or set one on a person's HR page).
+2. Within about 2 minutes the laptop writes their name and ID into the machine.
+   Staff you switch off in the app are removed from the machine.
+3. At the machine, scan the finger once: M/OK > User Mgt. > All Users > pick the name >
+   Edit > Fingerprint > press the same finger 3 times. Add a second finger as a spare.
+   The app shows "Fingerprint added" next to their name after the next sync.
+Machine admins are never changed or removed by the program.
+To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 
 IF SOMETHING IS WRONG
 - 5-View log.bat shows what the program did.
@@ -35,3 +40,9 @@ IF SOMETHING IS WRONG
 - "sync key is not recognised": make a new key in the app and paste it in settings.ini,
   then double-click 4-Stop and 3-Start.
 - To turn it off: 4-Stop automatic sync.bat
+
+UPDATING THE PROGRAM ON THE LAPTOP
+1. Double-click 4-Stop automatic sync.bat.
+2. Copy the new sync.py (and this README) over the old ones. Keep your settings.ini:
+   it already has your sync key.
+3. Double-click 2-Test connection.bat, then 3-Start automatic sync.bat.

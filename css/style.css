@@ -1824,3 +1824,10 @@ label.check.inline { display: inline-flex; }
 .mb-vlang.ur { background: rgba(22, 101, 52, .9); }
 .mb-howto-row { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .2rem; }
 .mb-howto-row .mb-howto { margin-top: 0; }
+
+/* 043 — staff sent to the fingerprint machine */
+.bio-ok { color: #4ade80; font-weight: 700; font-size: .85rem; }
+.bio-need { color: var(--warn, #fbbf24); font-weight: 700; font-size: .85rem; }
+.bio-howto { background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .35); border-radius: 12px; padding: .8rem 1rem; margin: .6rem 0 1rem; font-size: .9rem; }
+.bio-howto ol { margin: .5rem 0 0; padding-left: 1.2rem; }
+.bio-howto li { margin: .2rem 0; }

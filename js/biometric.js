@@ -27,6 +27,20 @@ async function drawBioPanel(box) {
   const unknown = [...(unk.data || []).reduce((m, p) => m.set(p.bio_id, { n: (m.get(p.bio_id)?.n || 0) + 1, last: m.get(p.bio_id)?.last || p.punched_at }), new Map())];
   const unlinked = people.filter(s => s.bio_id == null);
   const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < 15 * 60000;
+  // who is on the machine (reported by the laptop after each sync)
+  const rep = devs.filter(d => Array.isArray(d.last_info?.users)).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))[0];
+  const onMachine = new Map((rep?.last_info.users || []).map(u => [u.id, u]));
+  const linkedIds = new Set(people.map(s => s.bio_id).filter(v => v != null));
+  const extras = (rep?.last_info.users || []).filter(u => !linkedIds.has(u.id));
+  const machineState = s => {
+    if (s.bio_id == null) return '<span class="muted small">Needs a Machine ID</span>';
+    if (!rep) return `<span class="muted small">${devs.length ? 'Waiting for the laptop' : 'No machine connected'}</span>`;
+    const u = onMachine.get(s.bio_id);
+    if (!u) return '<span class="muted small">Goes to the machine at the next sync</span>';
+    if (u.fp == null) return '<span class="bio-ok">On machine</span>';
+    return u.fp > 0 ? `<span class="bio-ok">✓ Fingerprint added${u.fp > 1 ? ` (${u.fp})` : ''}</span>` : '<span class="bio-need">Scan finger at the machine</span>';
+  };
+  const needFp = people.filter(s => s.bio_id != null && onMachine.get(s.bio_id)?.fp === 0);
   box.innerHTML = `
     <div class="panel">
       <div class="panel-head"><h2>Biometric machine</h2><button class="btn btn-primary sm" id="bio-add">+ Connect a machine</button></div>
@@ -46,12 +60,16 @@ async function drawBioPanel(box) {
         <select data-bio-pick="${id}"><option value="">Link to…</option>${unlinked.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join('')}</select></li>`).join('')}</ul>
     </div>` : ''}
     <div class="panel">
-      <h2>Machine IDs</h2>
-      <p class="muted small">The User ID each person was enrolled with on the machine. You can also set it on their HR page.</p>
-      <table class="table compact bio-ids"><thead><tr><th>Staff</th><th>Machine ID</th><th></th></tr></thead><tbody>
+      <div class="panel-head"><h2>Staff on the machine</h2>${unlinked.filter(s => s.role !== 'owner').length ? `<button class="btn btn-primary sm" id="bio-auto">Give Machine IDs to ${unlinked.filter(s => s.role !== 'owner').length} staff</button>` : ''}</div>
+      <p class="muted small">You don't type names on the machine. Give each person a Machine ID here; the laptop writes their name and ID into the machine within about 2 minutes. Staff you switch off are removed from the machine. ${rep && rep.last_info.app_version !== '1.1' ? '<b class="warn-text">The laptop has the old sync program: copy the new GiantsGymSync folder onto it to turn this on.</b>' : ''}</p>
+      ${needFp.length ? `<div class="bio-howto"><b>${needFp.length} ${needFp.length === 1 ? 'person needs' : 'people need'} a fingerprint:</b> ${needFp.map(s => esc(s.full_name)).join(', ')}
+        <ol><li>On the machine press <b>M/OK</b> → <b>User Mgt.</b> → <b>All Users</b>.</li><li>Pick their name (or search their Machine ID) → <b>Edit</b> → <b>Fingerprint</b>.</li><li>They press the same finger 3 times. Add a second finger as a spare.</li></ol></div>` : ''}
+      ${rep?.last_info.roster_error ? `<p class="small warn-text">The laptop could not update the machine last time: ${esc(rep.last_info.roster_error)}</p>` : ''}
+      <table class="table compact bio-ids"><thead><tr><th>Staff</th><th>Machine ID</th><th>On the machine</th><th></th></tr></thead><tbody>
         ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span></td>
-          <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
+          <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td>${machineState(s)}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
       </tbody></table>
+      ${extras.length ? `<p class="muted small" style="margin-top:.8rem">Also on the machine, not linked to staff here: ${extras.map(u => `${esc(u.name || 'No name')} (ID ${u.id}${u.admin ? ', machine admin' : ''})`).join(', ')}. ${unknown.length ? '' : 'Set one of these numbers as a staff member\'s Machine ID to link them.'}</p>` : ''}
     </div>
     ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
 
@@ -68,6 +86,11 @@ async function drawBioPanel(box) {
     if (error) { s.value = ''; return toast(errText(error), 'bad'); }
     toast(`Linked. ${data} punch${data === 1 ? '' : 'es'} added to their attendance.`, 'good'); drawBioPanel(box);
   }));
+  box.querySelector('#bio-auto')?.addEventListener('click', async e => {
+    const { data, error } = await busy(e.currentTarget, 'Giving IDs…', () => sb.rpc('bio_autonumber'));
+    if (error) return toast(/bio_autonumber|schema cache/i.test(error.message) ? 'Run 043_bio_roster.sql in Supabase first.' : errText(error), 'bad');
+    toast(`${data} Machine ID${data === 1 ? '' : 's'} given. They go to the machine at the next sync.`, 'good'); drawBioPanel(box);
+  });
   box.querySelectorAll('[data-bio-set]').forEach(b => b.addEventListener('click', () => bioSetId(people.find(s => s.id === b.dataset.bioSet), () => drawBioPanel(box))));
 }
 

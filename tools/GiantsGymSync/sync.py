@@ -3,6 +3,9 @@ Giants Gym Attendance Sync
 Reads punches from the ZKTeco fingerprint machine (K50 and similar) over the gym network
 and sends them to the Giants Gym app. Runs quietly in the background on the reception laptop.
 
+It also writes the staff list from the app into the machine (name + Machine ID), so names are never
+typed on the machine: only the fingerprint is scanned there. Staff switched off in the app are removed.
+
   py sync.py --test   check the machine and the app connection, then stop
   py sync.py --once   send new punches once, then stop
   py sync.py          keep running: send new punches every few minutes (what Windows starts)
@@ -10,7 +13,7 @@ and sends them to the Giants Gym app. Runs quietly in the background on the rece
 """
 import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.0'
+VERSION = '1.1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -48,6 +51,7 @@ def load_cfg():
         'tz': g('sync', 'timezone_offset', '+05:00'),
         'first_days': int(g('sync', 'first_sync_days', '31') or 31),
         'set_clock': g('sync', 'set_machine_clock', 'yes').lower() in ('yes', 'true', '1'),
+        'push_users': g('sync', 'send_staff_to_machine', 'yes').lower() in ('yes', 'true', '1'),
     }
     if not cfg['key'] or 'PASTE' in cfg['key'].upper():
         raise SystemExit('Add your sync key to settings.ini (Settings > Biometric > Connect a machine in the app).')
@@ -75,8 +79,56 @@ def save_state(s):
     os.replace(tmp, STATE_PATH)
 
 
-def read_machine(cfg):
-    """Connect to the machine and return (punches, info). Punches are (user_id, naive local datetime, status)."""
+USER_ADMIN = 14
+
+
+def machine_name(n):
+    """The K50 shows plain English letters only, up to 24 characters."""
+    n = ''.join(ch for ch in str(n or '') if 32 <= ord(ch) < 127).strip()
+    return ' '.join(n.split())[:24] or 'Staff'
+
+
+def apply_roster(conn, roster):
+    """Make the machine's user list match the app. Returns (changes, users on machine)."""
+    users = conn.get_users() or []
+    by_id = {str(u.user_id).strip(): u for u in users}
+    next_uid = max([u.uid for u in users] + [0]) + 1
+    changes = {'added': [], 'renamed': [], 'removed': []}
+    want = [(str(int(r['id'])), machine_name(r.get('name'))) for r in roster.get('users') or [] if str(r.get('id', '')).isdigit()]
+    remove = [str(int(i)) for i in roster.get('remove') or [] if str(i).isdigit()]
+    todo = [w for w in want if w[0] not in by_id or (by_id[w[0]].name or '').strip() != w[1]] + \
+           [i for i in remove if i in by_id and by_id[i].privilege != USER_ADMIN]
+    if not todo:
+        return changes, users
+    conn.disable_device()          # machine shows "working" for a moment; nobody can punch mid-write
+    try:
+        for uid_s, name in want:
+            u = by_id.get(uid_s)
+            if u is None:
+                conn.set_user(uid=next_uid, name=name, privilege=0, password='', group_id='', user_id=uid_s, card=0)
+                changes['added'].append('%s (%s)' % (name, uid_s))
+                next_uid += 1
+            elif (u.name or '').strip() != name:
+                # same slot, same fingerprints; only the name changes. Admins stay admins.
+                conn.set_user(uid=u.uid, name=name, privilege=u.privilege, password=u.password or '',
+                              group_id=u.group_id or '', user_id=uid_s, card=u.card or 0)
+                changes['renamed'].append('%s (%s)' % (name, uid_s))
+        for uid_s in remove:
+            u = by_id.get(uid_s)
+            if u is not None and u.privilege != USER_ADMIN:
+                conn.delete_user(uid=u.uid)
+                changes['removed'].append('%s (%s)' % ((u.name or '').strip(), uid_s))
+    finally:
+        try:
+            conn.enable_device()
+        except Exception:
+            pass
+    return changes, conn.get_users() or []
+
+
+def read_machine(cfg, roster=None):
+    """Connect to the machine, update its staff list (if roster given) and return (punches, info).
+    Punches are (user_id, naive local datetime, status)."""
     try:
         from zk import ZK
     except ImportError:
@@ -99,6 +151,29 @@ def read_machine(cfg):
                 log.info('Machine clock was %+d seconds off; set it to the laptop time.', round(drift))
         except Exception:
             pass
+        # staff list: app -> machine, then report back who is on it and who has a fingerprint
+        try:
+            users = None
+            if roster is not None:
+                changes, users = apply_roster(conn, roster)
+                info['roster_changes'] = changes
+                for k, label in (('added', 'Added to machine'), ('renamed', 'Renamed on machine'), ('removed', 'Removed from machine')):
+                    if changes[k]:
+                        log.info('%s: %s', label, ', '.join(changes[k]))
+            if users is None:
+                users = conn.get_users() or []
+            fp = {}
+            try:
+                for f in conn.get_templates() or []:
+                    fp[f.uid] = fp.get(f.uid, 0) + 1
+            except Exception:
+                fp = None
+            info['users'] = [{'id': int(str(u.user_id).strip()), 'name': (u.name or '').strip(),
+                              'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': u.privilege == USER_ADMIN}
+                             for u in users if str(u.user_id).strip().isdigit()][:1000]
+        except Exception as e:
+            info['roster_error'] = str(e)[:200]
+            log.info('Could not update the staff list on the machine: %s', e)
         atts = conn.get_attendance() or []
         info['records_on_machine'] = len(atts)
         punches = []
@@ -115,9 +190,9 @@ def read_machine(cfg):
             pass
 
 
-def post(cfg, punches, info):
-    body = json.dumps({'p_key': cfg['key'], 'p_punches': punches, 'p_info': info}).encode('utf-8')
-    req = urllib.request.Request(cfg['server'] + '/rest/v1/rpc/bio_upload', data=body, method='POST', headers={
+def rpc(cfg, fn, payload):
+    body = json.dumps(payload).encode('utf-8')
+    req = urllib.request.Request(cfg['server'] + '/rest/v1/rpc/' + fn, data=body, method='POST', headers={
         'apikey': cfg['public_key'], 'Content-Type': 'application/json', 'Accept': 'application/json'})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -128,14 +203,29 @@ def post(cfg, punches, info):
             msg = json.loads(txt).get('message') or txt
         except Exception:
             msg = txt
-        if 'bio_upload' in msg and ('find' in msg or 'schema cache' in msg):
-            msg = 'The app is not ready yet: run 038_biometric.sql in Supabase.'
+        if fn in msg and ('find' in msg or 'schema cache' in msg):
+            msg = 'The app is not ready yet: run %s in Supabase.' % ('043_bio_roster.sql' if fn == 'bio_roster' else '038_biometric.sql')
         raise RuntimeError(msg.strip()[:300])
+
+
+def post(cfg, punches, info):
+    return rpc(cfg, 'bio_upload', {'p_key': cfg['key'], 'p_punches': punches, 'p_info': info})
+
+
+def get_roster(cfg):
+    """Staff list from the app, or None if switched off / not available (punches still sync)."""
+    if not cfg['push_users']:
+        return None
+    try:
+        return rpc(cfg, 'bio_roster', {'p_key': cfg['key']})
+    except Exception as e:
+        log.info('Could not get the staff list from the app: %s', e)
+        return None
 
 
 def sync_once(cfg, state, test=False):
     tz = tzinfo(cfg['tz'])
-    punches, info = read_machine(cfg)
+    punches, info = read_machine(cfg, get_roster(cfg))
     last = state.get('last')
     if last:
         since = dt.datetime.fromisoformat(last) - dt.timedelta(minutes=10)   # small overlap; the app ignores repeats
@@ -161,8 +251,9 @@ def sync_once(cfg, state, test=False):
 def run_test(cfg):
     print('Giants Gym Attendance Sync %s - connection test\n' % VERSION)
     print('1. Machine at %s:%s ...' % (cfg['ip'], cfg['port']))
+    roster = get_roster(cfg)
     try:
-        punches, info = read_machine(cfg)
+        punches, info = read_machine(cfg, roster)
     except SystemExit:
         raise
     except Exception as e:
@@ -174,6 +265,20 @@ def run_test(cfg):
     print('   OK  serial %s, %d punches stored on the machine' % (info.get('sn', '?'), len(punches)))
     if 'clock_drift_s' in info:
         print('   Machine clock is %+d s from the laptop%s' % (info['clock_drift_s'], ' (will be corrected)' if abs(info['clock_drift_s']) > 60 and cfg['set_clock'] else ''))
+    if roster is None:
+        print('   Staff list: not sent (%s)' % ('switched off in settings.ini' if not cfg['push_users'] else 'could not get it from the app; see above'))
+    else:
+        ch = info.get('roster_changes') or {}
+        print('   Staff list from the app: %d people' % len(roster.get('users') or []))
+        for k, label in (('added', 'Added'), ('renamed', 'Renamed'), ('removed', 'Removed (left)')):
+            if ch.get(k):
+                print('     %s: %s' % (label, ', '.join(ch[k])))
+        if info.get('roster_error'):
+            print('   PROBLEM writing the staff list: %s' % info['roster_error'])
+    us = info.get('users') or []
+    if us:
+        nofp = [u['name'] or str(u['id']) for u in us if u.get('fp') == 0 and not u.get('admin')]
+        print('   %d people on the machine%s' % (len(us), ('; still need a fingerprint: ' + ', '.join(nofp[:15])) if nofp else ''))
     ids = sorted({p[0] for p in punches})
     if ids:
         print('   User IDs that have punched: %s' % ', '.join(map(str, ids[:30])) + (' ...' if len(ids) > 30 else ''))
