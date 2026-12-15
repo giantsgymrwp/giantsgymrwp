@@ -325,7 +325,7 @@ VIEWS.settings = {
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
     const owner = ME.role === 'owner';
     if (typeof SETTINGS_JUMP !== 'undefined' && SETTINGS_JUMP) { SETTINGS_TAB = SETTINGS_JUMP === 'notif' ? 'notif' : SETTINGS_JUMP; SETTINGS_JUMP = null; }
-    const TABS = [['timings', 'Timings'], ['desk', 'Front desk'], ...(owner ? [['gym', 'Gym details'], ['notif', 'Notifications'], ['supervisor', 'Medical supervisor'], ['public', 'Public page']] : [])];
+    const TABS = [['timings', 'Timings'], ['desk', 'Front desk'], ...(owner ? [['gym', 'Gym details'], ['notif', 'Notifications'], ['supervisor', 'Medical supervisor'], ['public', 'Public page']] : []), ...(ME.role === 'owner' || ME.role === 'manager' ? [['bio', 'Biometric']] : [])];
     if (!TABS.some(([k]) => k === SETTINGS_TAB)) SETTINGS_TAB = 'timings';
     el.innerHTML = `
       <div class="seg seg-scroll set-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" data-stab="${k}" aria-selected="${k === SETTINGS_TAB}">${l}</button>`).join('')}</div>
@@ -367,11 +367,13 @@ VIEWS.settings = {
       </form>
       ${owner ? `<section class="set-pane" data-pane="notif"><div class="panel settings" id="notif-settings"><h2>Notifications</h2><p class="muted">Loading…</p></div></section>
         <section class="set-pane" data-pane="supervisor">${supervisorPanel(g)}</section>
-        <section class="set-pane" data-pane="public">${publicPanel(g)}</section>` : ''}`;
+        <section class="set-pane" data-pane="public">${publicPanel(g)}</section>` : ''}
+      ${ME.role === 'owner' || ME.role === 'manager' ? '<section class="set-pane" data-pane="bio" id="bio-box"></section>' : ''}`;
     const show = k => {
       SETTINGS_TAB = k;
       el.querySelectorAll('[data-stab]').forEach(b => b.setAttribute('aria-selected', b.dataset.stab === k));
       el.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== k; });
+      if (k === 'bio' && $('bio-box') && !$('bio-box').dataset.done && typeof drawBioPanel === 'function') { $('bio-box').dataset.done = '1'; drawBioPanel($('bio-box')); }
     };
     el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => show(b.dataset.stab)));
     show(SETTINGS_TAB);

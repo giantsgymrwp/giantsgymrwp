@@ -1667,3 +1667,17 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .avatar.sm { width: 32px; height: 32px; font-size: .72rem; }
 .trn-pop li { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; }
 label.check.inline { display: inline-flex; }
+
+/* ---------- Biometric machine (038) ---------- */
+.bio-devs, .bio-unk, .bio-recent { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.bio-devs li { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 12px; }
+.bio-dev-name { flex: 1; min-width: 160px; }
+.bio-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--muted, #888); }
+.bio-dot.on { background: #2ecc71; box-shadow: 0 0 0 4px rgba(46, 204, 113, .18); }
+.bio-unk li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.bio-unk select { max-width: 220px; }
+.bio-recent li { display: flex; justify-content: space-between; gap: .8rem; border-bottom: 1px solid var(--border); padding-bottom: .45rem; }
+.bio-key { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; background: var(--surface-2); border: 1px dashed var(--brand); border-radius: 12px; padding: .8rem; margin: .6rem 0; }
+.bio-key code { font-size: .95rem; overflow-wrap: anywhere; flex: 1; min-width: 0; user-select: all; }
+.bio-steps { padding-left: 1.2rem; line-height: 1.6; }
+.warn-text { color: #e0a100; }

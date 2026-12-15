@@ -109,7 +109,7 @@ async function staffProfile(body, id) {
           <div class="panel-head"><h2>Personal details</h2>${hrOk ? '<button class="btn btn-ghost sm" id="hr-edit">Edit</button>' : ''}</div>
           ${hrOk ? `<div class="hr-facts">
             ${fact('Phone', esc(p.phone || ''))}${noLog ? fact('Job', esc(p.job_title || '')) : fact('Email (login)', esc(p.email || ''))}
-            ${fact('Joined', H.joined_on ? fmtDay(H.joined_on) : '')}${noLog ? '' : fact('Login made', p.created_at ? fmtDay(p.created_at.slice(0, 10)) : '')}
+            ${fact('Joined', H.joined_on ? fmtDay(H.joined_on) : '')}${'bio_id' in p ? fact('Machine ID', (p.bio_id ?? '') + (ME.role === 'owner' || ME.role === 'manager' ? ` <button class="btn btn-ghost sm" id="hr-bio">${p.bio_id == null ? 'Set' : 'Change'}</button>` : '')) : ''}${noLog ? '' : fact('Login made', p.created_at ? fmtDay(p.created_at.slice(0, 10)) : '')}
             ${fact('Date of birth', H.date_of_birth ? `${fmtDay(H.date_of_birth)} (${age})` : '')}${fact('CNIC', esc(H.cnic || ''))}
             ${fact('Emergency contact', esc([H.emergency_name, H.emergency_phone].filter(Boolean).join(' · ')))}${fact('Qualifications', esc(H.qualifications || ''))}
           </div>
@@ -192,6 +192,7 @@ async function staffProfile(body, id) {
   body.querySelectorAll('[data-calday]').forEach(b => b.addEventListener('click', () => markAttendance(p, b.dataset.calday, D)));
   body.querySelector('#hr-login')?.addEventListener('click', () => manageStaff(p));
   body.querySelector('#hr-worker')?.addEventListener('click', () => addWorkerForm(p));
+  body.querySelector('#hr-bio')?.addEventListener('click', () => typeof bioSetId === 'function' && bioSetId(p, () => route(true)));
   body.querySelector('#hr-days')?.addEventListener('click', () => { TEAM.month = ym; monthDetail(p, cur, D); });
   body.querySelector('#hr-leave').addEventListener('click', () => leaveForm([p]));
   body.querySelector('#hr-edit')?.addEventListener('click', () => hrForm(p, H));
