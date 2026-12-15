@@ -31,6 +31,8 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
 1. In the app: Settings > Biometric > "Give Machine IDs" (staff, and once for existing members).
    New members get their number automatically.
 2. Within about 2 minutes the laptop writes their name and ID into the machine.
+   Staff show as "Name Gym Staff" (e.g. "Ahmed Ali Gym Staff"); long names are shortened
+   to fit the machine's 24 letters.
    Staff you switch off in the app are removed from the machine. Members whose membership ended
    over 90 days ago are removed to keep space; they go back on when they renew.
 3. At the machine, scan the finger once: M/OK > User Mgt. > All Users > pick the name >

@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.3'
+VERSION = '1.4'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -85,10 +85,21 @@ FP_EVERY = 600             # re-count fingerprints every 10 minutes (or right af
 _fp_cache = {'at': 0, 'map': None, 'n_users': -1}
 
 
-def machine_name(n):
-    """The K50 shows plain English letters only, up to 24 characters."""
-    n = ''.join(ch for ch in str(n or '') if 32 <= ord(ch) < 127).strip()
-    return ' '.join(n.split())[:24] or 'Staff'
+STAFF_SUFFIX = ' Gym Staff'   # staff show as "Ahmed Ali Gym Staff" on the machine
+NAME_MAX = 24
+
+
+def machine_name(n, staff=False):
+    """The K50 shows plain English letters only, up to 24 characters. Staff get "Gym Staff" at the end."""
+    n = ' '.join(''.join(ch for ch in str(n or '') if 32 <= ord(ch) < 127).split())
+    if not staff:
+        return n[:NAME_MAX] or 'Member'
+    room = NAME_MAX - len(STAFF_SUFFIX)
+    if len(n) > room:
+        w = n.split()
+        short = '%s %s' % (w[0], w[-1][0]) if len(w) > 1 else n       # "Muhammad Usama Khan" -> "Muhammad K"
+        n = short if len(short) <= room else w[0][:room] if w else ''
+    return (n or 'Staff') + STAFF_SUFFIX
 
 
 DISABLED = 1               # lowest bit of "privilege" on ZKTeco machines = user switched off
@@ -105,7 +116,7 @@ def apply_roster(conn, roster, switch_off=True):
     by_id = {str(u.user_id).strip(): u for u in users}
     next_uid = max([u.uid for u in users] + [0]) + 1
     changes = {'added': [], 'renamed': [], 'removed': [], 'switched_off': [], 'switched_on': []}
-    want = [(str(int(r['id'])), machine_name(r.get('name')), bool(r.get('on', True)) or not switch_off)
+    want = [(str(int(r['id'])), machine_name(r.get('name'), r.get('staff', int(r['id']) <= 10)), bool(r.get('on', True)) or not switch_off)
             for r in roster.get('users') or [] if str(r.get('id', '')).isdigit()]
     remove = [str(int(i)) for i in roster.get('remove') or [] if str(i).isdigit()]
 

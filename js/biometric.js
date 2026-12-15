@@ -8,6 +8,18 @@ const bioAgo = t => {
 };
 const bioTime = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
+// Same rule as the laptop program (sync.py machine_name): plain letters, 24 max, staff end with "Gym Staff"
+function bioMachineName(n, staff) {
+  n = String(n || '').replace(/[^\x20-\x7e]/g, '').split(/\s+/).filter(Boolean).join(' ');
+  if (!staff) return n.slice(0, 24) || 'Member';
+  const sfx = ' Gym Staff', room = 24 - sfx.length;
+  if (n.length > room) {
+    const w = n.split(' '), short = w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}` : n;
+    n = short.length <= room ? short : (w[0] || '').slice(0, room);
+  }
+  return (n || 'Staff') + sfx;
+}
+
 async function drawBioPanel(box) {
   box.innerHTML = '<div class="panel"><p class="muted">Loading…</p></div>';
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -72,13 +84,13 @@ async function drawBioPanel(box) {
     </div>` : ''}
     <div class="panel">
       <div class="panel-head"><h2>Staff on the machine <span class="muted small">IDs 1–10</span></h2>${unlinked.filter(s => s.role !== 'owner').length ? `<button class="btn btn-primary sm" id="bio-auto">Give Machine IDs to ${unlinked.filter(s => s.role !== 'owner').length} staff</button>` : ''}</div>
-      <p class="muted small">You don't type names on the machine. Give each person a Machine ID here; the laptop writes their name and ID into the machine within about 2 minutes. Staff you switch off are removed from the machine. ${rep && rep.last_info.app_version !== '1.1' ? '<b class="warn-text">The laptop has the old sync program: copy the new GiantsGymSync folder onto it to turn this on.</b>' : ''}</p>
+      <p class="muted small">You don't type names on the machine. Give each person a Machine ID here; the laptop writes their name, ending in <b>Gym Staff</b>, and their ID into the machine within about 2 minutes. Staff you switch off are removed from the machine. ${rep && rep.last_info.app_version !== '1.1' ? '<b class="warn-text">The laptop has the old sync program: copy the new GiantsGymSync folder onto it to turn this on.</b>' : ''}</p>
       ${needFp.length ? `<div class="bio-howto"><b>${needFp.length} ${needFp.length === 1 ? 'person needs' : 'people need'} a fingerprint:</b> ${needFp.map(s => esc(s.full_name)).join(', ')}
         <ol><li>On the machine press <b>M/OK</b> → <b>User Mgt.</b> → <b>All Users</b>.</li><li>Pick their name (or search their Machine ID) → <b>Edit</b> → <b>Fingerprint</b>.</li><li>They press the same finger 3 times. Add a second finger as a spare.</li></ol></div>` : ''}
       ${staffHigh.length ? `<p class="small warn-text">Staff Machine IDs should be 1 to 10 (11 and up are for members). Change: ${staffHigh.map(s => `${esc(s.full_name)} (${s.bio_id})`).join(', ')}.</p>` : ''}
       ${rep?.last_info.roster_error ? `<p class="small warn-text">The laptop could not update the machine last time: ${esc(rep.last_info.roster_error)}</p>` : ''}
       <table class="table compact bio-ids"><thead><tr><th>Staff</th><th>Machine ID</th><th>On the machine</th><th></th></tr></thead><tbody>
-        ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span></td>
+        ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span>${s.bio_id != null ? `<br><span class="muted small">On the machine as <b>${esc(bioMachineName(s.full_name, s.bio_id <= 10))}</b></span>` : ''}</td>
           <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td>${machineState(s)}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
       </tbody></table>
       ${extras.length ? `<p class="muted small" style="margin-top:.8rem">Also on the machine, not linked to staff here: ${extras.map(u => `${esc(u.name || 'No name')} (ID ${u.id}${u.admin ? ', machine admin' : ''})`).join(', ')}. ${unknown.length ? '' : 'Set one of these numbers as a staff member\'s Machine ID to link them.'}</p>` : ''}
