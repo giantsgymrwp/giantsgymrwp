@@ -1,6 +1,6 @@
 // Giants Gym — member app (member.html). Members sign in with phone + 6-digit PIN.
 // Everything comes from member_home() (039_member_app.sql); the member only ever sees their own data.
-const MB = { data: null, tab: 'home', planDay: 1, sub: null, videos: null, vcat: 'All', vq: '' };
+const MB = { data: null, tab: 'home', planDay: 1, sub: null, videos: null, vcat: 'All', vq: '', vlang: (() => { try { return localStorage.getItem('gg-m-vlang') || 'all'; } catch (_) { return 'all'; } })() };
 const root = () => $('mb-root');
 
 // Same rules as the gym-member-admin function — keep them in step
@@ -282,7 +282,7 @@ function planHTML(D) {
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       <ol class="mb-ex">${W.items.filter(i => i.day === MB.planDay).map(i => `<li><b>${esc(i.exercise)}</b>
         <span class="muted small">${[i.sets && `${i.sets} sets`, i.reps && `${i.reps} reps`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`].filter(Boolean).join(' · ')}</span>
-        ${i.notes ? `<span class="small">${esc(i.notes)}</span>` : ''}${vidFor(i.exercise) ? `<button class="btn btn-ghost sm mb-howto" data-vplay="${vidFor(i.exercise).id}">▶ Watch how to do it</button>` : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`).join('')}</ol>
+        ${i.notes ? `<span class="small">${esc(i.notes)}</span>` : ''}${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`).join('')}</ol>
       ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
       <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p>
     </section>`;
@@ -296,7 +296,20 @@ function wirePlan() {
 }
 
 /* ---------------- training: my plan + exercise videos ---------------- */
-const vidFor = name => name && (MB.videos || []).find(v => v.exercise && v.exercise.toLowerCase() === String(name).toLowerCase());
+const vLang = v => v.language || 'en';
+const VL_SHORT = { en: 'English', ur: 'اردو', both: 'English + اردو' };
+const langOk = v => MB.vlang === 'all' || vLang(v) === MB.vlang || vLang(v) === 'both';
+// All live videos for an exercise in the plan
+const vidFor = name => !name ? [] : (MB.videos || []).filter(v => v.exercise && v.exercise.toLowerCase() === String(name).toLowerCase());
+// One button in the member's language; if they haven't picked one (or it's missing), one button per language
+function howtoHTML(name) {
+  const vs = vidFor(name), mine = vs.find(v => MB.vlang !== 'all' && (vLang(v) === MB.vlang || vLang(v) === 'both'));
+  if (mine) return `<button class="btn btn-ghost sm mb-howto" data-vplay="${mine.id}">▶ ${MB.vlang === 'ur' ? 'دیکھیں کیسے کرنا ہے' : 'Watch how to do it'}</button>`;
+  const by = {}; vs.forEach(v => { by[vLang(v)] = by[vLang(v)] || v; });
+  const keys = Object.keys(by);
+  if (keys.length === 1) return `<button class="btn btn-ghost sm mb-howto" data-vplay="${by[keys[0]].id}">▶ Watch how to do it${keys[0] === 'ur' ? ' (اردو)' : ''}</button>`;
+  return `<span class="mb-howto-row">${['en', 'ur', 'both'].filter(k => by[k]).map(k => `<button class="btn btn-ghost sm mb-howto" data-vplay="${by[k].id}">▶ ${k === 'ur' ? 'اردو' : k === 'en' ? 'English' : 'Watch'}</button>`).join('')}</span>`;
+}
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1] || null;
 const vDur = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
 async function loadVideos() {
@@ -321,15 +334,19 @@ function videosHTML() {
   if (MB.videos === null) return '<section class="mb-card"><p class="muted">Loading videos…</p></section>';
   if (MB.vErr) return `<section class="mb-card"><p class="muted">${MB.vErr === 'soon' ? 'Exercise videos are coming soon.' : esc(MB.vErr)}</p></section>`;
   if (!MB.videos.length) return '<section class="mb-card"><p class="muted">No videos yet. Your trainers will add exercise videos here.</p></section>';
-  const cats = ['All', ...new Set(MB.videos.map(v => v.category))];
+  const hasEn = MB.videos.some(v => vLang(v) === 'en'), hasUr = MB.videos.some(v => vLang(v) === 'ur');
+  const pool = MB.videos.filter(langOk);
+  const cats = ['All', ...new Set(pool.map(v => v.category))];
+  if (!cats.includes(MB.vcat)) MB.vcat = 'All';
   const q = MB.vq.toLowerCase();
-  const list = MB.videos.filter(v => (MB.vcat === 'All' || v.category === MB.vcat) && (!q || `${v.title} ${v.exercise || ''} ${v.category}`.toLowerCase().includes(q)));
-  return `<input class="mb-search" id="mb-vq" type="search" placeholder="Search videos, e.g. squat" value="${esc(MB.vq)}">
+  const list = pool.filter(v => (MB.vcat === 'All' || v.category === MB.vcat) && (!q || `${v.title} ${v.exercise || ''} ${v.category}`.toLowerCase().includes(q)));
+  return `${hasEn && hasUr || MB.vlang !== 'all' ? `<div class="seg mb-lang" role="tablist" aria-label="Video language">${[['all', 'All'], ['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button data-vlang="${k}" aria-selected="${MB.vlang === k}" ${k === 'ur' ? 'lang="ur"' : ''}>${l}</button>`).join('')}</div>` : ''}
+    <input class="mb-search" id="mb-vq" type="search" placeholder="Search videos, e.g. squat" value="${esc(MB.vq)}">
     <div class="chips mb-vcats">${cats.map(c => `<button class="chip ${MB.vcat === c ? 'on' : ''}" data-vcat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     ${list.length ? `<div class="mb-vgrid">${list.map(v => `<button class="mb-vcard" data-vplay="${v.id}">
         <span class="mb-vthumb" ${v.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : ''}><span class="mv-play">▶</span>${v.duration ? `<span class="mv-dur">${vDur(v.duration)}</span>` : ''}</span>
-        <span class="mb-vtxt"><b>${esc(v.title)}</b><span class="muted small">${esc(v.category)}${v.pt ? ' · PT' : ''}</span></span></button>`).join('')}</div>`
-      : '<p class="muted">No videos match.</p>'}`;
+        <span class="mb-vtxt"><b dir="auto">${esc(v.title)}</b><span class="muted small">${esc(v.category)}${v.pt ? ' · PT' : ''}</span></span>${hasUr ? `<span class="mb-vlang ${vLang(v)}">${VL_SHORT[vLang(v)]}</span>` : ''}</button>`).join('')}</div>`
+      : `<p class="muted">${MB.vlang === 'ur' && !q ? 'No Urdu videos here yet.' : MB.vlang === 'en' && !q ? 'No English videos here yet.' : 'No videos match.'}</p>`}`;
 }
 async function playVideo(id) {
   const v = (MB.videos || []).find(x => x.id === id); if (!v) return;
@@ -344,6 +361,7 @@ async function playVideo(id) {
 function wireTraining(D) {
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
   if (MB.sub === 'plan') wirePlan(D);
+  root().querySelectorAll('[data-vlang]').forEach(b => b.addEventListener('click', () => { MB.vlang = b.dataset.vlang; try { localStorage.setItem('gg-m-vlang', MB.vlang); } catch (_) {} draw(); }));
   root().querySelectorAll('[data-vcat]').forEach(b => b.addEventListener('click', () => { MB.vcat = b.dataset.vcat; draw(); }));
   root().querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => playVideo(b.dataset.vplay)));
   const q = $('mb-vq');

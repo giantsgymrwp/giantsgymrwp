@@ -1,6 +1,8 @@
 // Exercise videos for the member app (041_member_videos.sql) — staff side.
 // Administrator / managers publish straight away; a trainer's video waits for the administrator's approval.
-const MV = { show: 'all', list: null };
+const MV = { show: 'all', list: null, lang: 'all' };
+const MV_LANG = { en: 'English', ur: 'اردو Urdu', both: 'Both / no speech' };
+const MV_LANG_SHORT = { en: 'EN', ur: 'اردو', both: 'EN + اردو' };
 const MV_CATS = ['Beginners', 'Chest', 'Back', 'Shoulders', 'Arms', 'Legs & glutes', 'Core', 'Cardio', 'Mobility & stretching', 'Rehab & posture', 'Nutrition', 'Other'];
 const MV_MAX = 50 * 1024 * 1024;
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1] || null;
@@ -19,17 +21,22 @@ VIEWS.mvideos = {
     }
     MV.list = data || []; MV.ex = ex.data || [];
     const boss = isBossRole(ME.role), all = MV.list, n = s => all.filter(v => v.status === s).length;
-    const list = all.filter(v => MV.show === 'all' ? v.status !== 'hidden' : v.status === MV.show);
+    const langOk = v => MV.lang === 'all' || (v.language || 'en') === MV.lang || v.language === 'both';
+    const list = all.filter(v => (MV.show === 'all' ? v.status !== 'hidden' : v.status === MV.show) && langOk(v));
+    const nl = k => all.filter(v => v.status !== 'hidden' && (v.language || 'en') === k).length;
     el.innerHTML = `
       <div class="trn-top">
         <div class="chips">${[['all', 'Live & waiting', all.length - n('hidden')], ['pending', boss ? 'To approve' : 'Waiting for approval', n('pending')], ['hidden', 'Hidden', n('hidden')]]
           .map(([k, l, c]) => `<button class="chip ${MV.show === k ? 'on' : ''}" data-mvs="${k}">${l} <b>${c}</b></button>`).join('')}</div>
         <button class="btn btn-primary" id="mv-add">+ Add exercise video</button>
       </div>
+      <div class="chips trn-lang" aria-label="Language">${[['all', 'All languages'], ['en', `English <b>${nl('en')}</b>`], ['ur', `اردو Urdu <b>${nl('ur')}</b>`]]
+        .map(([k, l]) => `<button class="chip ${MV.lang === k ? 'on' : ''}" data-mvl="${k}">${l}</button>`).join('')}</div>
       <p class="muted small">Members see these in the <b>Training</b> tab of their app.${boss ? '' : ' Your videos go live once the administrator approves them.'} A video linked to an exercise also plays from that exercise in a member's workout plan.</p>
       ${list.length ? `<div class="mv-grid">${list.map(mvCard).join('')}</div>`
         : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No videos yet'}</strong><span class="muted">Add short videos showing how to do exercises safely: squats, deadlifts, stretches, warm-ups. Members watch them in their app.</span></div>`}`;
     el.querySelectorAll('[data-mvs]').forEach(b => b.addEventListener('click', () => { MV.show = b.dataset.mvs; route(true); }));
+    el.querySelectorAll('[data-mvl]').forEach(b => b.addEventListener('click', () => { MV.lang = b.dataset.mvl; route(true); }));
     $('mv-add').addEventListener('click', () => mvForm());
     el.querySelectorAll('[data-mv]').forEach(c => mvWire(c, all.find(v => v.id === c.dataset.mv)));
     mvThumbs(el, list);
@@ -44,8 +51,8 @@ function mvCard(v) {
       <span class="mv-play">▶</span>${v.duration_s ? `<span class="mv-dur">${mvDur(v.duration_s)}</span>` : ''}</button>
     <div class="mv-body">
       <div class="trn-tags">${v.status === 'pending' ? '<span class="pill pill-yellow">Waiting for approval</span>' : v.status === 'hidden' ? '<span class="pill">Hidden</span>' : ''}
-        ${v.pinned ? '<span class="pill">Pinned</span>' : ''}<span class="muted small">${esc(v.category)}</span></div>
-      <h3>${esc(v.title)}</h3>
+        ${v.pinned ? '<span class="pill">Pinned</span>' : ''}<span class="pill mv-lang ${v.language || 'en'}">${MV_LANG_SHORT[v.language || 'en']}</span><span class="muted small">${esc(v.category)}</span></div>
+      <h3 dir="auto">${esc(v.title)}</h3>
       <p class="muted small">${[ex && `Exercise: ${esc(ex.name)}`, v.section ? SECTION_LABEL[v.section] : 'Both sections', v.audience === 'pt' ? 'PT members only' : 'All members',
         (typeof STAFF_NAMES !== 'undefined' && STAFF_NAMES || {})[v.created_by] ? `by ${esc(STAFF_NAMES[v.created_by])}` : ''].filter(Boolean).join(' · ')}</p>
       <div class="btn-row wrap">
@@ -129,6 +136,8 @@ function mvForm(v) {
         <div><span class="lbl">Section</span><div class="seg">${[['', 'Both'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([k, l]) => `<label><input type="radio" name="sec" value="${k}" ${(v?.section || '') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
         <div><span class="lbl">Who can watch</span><div class="seg">${[['all', 'All members'], ['pt', 'PT members']].map(([k, l]) => `<label><input type="radio" name="aud" value="${k}" ${(v?.audience || 'all') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       </div>
+      <div><span class="lbl">Language spoken in the video</span><div class="seg">${Object.entries(MV_LANG).map(([k, l]) => `<label><input type="radio" name="lang" value="${k}" ${(v?.language || 'en') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+        <p class="muted small" style="margin:.35rem 0 0">For the same exercise in both languages, add two videos linked to the same exercise: one English, one Urdu. Members pick their language.</p></div>
       <label>Notes for members<textarea name="desc" rows="3" maxlength="2000" dir="auto" placeholder="Key points: back straight, knees over toes, breathe out on the way up…">${esc(v?.description || '')}</textarea></label>
       <fieldset class="trn-vid-box"><legend>Video</legend>
         ${v?.video_path ? '<p class="small muted">A video is uploaded. Choose a new file only to replace it.</p>' : ''}
@@ -149,7 +158,7 @@ function mvForm(v) {
     const exTyped = f.ex.value.trim(), exRow = exTyped ? MV.ex.find(x => x.name.toLowerCase() === exTyped.toLowerCase()) : null;
     if (exTyped && !exRow) return toast('Pick the exercise from the list, or leave it empty', 'bad');
     const row = { title, category: f.cat.value, exercise_id: exRow?.id || null, section: f.sec.value || null, audience: f.aud.value,
-                  description: f.desc.value.trim() || null, video_url: url || null, ...(boss ? { pinned: f.pinned.checked } : {}) };
+                  description: f.desc.value.trim() || null, video_url: url || null, language: f.lang.value || 'en', ...(boss ? { pinned: f.pinned.checked } : {}) };
     await busy($('mv-save'), file ? `Uploading… ${(file.size / 1048576).toFixed(0)} MB` : 'Saving…', async () => {
       const old = [];
       if (file) {

@@ -1,8 +1,9 @@
 // Training & updates — the administrator posts "what's new" notes and training videos; staff watch them here
 // (037_training_updates.sql). Each post can be for everyone or only managers / receptionists / trainers.
-const TRN = { show: 'all', seen: new Set(), list: null, popupDone: false };
+const TRN = { show: 'all', seen: new Set(), list: null, popupDone: false, lang: 'all' };
 const TRN_ROLES = [['manager', 'Managers'], ['front_desk', 'Receptionists'], ['trainer', 'Trainers']];
 const TRN_LANG = { en: 'English', ur: 'اردو Urdu', both: 'English + Urdu' };
+try { TRN.lang = localStorage.getItem('gg-trn-lang') || 'all'; } catch (_) {}
 const TRN_MAX = 50 * 1024 * 1024;
 
 async function trnLoad() {
@@ -27,16 +28,21 @@ VIEWS.training = {
     }
     const owner = ME.role === 'owner', all = TRN.list;
     const n = k => all.filter(u => u.kind === k).length, unseen = trnUnseen().length;
-    const list = all.filter(u => TRN.show === 'all' || (TRN.show === 'new' ? !TRN.seen.has(u.id) : u.kind === TRN.show));
+    const langOk = u => TRN.lang === 'all' || !u.language || u.language === 'both' || u.language === TRN.lang;
+    const list = all.filter(u => (TRN.show === 'all' || (TRN.show === 'new' ? !TRN.seen.has(u.id) : u.kind === TRN.show)) && langOk(u));
+    const hasLang = all.some(u => u.language === 'en' || u.language === 'ur');
     el.innerHTML = `
       <div class="trn-top">
         <div class="chips">${[['all', 'All', all.length], ['training', 'Training videos', n('training')], ['update', 'App updates', n('update')], ...(owner ? [] : [['new', 'Not seen yet', unseen]])]
           .map(([k, l, c]) => `<button class="chip ${TRN.show === k ? 'on' : ''}" data-ts="${k}">${l} <b>${c}</b></button>`).join('')}</div>
         ${owner ? '<button class="btn btn-primary" id="trn-add">+ Post update or video</button>' : ''}
       </div>
+      ${hasLang || TRN.lang !== 'all' ? `<div class="chips trn-lang" aria-label="Language">${[['all', 'All languages'], ['en', 'English'], ['ur', 'اردو Urdu']]
+        .map(([k, l]) => `<button class="chip ${TRN.lang === k ? 'on' : ''}" data-tl="${k}">${l}</button>`).join('')}</div>` : ''}
       ${list.length ? `<div class="trn-list">${list.map(trnCard).join('')}</div>`
         : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No updates yet'}</strong><span class="muted">${owner ? 'Post a training video or a note about what changed in the app. Your staff get a notification and see it here.' : 'When the administrator adds a training video or changes the app, it shows here.'}</span></div>`}`;
     el.querySelectorAll('[data-ts]').forEach(b => b.addEventListener('click', () => { TRN.show = b.dataset.ts; route(true); }));
+    el.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', () => { TRN.lang = b.dataset.tl; try { localStorage.setItem('gg-trn-lang', TRN.lang); } catch (_) {} route(true); }));
     $('trn-add')?.addEventListener('click', () => trnForm());
     el.querySelectorAll('[data-tu]').forEach(c => trnWire(c, all.find(u => u.id === c.dataset.tu)));
     trnBadge();
