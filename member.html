@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" style="background:#0b0b0c">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Giants Gym · Member</title>
+  <link rel="icon" href="assets/giants-gym-logo.jpg">
+  <link rel="manifest" href="member.webmanifest">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Giants Gym">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="mb-body">
+  <main id="mb-root" class="mb-root" aria-live="polite">
+    <div class="mb-loading"><img src="assets/giants-gym-logo.jpg" alt="Giants Gym" class="mb-logo-big"></div>
+  </main>
+  <nav id="mb-tabs" class="mb-tabs" hidden aria-label="Member app"></nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script>
+    // Members get their own sign-in storage, separate from staff logins on the same phone
+    const sb = window.supabase.createClient(GG_CONFIG.SUPABASE_URL, GG_CONFIG.SUPABASE_KEY, { auth: { storageKey: 'gg-member-auth' } });
+    function money(n) { return `${GG_CONFIG.CURRENCY} ${Number(n || 0).toLocaleString(GG_CONFIG.LOCALE, { maximumFractionDigits: 0 })}`; }
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  </script>
+  <script src="js/ui.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/member.js"></script>
+</body>
+</html>

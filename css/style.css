@@ -1681,3 +1681,96 @@ label.check.inline { display: inline-flex; }
 .bio-key code { font-size: .95rem; overflow-wrap: anywhere; flex: 1; min-width: 0; user-select: all; }
 .bio-steps { padding-left: 1.2rem; line-height: 1.6; }
 .warn-text { color: #e0a100; }
+
+/* ---------- Member app: staff side (039) ---------- */
+.mapp-box { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 12px; padding: .7rem .85rem; margin: .8rem 0; background: var(--surface-2); }
+.mapp-pin-show { display: flex; align-items: baseline; gap: .8rem; margin: .4rem 0 1rem; }
+.mapp-pin-show b { font-size: 2rem; letter-spacing: .25em; color: var(--brand-text); }
+.pin-input { letter-spacing: .4em; font-size: 1.25rem; font-weight: 700; }
+.mreq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
+.mreq-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem; display: grid; gap: .5rem; min-width: 0; }
+.mreq-card.new { border-color: var(--brand); }
+.mreq-card h3 { margin: 0; font-size: 1.05rem; }
+.mreq-top { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.mreq-line, .mreq-note { margin: 0; overflow-wrap: anywhere; }
+.mreq-proof img { max-width: 100%; max-height: 420px; border-radius: 10px; display: block; }
+
+/* ---------- Member app (member.html) ---------- */
+.mb-body { min-height: 100vh; background: var(--bg); }
+.mb-root { max-width: 560px; margin: 0 auto; padding: 0 1rem calc(84px + env(safe-area-inset-bottom)); }
+.mb-loading { min-height: 80vh; display: grid; place-items: center; }
+.mb-logo-big { width: 104px; height: 104px; border-radius: 50%; border: 3px solid var(--brand); box-shadow: 0 0 40px rgba(255, 230, 0, .25); }
+.mb-login { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; gap: .6rem; text-align: center; padding: 1.5rem 0; }
+.mb-login .mb-logo-big { align-self: center; }
+.mb-login h1 { margin: .6rem 0 0; font-size: 1.6rem; text-transform: uppercase; letter-spacing: .04em; }
+.mb-login p { margin: 0; }
+.mb-login form { text-align: left; margin: 1rem 0 .4rem; }
+.btn-block { width: 100%; justify-content: center; }
+.mb-alert { color: var(--red); border: 1px solid var(--red); border-radius: 10px; padding: .6rem .8rem; margin: .4rem 0; }
+.mb-note { background: var(--surface-2); border-left: 4px solid var(--brand); border-radius: 8px; padding: .55rem .75rem; margin: .4rem 0; }
+.mb-top { display: flex; align-items: center; gap: .7rem; padding: .9rem 0 .4rem; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.mb-top img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--brand); }
+.mb-top div { display: grid; line-height: 1.25; min-width: 0; }
+.mb-top strong { text-transform: uppercase; letter-spacing: .05em; font-size: .95rem; }
+.mb-top span { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-hello, .mb-h { font-size: 1.35rem; margin: .8rem 0 .9rem; }
+.mb-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1rem 1.05rem; margin-bottom: .9rem; }
+.mb-card h2 { font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .6rem; }
+.mb-member { border-width: 2px; }
+.mb-member.good { border-color: rgba(61, 220, 132, .45); }
+.mb-member.warn { border-color: var(--brand); }
+.mb-member.bad { border-color: var(--red); }
+.mb-member-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
+.mb-days { display: flex; align-items: center; gap: 1.1rem; margin-bottom: .8rem; }
+.mb-ring-wrap { position: relative; width: 128px; height: 128px; flex: none; }
+.mb-ring { width: 128px; height: 128px; }
+.mb-ring .trk { fill: none; stroke: var(--surface-2); stroke-width: 12; }
+.mb-ring .val { fill: none; stroke-width: 12; stroke-linecap: round; }
+.mb-ring.good .val { stroke: #3ddc84; } .mb-ring.warn .val { stroke: var(--brand); } .mb-ring.bad .val { stroke: var(--red); }
+.mb-ring-txt { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.mb-ring-txt b { font-size: 2.4rem; font-weight: 900; }
+.mb-ring-txt span { font-size: .72rem; color: var(--muted); margin-top: .3rem; }
+.mb-facts { margin: 0; display: grid; gap: .45rem; flex: 1; min-width: 0; }
+.mb-facts div { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px dashed var(--border); padding-bottom: .3rem; }
+.mb-facts dt { color: var(--muted); font-size: .8rem; }
+.mb-facts dd { margin: 0; font-weight: 700; font-size: .88rem; text-align: right; }
+.mb-due { margin: .2rem 0 .6rem; color: var(--red); }
+.mb-reply p { margin: .3rem 0 0; }
+.mb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin-bottom: .9rem; }
+.mb-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: .85rem; display: grid; }
+.mb-stat b { font-size: 1.5rem; font-weight: 900; }
+.mb-stat span { color: var(--muted); font-size: .78rem; }
+.mb-slots { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+.mb-slots span { background: var(--surface-2); border-radius: 999px; padding: .3rem .75rem; font-weight: 700; font-size: .88rem; }
+.mb-plans { display: grid; gap: .55rem; margin: .4rem 0 .8rem; }
+.mb-plans .plan-card { display: flex; align-items: center; gap: .7rem; border: 1px solid var(--border); border-radius: 12px; padding: .7rem .8rem; cursor: pointer; }
+.mb-plans .plan-card > span { flex: 1; display: grid; }
+.mb-plans .plan-card:has(input:checked) { border-color: var(--brand); background: var(--surface-2); }
+.mb-plans input { accent-color: var(--brand); }
+.mb-seg { margin: .4rem 0 .8rem; flex-wrap: wrap; }
+.mb-days-seg { margin: .4rem 0 .6rem; }
+.mb-ex { padding-left: 1.3rem; margin: .4rem 0; display: grid; gap: .65rem; }
+.mb-ex li { display: grid; gap: .15rem; }
+.mb-diet { white-space: pre-wrap; line-height: 1.6; margin: 0 0 .5rem; }
+.mb-chart { width: 100%; height: auto; }
+.mb-chart .ln { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linejoin: round; }
+.mb-chart .pt { fill: var(--brand); }
+.mb-chart .grid { stroke: var(--border); }
+.mb-chart .ax { fill: var(--muted); font-size: 10px; }
+.mb-chart-head { margin: 0 0 .4rem; }
+.mb-chart-head b { font-size: 1.4rem; }
+.mb-more-m summary { cursor: pointer; color: var(--muted); margin: .2rem 0 .5rem; }
+.mb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.mb-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .7rem; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .8rem .9rem; color: var(--text); font: inherit; cursor: pointer; }
+.mb-visits { margin: 0 0 .4rem; padding-left: 1.1rem; columns: 2; font-size: .88rem; }
+.mb-rate { display: flex; gap: .4rem; margin: .5rem 0; }
+.mb-rate label { cursor: pointer; }
+.mb-rate input { position: absolute; opacity: 0; pointer-events: none; }
+.mb-rate span { font-size: 1.7rem; filter: grayscale(1); opacity: .55; display: inline-block; transition: transform .15s; }
+.mb-rate input:checked + span { filter: none; opacity: 1; transform: scale(1.18); }
+.mb-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--border); padding: .35rem .3rem calc(.35rem + env(safe-area-inset-bottom)); }
+.mb-tabs button { flex: 1; max-width: 110px; display: grid; justify-items: center; gap: .15rem; background: none; border: 0; color: var(--muted); font: inherit; font-size: .68rem; font-weight: 600; padding: .35rem 0; cursor: pointer; border-radius: 12px; }
+.mb-tabs button svg { width: 22px; height: 22px; }
+.mb-tabs button[aria-current="page"] { color: var(--brand-text); }
+.mb-tabs button[aria-current="page"] svg { stroke: var(--brand); }
+@media print { .mb-tabs, .mb-top { display: none !important; } }

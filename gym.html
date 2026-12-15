@@ -315,7 +315,7 @@ function draw() {
     + card("prices", priceBody)
     + (I.show_clinic === false ? "" : clinicCard());
   $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }));
-  $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="index.html">${esc(t("staff"))}</a>`;
+  $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="member.html"><b>Member login</b></a> · <a href="index.html">${esc(t("staff"))}</a>`;
 }
 function clinicCard() {
   const S = G.supervisor || {}, c = C || {};

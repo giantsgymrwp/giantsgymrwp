@@ -446,6 +446,7 @@ async function openMember(id) {
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
   body.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => changeDates(mem, (subs.data || []).find(x => x.id === b.dataset.dates))));
   body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit))));
+  if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));

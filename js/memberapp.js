@@ -1,0 +1,162 @@
+// Member app — staff side (039_member_app.sql + gym-member-admin function).
+//   • Member card → "Member app" block: switch a member's login on/off, set a new PIN, send it on WhatsApp.
+//   • Member requests inbox: renewals with payment screenshots, personal-training requests.
+const MAPP = { show: 'new' };
+const MEMBER_APP_URL = () => new URL('member.html', location.href).href.split('#')[0];
+const newPin = () => { let p; do { p = String(Math.floor(100000 + Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(p) || p === '123456'); return p; };
+const METHOD_TXT = { cash: 'Cash at desk', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
+
+async function memberAdmin(payload) {
+  const { data: { session } } = await sb.auth.getSession();
+  const { data, error } = await sb.functions.invoke('gym-member-admin', { body: payload, headers: { Authorization: `Bearer ${session?.access_token}` } });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch (_) {}
+    if (/Failed to send|not found|404|FunctionsFetchError|FunctionsRelayError/i.test(msg)) msg = 'Deploy the gym-member-admin function in Supabase first (Edge Functions).';
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// Called by openMember() for the administrator and managers
+async function memberAppBlock(mem, body) {
+  if (!isBossRole(ME.role) || !mem.active) return;
+  const { data: st, error } = await sb.rpc('member_app_status', { p_member: mem.id });
+  if (!body.isConnected) return;
+  const box = document.createElement('div');
+  box.className = 'mapp-box';
+  if (error) {
+    if (!/member_app_status|schema cache|function/i.test(error.message)) return;
+    box.innerHTML = '<span><strong>Member app</strong><br><span class="muted small">Run 039_member_app.sql in Supabase to give members their own login.</span></span>';
+  } else {
+    const on = st?.on;
+    box.innerHTML = `
+      <span><strong>Member app</strong> ${on ? '<span class="pill pill-green">Login on</span>' : '<span class="pill">Off</span>'}<br>
+        <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}` : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
+      <span class="btn-row">${on ? '<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button><button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
+  }
+  const facts = body.querySelector('dl.facts');
+  facts ? facts.before(box) : body.append(box);
+  box.querySelector('#mapp-on')?.addEventListener('click', () => memberPinForm(mem, false));
+  box.querySelector('#mapp-pin')?.addEventListener('click', () => memberPinForm(mem, true));
+  box.querySelector('#mapp-off')?.addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Turn off their login?')) return;
+    try { await memberAdmin({ action: 'disable', member_id: mem.id }); toast('Member login turned off'); openMember(mem.id); }
+    catch (err) { toast(err.message, 'bad'); }
+  });
+}
+
+function memberPinForm(mem, reset) {
+  if (!mem.phone) return toast('Add the member’s mobile number first (Fix details).', 'bad');
+  const pin = newPin();
+  const body = openModal({ title: reset ? 'New PIN' : 'Give member app login', body: `
+    <form id="mapp-form" class="form" novalidate>
+      <p class="muted small" style="margin-top:0"><b>${esc(mem.full_name)}</b> will sign in with their phone <b>${esc(mem.phone)}</b> and this 6-digit PIN. They can change it in the app.</p>
+      <label>PIN<input name="pin" inputmode="numeric" maxlength="6" pattern="\\d{6}" value="${pin}" class="pin-input"></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="mapp-save">${reset ? 'Set new PIN' : 'Give login'}</button></div>
+    </form>` });
+  body.querySelector('#mapp-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const p = e.target.pin.value.trim();
+    if (!/^\d{6}$/.test(p)) return toast('The PIN must be 6 digits', 'bad');
+    await busy($('mapp-save'), 'Saving…', async () => {
+      try { await memberAdmin({ action: reset ? 'reset_pin' : 'enable', member_id: mem.id, pin: p }); }
+      catch (err) { return toast(err.message, 'bad'); }
+      closeModal();
+      const msg = `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${mem.phone}\nPIN: ${p}\n\nSee your days left, receipts and plans. Please keep your PIN private.`;
+      const b2 = openModal({ title: 'Login ready', body: `
+        <p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>
+        <div class="mapp-pin-show"><span class="muted small">PIN</span><b>${p}</b></div>
+        <div class="btn-row wrap">${waHref(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waHref(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
+          <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
+      b2.querySelector('#mapp-copy').addEventListener('click', async ev => { try { await navigator.clipboard.writeText(msg); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {} });
+      b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
+    });
+  });
+}
+
+/* ---------------- Member requests inbox ---------------- */
+VIEWS.requests = {
+  title: 'Member requests',
+  async render(el) {
+    const { data, error } = await sb.from('member_requests').select('*').order('created_at', { ascending: false }).limit(200);
+    if (error) {
+      el.innerHTML = /member_requests|schema cache|relation/i.test(error.message) ? '<div class="panel narrow"><h2>One-time setup needed</h2><p class="muted">Run <b>039_member_app.sql</b> in Supabase, then reload the app.</p></div>' : `<p class="error">${esc(errText(error))}</p>`;
+      return;
+    }
+    const all = data || [];
+    const ids = [...new Set(all.map(r => r.member_id))], planIds = [...new Set(all.map(r => r.plan_id).filter(Boolean))];
+    const [mems, plans] = await Promise.all([
+      ids.length ? sb.from('members').select('id, full_name, member_code, phone, section').in('id', ids) : { data: [] },
+      planIds.length ? sb.from('plans').select('id, name').in('id', planIds) : { data: [] },
+    ]);
+    const M = Object.fromEntries((mems.data || []).map(m => [m.id, m])), P = Object.fromEntries((plans.data || []).map(p => [p.id, p.name]));
+    const list = all.filter(r => MAPP.show === 'all' || r.status === MAPP.show);
+    const n = s => all.filter(r => r.status === s).length;
+    el.innerHTML = `
+      <div class="chips">${[['new', 'Waiting', n('new')], ['done', 'Done', n('done')], ['declined', 'Declined', n('declined')], ['all', 'All', all.length]]
+        .map(([k, l, c]) => `<button class="chip ${MAPP.show === k ? 'on' : ''}" data-ms="${k}">${l} <b>${c}</b></button>`).join('')}</div>
+      ${list.length ? `<div class="mreq-list">${list.map(r => {
+        const m = M[r.member_id] || {};
+        return `<article class="mreq-card ${r.status}" data-mr="${r.id}">
+          <div class="mreq-top"><span class="pill ${r.kind === 'pt' ? 'pill-blue' : 'pill-yellow'}">${r.kind === 'pt' ? 'Personal training' : 'Renewal'}</span>
+            ${r.status !== 'new' ? `<span class="pill ${r.status === 'done' ? 'pill-green' : 'pill-red'}">${r.status === 'done' ? 'Done' : 'Declined'}</span>` : ''}
+            <span class="muted small">${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
+          <h3><button class="linkish" data-open="${r.member_id}">${esc(m.full_name || 'Member')}</button> <span class="muted small">${esc(m.member_code || '')}</span></h3>
+          ${r.kind === 'renewal' ? `<p class="mreq-line"><b>${esc(P[r.plan_id] || 'Plan')}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
+          ${r.note ? `<p class="mreq-note" dir="auto">“${esc(r.note)}”</p>` : ''}
+          ${r.proof_path ? '<button class="btn btn-ghost sm" data-proof>View payment screenshot</button><div class="mreq-proof" hidden></div>' : ''}
+          ${r.reply ? `<p class="small"><span class="muted">Reply:</span> ${esc(r.reply)}</p>` : ''}
+          <div class="btn-row wrap">
+            ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}
+              <button class="btn ${r.kind === 'renewal' ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
+              : '<button class="btn btn-ghost sm" data-reopen>Re-open</button>'}
+            ${waHref(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waHref(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${r.kind === 'pt' ? 'personal training' : 'renewal'} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          </div>
+        </article>`; }).join('')}</div>`
+      : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No requests yet'}</strong><span class="muted">When members ask to renew or for personal training from their app, the requests appear here.</span></div>`}`;
+    el.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { MAPP.show = b.dataset.ms; route(true); }));
+    el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.open)));
+    el.querySelectorAll('[data-mr]').forEach(c => {
+      const r = all.find(x => x.id === c.dataset.mr);
+      const set = async (status, reply) => {
+        const { error } = await sb.rpc('member_request_handle', { p_id: r.id, p_status: status, p_reply: reply || null });
+        if (error) return toast(errText(error), 'bad');
+        toast(status === 'done' ? 'Marked done' : status === 'declined' ? 'Declined' : 'Re-opened'); route(true); mreqBadge();
+      };
+      c.querySelector('[data-done]')?.addEventListener('click', () => set('done', r.kind === 'renewal' ? 'Renewed. Thank you!' : 'We will contact you about personal training.'));
+      c.querySelector('[data-reopen]')?.addEventListener('click', () => set('new'));
+      c.querySelector('[data-decline]')?.addEventListener('click', () => {
+        const b = openModal({ title: 'Decline request', body: `<form class="form" id="mr-dec"><label>Reason the member will see<input name="why" maxlength="300" placeholder="e.g. Payment not received yet. Please pay at the desk."></label>
+          <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Decline</button></div></form>` });
+        b.querySelector('#mr-dec').addEventListener('submit', e => { e.preventDefault(); closeModal(); set('declined', e.target.why.value.trim()); });
+      });
+      c.querySelector('[data-renew]')?.addEventListener('click', async () => {
+        const [{ data: mem }, { data: s }] = await Promise.all([
+          sb.from('members').select('*').eq('id', r.member_id).single(),
+          sb.from('member_status').select('*').eq('member_id', r.member_id).maybeSingle(),
+        ]);
+        if (!mem) return toast('Member not found', 'bad');
+        await openRenewal(mem, s || {});
+        toast('After saving the renewal, tap Mark done', 'good');
+      });
+      c.querySelector('[data-proof]')?.addEventListener('click', async e => {
+        const box = c.querySelector('.mreq-proof');
+        if (!box.hidden) { box.hidden = true; return; }
+        const { data: u, error } = await sb.storage.from('member-proofs').createSignedUrl(r.proof_path, 600);
+        if (error) return toast(errText(error), 'bad');
+        box.innerHTML = /\.pdf$/i.test(r.proof_path) ? `<a href="${esc(u.signedUrl)}" target="_blank" rel="noopener">Open PDF</a>` : `<a href="${esc(u.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(u.signedUrl)}" alt="Payment screenshot"></a>`;
+        box.hidden = false;
+      });
+    });
+  },
+};
+const canSeeMoney = () => ME.role !== 'trainer';
+
+async function mreqBadge() {
+  const a = document.querySelector('#nav [data-view="requests"]'); if (!a) return;
+  const { count, error } = await sb.from('member_requests').select('id', { count: 'exact', head: true }).eq('status', 'new');
+  a.querySelector('.nav-badge')?.remove();
+  if (!error && count) a.insertAdjacentHTML('beforeend', `<span class="nav-badge">${count}</span>`);
+}
