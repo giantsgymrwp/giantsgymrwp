@@ -1779,3 +1779,9 @@ label.check.inline { display: inline-flex; }
 .rc-send.done { opacity: .75; }
 .rc-send + .community-btn { margin-top: .6rem; }
 .pub-btns { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.mb-install { display: flex; align-items: center; gap: .75rem; background: linear-gradient(135deg, rgba(255, 230, 0, .14), transparent 70%), var(--surface); border: 1px solid var(--brand); border-radius: 16px; padding: .75rem .85rem; margin: .4rem 0 .9rem; text-align: left; position: relative; }
+.mb-install img { width: 46px; height: 46px; border-radius: 12px; flex: none; }
+.mb-install > span { flex: 1; display: grid; gap: .1rem; min-width: 0; }
+.mb-install.banner { padding-right: 2.4rem; }
+.mb-install-x { position: absolute; top: .35rem; right: .35rem; }
+.mb-steps { padding-left: 1.2rem; line-height: 1.6; display: grid; gap: .55rem; margin-top: 0; }

@@ -24,6 +24,57 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
+
+/* ---------------- install as an app ---------------- */
+let INSTALL = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL = e; refreshInstall(); });
+window.addEventListener('appinstalled', () => { INSTALL = null; try { localStorage.setItem('gg-m-installed', '1'); } catch (_) {} toast('Installed! Open Giants Gym from your home screen.', 'good'); refreshInstall(); });
+const canOfferInstall = () => !isStandalone() && (INSTALL || isIOS() || /android/i.test(navigator.userAgent));
+function installHTML(kind) {
+  if (!canOfferInstall()) return '';
+  if (kind === 'banner') { try { if (localStorage.getItem('gg-m-install-hide') === '1') return ''; } catch (_) {} }
+  return `<div class="mb-install ${kind}">
+    <img src="assets/icon-192.png" alt="">
+    <span><b>Get the Giants Gym app</b><span class="muted small">Opens from your home screen like any app. No Play Store needed.</span></span>
+    <button class="btn btn-primary sm" data-install-go>Install</button>
+    ${kind === 'banner' ? '<button class="icon-btn sm mb-install-x" data-install-hide aria-label="Hide">✕</button>' : ''}
+  </div>`;
+}
+function wireInstall(scope = document) {
+  scope.querySelectorAll('[data-install-go]').forEach(b => b.addEventListener('click', doInstall));
+  scope.querySelectorAll('[data-install-hide]').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('gg-m-install-hide', '1'); } catch (_) {} b.closest('.mb-install').remove(); }));
+}
+function refreshInstall() {
+  document.querySelectorAll('[data-install-slot]').forEach(slot => { slot.innerHTML = installHTML(slot.dataset.installSlot); wireInstall(slot); });
+}
+async function doInstall() {
+  if (INSTALL) {
+    INSTALL.prompt();
+    const { outcome } = await INSTALL.userChoice.catch(() => ({}));
+    if (outcome === 'accepted') INSTALL = null;
+    refreshInstall();
+    return;
+  }
+  const share = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>';
+  openModal({ title: 'Install the app', body: isIOS() ? `
+    <ol class="mb-steps">
+      <li>Open this page in <b>Safari</b> (not inside WhatsApp or Chrome).<br><span class="muted small">In WhatsApp, tap ⋯ or the link and choose <b>Open in Safari</b>.</span></li>
+      <li>Tap the <b>Share</b> button ${share} at the bottom of the screen.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Giants Gym</b> from your home screen and sign in once.</li>
+    </ol>
+    <div class="btn-row end"><button class="btn btn-primary" data-close>OK</button></div>` : `
+    <ol class="mb-steps">
+      <li>Open this page in <b>Chrome</b>.<br><span class="muted small">If you opened it from WhatsApp, tap ⋮ and choose <b>Open in Chrome</b>.</span></li>
+      <li>Tap the menu <b>⋮</b> at the top right.</li>
+      <li>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</li>
+      <li>Open <b>Giants Gym</b> from your home screen and sign in once.</li>
+    </ol>
+    <div class="btn-row end"><button class="btn btn-primary" data-close>OK</button></div>` });
+}
+
 /* ---------------- sign in ---------------- */
 function drawLogin(msg) {
   $('mb-tabs').hidden = true;
@@ -39,8 +90,10 @@ function drawLogin(msg) {
         <button class="btn btn-primary btn-block" id="mb-go">Sign in</button>
       </form>
       <p class="muted small">No PIN yet, or forgot it? Ask at reception; they can set a new one.</p>
+      <div data-install-slot="card"></div>
       <p class="small"><a href="gym.html">Gym timings, WhatsApp and directions →</a></p>
     </section>`;
+  refreshInstall();
   $('mb-login').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, phone = f.phone.value.trim(), pin = f.pin.value.trim();
@@ -81,6 +134,7 @@ function draw() {
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div></header>
     <div class="mb-page">${page(D)}</div>`;
   ({ home: wireHome, plan: wirePlan, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
+  refreshInstall();
 }
 
 /* ---------------- home ---------------- */
@@ -98,6 +152,7 @@ function homeHTML(D) {
   const lastVisit = (D.visits?.recent || [])[0];
   const statusText = { active: 'Active', expiring_soon: 'Ending soon', expired: 'Expired', no_plan: 'No plan yet', pending: 'Awaiting approval' }[M.status] || M.status;
   return `
+    <div data-install-slot="banner"></div>
     <h1 class="mb-hello">Assalam-o-Alaikum, ${esc(first(m.name))}</h1>
     <section class="mb-card mb-member ${tone}">
       <div class="mb-member-top"><span class="pill ${tone === 'good' ? 'pill-green' : tone === 'warn' ? 'pill-yellow' : 'pill-red'}">${statusText}</span>
@@ -335,6 +390,7 @@ function moreHTML(D) {
       ${slots.length ? `<p class="small">Today: ${slots.map(([a, b]) => `${t12(a)} – ${t12(b)}`).join(' · ')}</p>` : ''}
       <div class="btn-row wrap">${g.phone ? `<a class="btn btn-ghost sm" href="tel:${esc(g.phone)}">Call the gym</a>` : ''}<a class="btn btn-ghost sm" href="gym.html">Timings & directions</a>
         ${g.community ? `<a class="btn btn-ghost sm wa" href="${esc(g.community)}" target="_blank" rel="noopener">WhatsApp community</a>` : ''}</div></section>
+    <div data-install-slot="card"></div>
     <section class="mb-card"><h2>My details</h2>
       <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
         <div><dt>Member since</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>

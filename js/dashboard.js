@@ -503,7 +503,7 @@ function openPublicPage(kind = 'public') {
     <div class="pub-modal">
       ${qr ? `<img class="pub-qr" src="${qr}" alt="QR code for the ${mem ? 'member login' : 'public'} page">` : ''}
       <p class="muted small" style="margin:.2rem 0 .6rem">${mem
-        ? 'Members sign in here with their mobile number and PIN to see days left, receipts, visits and their plans. Give a member a login from their member card (Member app → Give login).'
+        ? 'Members sign in here with their mobile number and PIN to see days left, receipts, visits and their plans. Members can install it on their phone as an app from this page (Install button). Give a member a login from their member card (Member app → Give login).'
         : 'Timings, WhatsApp, directions, services and your clinic. Members get this QR on every receipt.'}</p>
       <div class="pub-link"><input readonly value="${esc(url)}" aria-label="Link"><button class="btn btn-ghost sm" id="pm-copy">Copy</button></div>
       <div class="btn-row wrap end">

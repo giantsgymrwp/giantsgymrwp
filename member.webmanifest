@@ -1,7 +1,9 @@
 {
   "id": "/member.html",
-  "name": "Giants Gym · Member",
+  "name": "Giants Gym Member",
   "short_name": "Giants Gym",
+  "orientation": "portrait",
+  "categories": ["health", "fitness"],
   "description": "Your Giants Gym membership, receipts and plans",
   "start_url": "/member.html",
   "scope": "/member.html",
