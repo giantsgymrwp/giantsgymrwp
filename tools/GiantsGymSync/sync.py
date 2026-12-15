@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.1'
+VERSION = '1.2'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -80,6 +80,8 @@ def save_state(s):
 
 
 USER_ADMIN = 14
+FP_EVERY = 600             # re-count fingerprints every 10 minutes (or right after a change)
+_fp_cache = {'at': 0, 'map': None, 'n_users': -1}
 
 
 def machine_name(n):
@@ -159,15 +161,20 @@ def read_machine(cfg, roster=None):
                 info['roster_changes'] = changes
                 for k, label in (('added', 'Added to machine'), ('renamed', 'Renamed on machine'), ('removed', 'Removed from machine')):
                     if changes[k]:
-                        log.info('%s: %s', label, ', '.join(changes[k]))
+                        log.info('%s (%d): %s', label, len(changes[k]), ', '.join(changes[k][:40]) + (' ...' if len(changes[k]) > 40 else ''))
             if users is None:
                 users = conn.get_users() or []
-            fp = {}
-            try:
-                for f in conn.get_templates() or []:
-                    fp[f.uid] = fp.get(f.uid, 0) + 1
-            except Exception:
-                fp = None
+            changed = roster is not None and any(info.get('roster_changes', {}).values())
+            if changed or _fp_cache['map'] is None or time.time() - _fp_cache['at'] > FP_EVERY or _fp_cache['n_users'] != len(users):
+                fp = {}
+                try:
+                    for f in conn.get_templates() or []:
+                        fp[f.uid] = fp.get(f.uid, 0) + 1
+                    _fp_cache.update(at=time.time(), map=fp, n_users=len(users))
+                except Exception:
+                    fp = None
+            else:
+                fp = _fp_cache['map']
             info['users'] = [{'id': int(str(u.user_id).strip()), 'name': (u.name or '').strip(),
                               'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': u.privilege == USER_ADMIN}
                              for u in users if str(u.user_id).strip().isdigit()][:1000]
@@ -235,12 +242,13 @@ def sync_once(cfg, state, test=False):
     info['laptop_time'] = dt.datetime.now(tz).isoformat(timespec='seconds')
     if test:
         new = new[-20:]
-    total = {'new': 0, 'matched': 0, 'unknown_ids': set()}
+    total = {'new': 0, 'matched': 0, 'checkins': 0, 'unknown_ids': set()}
     batches = [new[i:i + 500] for i in range(0, len(new), 500)] or [[]]
     for b in batches:
         res = post(cfg, [{'id': uid, 't': t.replace(tzinfo=tz).isoformat(timespec='seconds'), 's': s} for uid, t, s in b], info)
         total['new'] += res.get('new', 0)
         total['matched'] += res.get('matched', 0)
+        total['checkins'] += res.get('checkins', 0)
         total['unknown_ids'].update(res.get('unknown_ids') or [])
         if b and not test:
             state['last'] = b[-1][1].isoformat(timespec='seconds')
@@ -269,16 +277,17 @@ def run_test(cfg):
         print('   Staff list: not sent (%s)' % ('switched off in settings.ini' if not cfg['push_users'] else 'could not get it from the app; see above'))
     else:
         ch = info.get('roster_changes') or {}
-        print('   Staff list from the app: %d people' % len(roster.get('users') or []))
+        us_r = roster.get('users') or []
+        print('   From the app: %d staff (IDs 1-10) and %d members (IDs 11+)' % (sum(1 for u in us_r if int(u['id']) <= 10), sum(1 for u in us_r if int(u['id']) > 10)))
         for k, label in (('added', 'Added'), ('renamed', 'Renamed'), ('removed', 'Removed (left)')):
             if ch.get(k):
-                print('     %s: %s' % (label, ', '.join(ch[k])))
+                print('     %s (%d): %s' % (label, len(ch[k]), ', '.join(ch[k][:15]) + (' ...' if len(ch[k]) > 15 else '')))
         if info.get('roster_error'):
             print('   PROBLEM writing the staff list: %s' % info['roster_error'])
     us = info.get('users') or []
     if us:
         nofp = [u['name'] or str(u['id']) for u in us if u.get('fp') == 0 and not u.get('admin')]
-        print('   %d people on the machine%s' % (len(us), ('; still need a fingerprint: ' + ', '.join(nofp[:15])) if nofp else ''))
+        print('   %d people on the machine%s' % (len(us), ('; %d still need a fingerprint, e.g. %s' % (len(nofp), ', '.join(nofp[:10]))) if nofp else ''))
     ids = sorted({p[0] for p in punches})
     if ids:
         print('   User IDs that have punched: %s' % ', '.join(map(str, ids[:30])) + (' ...' if len(ids) > 30 else ''))
@@ -290,6 +299,8 @@ def run_test(cfg):
         print('   Check the laptop has internet, and that sync_key in settings.ini is the key from the app.')
         return False
     print('   OK  sent the latest %d punches (%d new in the app)' % (len(sent), total['new']))
+    if total.get('checkins'):
+        print('   %d member check-in(s) made from fingerprints' % total['checkins'])
     if total['unknown_ids']:
         print('   Note: IDs %s are not linked to anyone yet. Link them in the app: Settings > Biometric.' % ', '.join(map(str, sorted(total['unknown_ids']))))
     print('\nAll good. Now double-click 3-Start automatic sync.bat')
@@ -319,7 +330,7 @@ def run_forever(cfg):
         try:
             punches, new, total, info = sync_once(cfg, state)
             if total['new'] or fails:
-                log.info('Sent %d new punch(es) (%d linked to staff)%s.', total['new'], total['matched'],
+                log.info('Sent %d new punch(es) (%d staff, %d member check-ins)%s.', total['new'], total['matched'], total['checkins'],
                          ('; not linked: IDs ' + ', '.join(map(str, sorted(total['unknown_ids'])))) if total['unknown_ids'] else '')
             fails = 0
         except SystemExit as e:

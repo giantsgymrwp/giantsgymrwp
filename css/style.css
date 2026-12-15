@@ -1831,3 +1831,32 @@ label.check.inline { display: inline-flex; }
 .bio-howto { background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .35); border-radius: 12px; padding: .8rem 1rem; margin: .6rem 0 1rem; font-size: .9rem; }
 .bio-howto ol { margin: .5rem 0 0; padding-left: 1.2rem; }
 .bio-howto li { margin: .2rem 0; }
+
+/* 044 — Check-in */
+.chk-bar { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.chk-day { display: flex; gap: .4rem; align-items: center; }
+.chk-day input[type=date] { width: auto; }
+.chk-stats { margin-bottom: 1rem; }
+.stat.tone-bad .stat-value { color: #f87171; }
+.chk-hand input[type=search] { width: 100%; max-width: 520px; }
+.chk-found { list-style: none; margin: .6rem 0 0; padding: 0; max-width: 620px; }
+.chk-found li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.chk-list { list-style: none; margin: 0; padding: 0; }
+.chk-list li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto auto; gap: .8rem; align-items: center; padding: .65rem .2rem; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.chk-list li:first-child { border-top: 0; }
+.chk-list li.chk-bad { background: rgba(248, 113, 113, .06); }
+.chk-time { font-weight: 800; font-variant-numeric: tabular-nums; }
+.chk-who { all: unset; cursor: pointer; display: flex; flex-direction: column; min-width: 0; }
+.chk-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chk-who:hover strong, .chk-who:focus-visible strong { text-decoration: underline; }
+.chk-tags { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .chk-list li { grid-template-columns: 4.4rem minmax(0, 1fr) auto; }
+  .chk-tags { grid-column: 2 / -1; justify-content: flex-start; }
+  .chk-del { grid-row: 1; grid-column: 3; }
+}
+.bio-mstats { margin: .6rem 0; }
+.bio-need-list summary { cursor: pointer; font-weight: 700; margin: .4rem 0; }
+.bio-need-list ul { list-style: none; padding: 0; margin: .4rem 0; max-height: 320px; overflow: auto; }
+.bio-need-list li { display: flex; justify-content: space-between; gap: .6rem; padding: .35rem 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.bio-mlink input { min-width: 240px; }

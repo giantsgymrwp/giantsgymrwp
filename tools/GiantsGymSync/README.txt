@@ -23,13 +23,22 @@ Nothing. Keep the laptop plugged in, awake (Settings > System > Power: Sleep = N
 and on the gym Wi-Fi. If the laptop is off, punches wait on the machine and are sent
 when it is back on. The app shows "Last sync ... min ago" under Settings > Biometric.
 
-ADDING STAFF (no typing on the machine)
-1. In the app: Settings > Biometric > "Give Machine IDs" (or set one on a person's HR page).
+MACHINE ID NUMBERS
+  1 to 10  = staff
+  11 and up = members (given automatically when a member is registered)
+
+ADDING STAFF AND MEMBERS (no typing on the machine)
+1. In the app: Settings > Biometric > "Give Machine IDs" (staff, and once for existing members).
+   New members get their number automatically.
 2. Within about 2 minutes the laptop writes their name and ID into the machine.
-   Staff you switch off in the app are removed from the machine.
+   Staff you switch off in the app are removed from the machine. Members whose membership ended
+   over 90 days ago are removed to keep space; they go back on when they renew.
 3. At the machine, scan the finger once: M/OK > User Mgt. > All Users > pick the name >
    Edit > Fingerprint > press the same finger 3 times. Add a second finger as a spare.
-   The app shows "Fingerprint added" next to their name after the next sync.
+   The app shows "Fingerprint added" after the next sync (Settings > Biometric, and on the
+   member's card).
+4. A member's punch is a check-in in the app (Check-in section). Punching again within
+   3 hours (leaving) does not count twice. If their membership has ended, reception gets an alert.
 Machine admins are never changed or removed by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

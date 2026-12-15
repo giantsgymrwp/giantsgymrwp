@@ -139,11 +139,12 @@ const NOTIF_KINDS = {
   pt_decided:       ['Personal training request decided', 'The medical supervisor approves or declines a trainer’s request', 'The trainer who asked'],
   plan_submitted:   ['Workout plan to approve', 'A trainer sends a workout plan for approval'],
   plan_reviewed:    ['Workout plan approved or sent back', 'The medical supervisor approves a plan or sends it back', 'The trainer who made it'],
+  member_expired_in: ['Expired member checked in', 'A member whose membership has ended (or who has no plan) punches in on the fingerprint machine (receptionists hear about their own section only)'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 

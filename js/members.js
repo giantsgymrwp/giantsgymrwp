@@ -452,6 +452,7 @@ async function openMember(id) {
   }));
   body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit))));
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
+  if (typeof memberBioBlock === 'function') memberBioBlock(mem, body).catch(() => {});
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));

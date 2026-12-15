@@ -5,7 +5,7 @@ const NAV = [
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'], ready: true },
-  { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'] },
+  { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'fees',       label: 'Fees Due',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'requests',   label: 'Requests', roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'inventory',  label: 'Inventory',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
