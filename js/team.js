@@ -548,11 +548,7 @@ async function renderMine(el) {
   const LV = { pending: ['pill-yellow', 'Waiting for approval'], approved: ['pill-green', 'Approved'], declined: ['pill-red', 'Declined'], cancelled: ['', 'Withdrawn'] };
   el.innerHTML = `
     <div class="grid-2 mine-grid">
-      <section class="panel today-card">
-        <h2>Today</h2><p class="big-line">${todayLine}</p>
-        <button class="btn btn-primary" id="att-scan">Scan attendance QR</button>
-        <p class="muted small">Scan the gym's attendance QR code when you arrive and again when you leave.</p>
-      </section>
+      <div id="mine-att"><section class="panel today-card"><h2>Today</h2><p class="big-line">${todayLine}</p></section></div>
       <section class="panel"><h2>On duty today</h2>
         ${duty.error ? '<p class="muted">Not available.</p>' : (duty.data || []).length ? `<ul class="hist">${duty.data.map(x => `<li>
           <span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_OF(x.role)} · ${shiftText(x.start_time, x.end_time)}</span></span>
@@ -560,7 +556,7 @@ async function renderMine(el) {
       </section>
       <section class="panel"><h2>My roster</h2><p class="muted small">Next two weeks</p>
         <ul class="hist">${week.map(w => `<li><strong>${shortDay(w.iso)}</strong>
-          <span>${w.lv && w.sh ? '<span class="pill pill-blue">Leave</span>' : w.sh ? `${hm(w.sh.start)} – ${hm(w.sh.end)}${w.sh.changed ? ' <span class="pill pill-yellow">changed</span>' : ''}` : '<span class="muted">Off</span>'}</span></li>`).join('')}</ul>
+          <span>${w.lv && w.sh ? '<span class="pill pill-blue">Leave</span>' : w.sh ? `${shiftText(w.sh.start, w.sh.end)}${w.sh.changed ? ' <span class="pill pill-yellow">changed</span>' : ''}` : '<span class="muted">Off</span>'}</span></li>`).join('')}</ul>
       </section>
       <section class="panel hr-cal-panel">
         <div class="panel-head"><h2>My calendar</h2>
@@ -584,7 +580,7 @@ async function renderMine(el) {
       </section>
     </div>`;
   animateCounts(el);
-  el.querySelector('#att-scan').addEventListener('click', openScanner);
+  myAttendanceCard(el.querySelector('#mine-att'));
   const myCal = n => { const x = new Date(TEAM.myCal + '-01T00:00:00'); x.setMonth(x.getMonth() + n); TEAM.myCal = x.toLocaleDateString('en-CA').slice(0, 7); route(true); };
   el.querySelector('#mc-prev')?.addEventListener('click', () => myCal(-1));
   el.querySelector('#mc-next')?.addEventListener('click', () => myCal(1));
@@ -691,4 +687,56 @@ async function staffPunch(code) {
   const html = `<p class="att-msg ${r.action}">${msg}</p><div class="btn-row end"><button class="btn btn-primary" data-close>OK</button></div>`;
   if ($('modal')) setModal(title, html); else openModal({ title, body: html, onClose: () => route(true) });
   if ($('modal')) $('modal')._onClose = () => route(true);
+}
+
+// =====================================================================
+// "My attendance" card for staff: punch on the fingerprint machine; shows the times once marked.
+// Used on the dashboard, My work and the section-closed screen. Refreshes every minute
+// (punches reach the app about 2 minutes after the machine).
+// =====================================================================
+const FP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0 3.5-.6 6.6-1.8 9.2"/><path d="M8.5 7.6A5 5 0 0 1 17 11c0 1.6-.1 3.1-.4 4.6"/><path d="M5.6 9A7.5 7.5 0 0 1 19.4 11c0 1.1 0 2.2-.1 3.2"/><path d="M8 11a4 4 0 0 1 8 0c0 2.8-.3 5.4-1 7.7"/><path d="M4.2 14.5c.2-1.1.3-2.3.3-3.5"/><path d="M7.5 19.5c.7-1.8 1.1-3.8 1.3-5.9"/></svg>';
+
+async function myAttendanceCard(holder, opts = {}) {
+  if (!holder || !ME.user?.id || ME.role === 'owner') return;
+  clearInterval(holder._attTimer);
+  const draw = async () => {
+    if (!holder.isConnected) { clearInterval(holder._attTimer); return; }
+    const t = todayISO(), y = addDaysISO(t, -1), me = ME.user.id;
+    let D, machine = false;
+    try {
+      const [d0, bio] = await Promise.all([loadTeamSelf(y, t), sb.rpc('bio_fp_status').then(r => r, () => ({}))]);
+      D = d0; machine = !!bio?.data?.connected;
+    } catch (_) { return; }
+    // the duty to show: last night's overnight shift while it is still running / open, otherwise today's
+    const yd = dayStatus(me, y, D), td = dayStatus(me, t, D);
+    const nightOpen = yd.sh && overnight(yd.sh.start, yd.sh.end) &&
+      (Date.now() < shiftAt(y, yd.sh.end, true) || (yd.a?.check_in && !yd.a.check_out && Date.now() - new Date(yd.a.check_in) < 20 * 3600e3));
+    const d = nightOpen && !td.a?.check_in ? yd : td;
+    const a = d.a, sh = d.sh;
+    const src = a?.source === 'device' ? 'fingerprint' : a?.source === 'qr' ? 'QR' : a?.source === 'manual' ? 'marked by the manager' : '';
+    const shiftLine = sh ? `Your shift: <b>${shiftText(sh.start, sh.end)}</b>` : '';
+    let main, hint, state;
+    if (a?.check_in) {
+      state = a.check_out ? 'done' : 'in';
+      main = `Checked in at <b>${clock(a.check_in)}</b>${sh ? (d.late ? ` · <span class="due">${d.late} min late</span>` : ' · <span class="ok-text">on time</span>') : ''}`
+        + (a.check_out ? `<br>Checked out at <b>${clock(a.check_out)}</b> · ${durText(d.worked)}` : '');
+      hint = a.check_out ? `Done for ${d.iso === t ? 'today' : 'this duty'}.${src ? ` Marked by ${src}.` : ''}`
+        : `${machine ? 'Put your finger on the machine again when you leave to check out.' : 'Scan again when you leave to check out.'}${src ? ` Marked by ${src}.` : ''}`;
+    } else {
+      state = 'todo';
+      main = d.lv && sh ? "You're on leave today." : sh ? 'Not marked yet' : "You're off today.";
+      hint = machine ? 'Mark your attendance on the <b>fingerprint machine</b> at reception when you arrive and when you leave. It shows here within about 2 minutes.'
+        : 'Scan the gym’s attendance QR code when you arrive and again when you leave.';
+    }
+    holder.innerHTML = `<section class="panel my-att ${state}">
+      <div class="my-att-row"><span class="my-att-ic">${state === 'todo' ? FP_ICON : '✓'}</span>
+        <div class="my-att-txt"><h2>My attendance${d.iso !== t ? ' <span class="muted small">(last night)</span>' : ''}</h2>
+          <p class="big-line">${main}</p>${shiftLine ? `<p class="small">${shiftLine}</p>` : ''}<p class="muted small">${hint}</p></div></div>
+      ${machine ? `<button class="link-btn small my-att-qr" type="button">Machine not working? Scan the attendance QR instead</button>`
+        : '<button class="btn btn-primary my-att-qr" type="button">Scan attendance QR</button>'}
+    </section>`;
+    holder.querySelector('.my-att-qr')?.addEventListener('click', () => openScanner());
+  };
+  await draw();
+  holder._attTimer = setInterval(() => { if (!holder.isConnected) return clearInterval(holder._attTimer); if (!$('modal')) draw(); }, opts.every || 60000);
 }

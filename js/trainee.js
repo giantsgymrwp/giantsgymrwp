@@ -119,6 +119,7 @@ async function renderTrainerDashboard() {
   $('content').innerHTML = `
     <div class="home-head"><h2 class="home-greet">${greet}, ${esc(ME.name.split(' ').slice(0, 2).join(' '))}</h2>
       <p class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+    <div id="home-att"></div>
     <div class="stats">
       ${card('My members', list.length, 'personal training', '#members')}
       ${card('Plans approved', st('approved').length, 'in use', '#workouts', '', "WK.tab='plans';WK.status='approved';WK.editing=null")}
@@ -134,6 +135,7 @@ async function renderTrainerDashboard() {
       <div class="home-col"><section class="panel" id="h-tasks"><h2>My tasks</h2><p class="muted">Loading…</p></section></div>
     </div>`;
   stagger($('content')); animateCounts($('content'));
+  if ($('home-att') && typeof myAttendanceCard === 'function') myAttendanceCard($('home-att'));
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
 }
 

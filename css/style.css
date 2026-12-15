@@ -1864,3 +1864,21 @@ label.check.inline { display: inline-flex; }
 .bio-grace { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .9rem; margin: 0; }
 .bio-grace select { width: auto; }
 .roster-cell .nextday { display: inline-block; margin-left: .2rem; font-size: .65rem; font-weight: 800; padding: 0 .25rem; border-radius: 4px; background: rgba(129, 140, 248, .25); color: #c7d2fe; vertical-align: top; }
+
+/* My attendance card (staff) */
+#home-att:empty, #mine-att:empty { display: none; }
+#home-att { margin-bottom: 1rem; }
+.my-att .my-att-row { display: flex; gap: 1rem; align-items: flex-start; }
+.my-att .my-att-ic { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font: 800 1.6rem/1 'Montserrat', sans-serif; }
+.my-att .my-att-ic svg { width: 34px; height: 34px; }
+.my-att.todo .my-att-ic { background: rgba(255, 230, 0, .12); color: var(--brand-text, #ffe600); animation: fpPulse 2.2s ease-in-out infinite; }
+.my-att.in .my-att-ic, .my-att.done .my-att-ic { background: rgba(74, 222, 128, .14); color: #4ade80; }
+.my-att.todo { border-color: rgba(255, 230, 0, .35); }
+.my-att h2 { margin: 0 0 .3rem; }
+.my-att .big-line { margin: 0 0 .25rem; }
+.my-att .small { margin: .15rem 0; }
+.my-att-qr { margin-top: .6rem; }
+.my-att .link-btn { padding: 0; text-decoration: underline; color: var(--muted, #a1a1aa); font-size: .8rem; font-weight: 500; }
+.ok-text { color: #4ade80; font-weight: 700; }
+@keyframes fpPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 230, 0, .25); } 50% { box-shadow: 0 0 0 8px rgba(255, 230, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .my-att.todo .my-att-ic { animation: none; } }

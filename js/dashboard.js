@@ -248,6 +248,7 @@ async function renderStaffDashboard() {
       <p class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${desk ? ` · ${SECTION_LABEL[ME.section]} section` : ''}</p></div>
       ${boss ? `<div class="pub-btns"><button class="btn btn-ghost pub-btn" id="mlogin-open" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5a3.8 3.8 0 0 1 7 0"/></svg>Member login</button><button class="btn btn-ghost pub-btn" id="pub-open" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Public page</button></div>` : ''}</div>
     ${setupHint}
+    ${ME.role !== 'owner' ? '<div id="home-att"></div>' : ''}
     ${ME.role !== 'trainer' ? `<div class="home-quick">${dayPassBtn('big')}<span class="muted small" id="dp-today"></span></div>` : ''}
     <div class="stats">${cards.join('')}</div>
     <div class="home-grid">
@@ -285,6 +286,7 @@ async function renderStaffDashboard() {
   $('mlogin-open')?.addEventListener('click', () => openPublicPage('member'));
   stagger($('content'));
   animateCounts($('content'));
+  if ($('home-att') && typeof myAttendanceCard === 'function') myAttendanceCard($('home-att'));
   if ($('h-how')) drawHomeAnalysis($('h-how'));
   if ($('h-fb')) drawHomeFeedback($('h-fb'), fb);
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
@@ -441,12 +443,13 @@ function showClosed(st) {
       <h2>${SECTION_LABEL[st.section]} section is closed now</h2>
       <p class="muted">${Array.isArray(st.slots) && st.slots.length ? `Your section’s timings today are <strong>${st.slots.map(r => `${fmtTime(r[0])} – ${fmtTime(r[1])}`).join(' and ')}</strong>.` : st.opens && st.closes ? `Your hours are <strong>${fmtTime(st.opens)} – ${fmtTime(st.closes)}</strong>.` : ''}
       You can use the app again when your section opens. You can still check in for your shift and see your roster and leave.</p>
+      <div id="closed-att" style="text-align:left;margin:1rem 0"></div>
       <div class="btn-row wrap" style="justify-content:center">
-        <button class="btn btn-primary" onclick="openScanner()">Scan attendance QR</button>
         <a class="btn btn-ghost" href="#mywork">My work</a>
         <button class="btn btn-ghost" onclick="location.reload()">Check again</button></div>
     </div>`;
   stagger($('content'));
+  if (typeof myAttendanceCard === 'function') myAttendanceCard($('closed-att'));
 }
 
 async function fillME(me) {
