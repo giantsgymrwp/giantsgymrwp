@@ -10,6 +10,8 @@ function waNumber(phone) {
   return /^923\d{9}$/.test(d) ? d : (d.length >= 11 && d.length <= 15 && !d.startsWith('0') ? d : null);
 }
 const waHref = (num, text) => `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
+// A phone number as typed → WhatsApp chat link with the message (null if the number isn't usable)
+const waTo = (phone, text) => { const n = waNumber(phone); return n ? waHref(n, text) : null; };
 
 const WA_TEMPLATES = [
   ['fee', 'Fee reminder', `Assalam-o-Alaikum {name},

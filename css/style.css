@@ -1774,3 +1774,8 @@ label.check.inline { display: inline-flex; }
 .mb-tabs button[aria-current="page"] { color: var(--brand-text); }
 .mb-tabs button[aria-current="page"] svg { stroke: var(--brand); }
 @media print { .mb-tabs, .mb-top { display: none !important; } }
+.rc-send { width: 100%; justify-content: center; gap: .55rem; margin-top: 1rem; padding: .9rem 1rem; font-size: 1rem; font-weight: 700; border-radius: 12px; }
+.rc-send svg { width: 22px; height: 22px; }
+.rc-send.done { opacity: .75; }
+.rc-send + .community-btn { margin-top: .6rem; }
+.pub-btns { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }

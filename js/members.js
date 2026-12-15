@@ -439,12 +439,17 @@ async function openMember(id) {
     ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => `
       <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span><br>
           <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', p.time_unknown ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
-          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span>${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`).join('')}</ul>`
+          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
 
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
   body.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => changeDates(mem, (subs.data || []).find(x => x.id === b.dataset.dates))));
+  body.querySelectorAll('[data-paysend]').forEach(b => b.addEventListener('click', () => {
+    const p = (pays.data || []).find(x => x.id === b.dataset.paysend), sub = (subs.data || []).find(x => x.id === p.subscription_id);
+    sendReceiptWA({ full_name: mem.full_name, member_code: mem.member_code, receipt_no: p.receipt_no, amount: p.amount, method: p.method,
+      plan_name: sub?.plans?.name, start_date: sub?.start_date, end_date: sub?.end_date }, mem.phone);
+  }));
   body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit))));
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
@@ -1063,11 +1068,46 @@ async function openRegistration() {
   });
 }
 
+
+// ---------- Send a receipt to the member's WhatsApp (040_receipt_links.sql gives each receipt a private link) ----------
+async function receiptLink(no) {
+  if (!no) return null;
+  const { data, error } = await sb.rpc('receipt_token', { p_receipt: Number(no) });
+  if (error || !data) return null;
+  const u = new URL('receipt.html', location.href); u.hash = ''; u.search = ''; u.searchParams.set('r', data);
+  return u.href;
+}
+function receiptWaText(r, link) {
+  const d = x => x ? fmtDay(x) : '';
+  const first = String(r.full_name || '').split(' ')[0];
+  return [`Assalam-o-Alaikum ${first}!`,
+    r.kind === 'renew' ? `Your ${ME.gym?.name || 'Giants Gym'} membership has been renewed.` : r.kind === 'register' ? `Welcome to ${ME.gym?.name || 'Giants Gym'}! You're registered.` : `Thank you for your payment to ${ME.gym?.name || 'Giants Gym'}.`,
+    '',
+    `Receipt No. ${r.receipt_no || r.no || ''}${r.member_code ? ` · ${r.member_code}` : ''}`,
+    r.plan_name ? `Plan: ${r.plan_name}${r.start_date ? ` (${d(r.start_date)} – ${d(r.end_date)})` : ''}` : '',
+    r.paid != null || r.amount != null ? `Paid: ${money(r.paid ?? r.amount)}${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}` : '',
+    Number(r.balance) > 0 ? `Balance due: ${money(r.balance)}${r.due_by ? ` by ${d(r.due_by)}` : ''}` : '',
+    link ? `\nYour receipt: ${link}` : '',
+    '', 'Thank you for training with us 💪'].filter((x, i, a) => x !== '' || (a[i - 1] !== '' && i > 0)).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+// Opens the member's WhatsApp chat with the receipt message (tab opened first so phones don't block it)
+async function sendReceiptWA(r, phone) {
+  const w = window.open('', '_blank');
+  const link = await receiptLink(r.receipt_no || r.no);
+  const href = waTo(phone, receiptWaText(r, link));
+  if (!href) { w?.close(); return toast('This phone number cannot be used on WhatsApp', 'bad'); }
+  if (w) w.location.href = href; else location.href = href;
+  if (!link) toast('Sent without the receipt link. Run 040_receipt_links.sql in Supabase to include it.', 'bad');
+}
+
 function showReceipt(r, title, phone) {
   const mem = { ...r, phone };
   const invite = communityInviteHref(mem);
   const b = setModal(`${title} <span class="tick">✓</span>`, `
     ${receiptHTML(r)}
+    ${phone && r.receipt_no && waTo(phone, 'x') ? `<a class="btn wa-go no-print rc-send" id="rc-wa" href="${esc(waTo(phone, receiptWaText(r, null)))}" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
+      Send receipt on WhatsApp</a>` : ''}
     ${invite ? `<a class="btn wa-go community-btn no-print" id="rc-invite" href="${esc(invite)}" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
       Invite to WhatsApp community</a>` : ''}
@@ -1081,6 +1121,11 @@ function showReceipt(r, title, phone) {
     logCommunityInvite(mem); e.currentTarget.classList.add('done'); e.currentTarget.lastChild.textContent = ' Community invite opened ✓';
   });
   b.querySelector('#rc-open').addEventListener('click', () => openMember(r.member_id));
+  const waBtn = b.querySelector('#rc-wa');
+  if (waBtn) {
+    receiptLink(r.receipt_no).then(link => { if (link) waBtn.href = waTo(phone, receiptWaText(r, link)); });
+    waBtn.addEventListener('click', () => { waBtn.classList.add('done'); waBtn.lastChild.textContent = ' Receipt sent on WhatsApp ✓'; });
+  }
   toast(`${r.full_name} · ${r.member_code}`, 'good');
 }
 

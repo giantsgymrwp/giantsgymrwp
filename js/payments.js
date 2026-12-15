@@ -286,8 +286,10 @@ async function openReceipt(r) {
   const { data: pend } = r.t === 'fee' ? await sb.from('payment_cancels').select('id, status, reason').eq('payment_id', r.id).eq('status', 'requested').maybeSingle() : { data: null };
   const canProof = isBossRole(ME.role) || (r.by === ME.user.id && Date.now() - new Date(r.at) < 3 * 864e5);
   const proofUrl = r.proof ? (await sb.storage.from('paper-forms').createSignedUrl(r.proof, 600)).data?.signedUrl : null;
-  const text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${rcWhen(r)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪\nTimings, WhatsApp & directions: ${new URL('gym.html', location.href).href.split('#')[0]}`;
+  let text = `${ME.gym?.name || 'Giants Gym'} · Receipt ${r.no}\n${r.who}${r.code ? ' (' + r.code + ')' : ''}\n${r.what}${plan?.plan_name && r.t === 'fee' ? ' · ' + plan.plan_name : ''}\nPaid ${money(r.amount)} by ${METHOD_LABEL[r.method]} on ${rcWhen(r)}${owed ? `\nStill owed: ${money(owed)}` : ''}\nThank you! 💪\nTimings, WhatsApp & directions: ${new URL('gym.html', location.href).href.split('#')[0]}`;
   const num = r.phone ? waNumber(r.phone) : null;
+  const rcLink = r.t === 'fee' && num && typeof receiptLink === 'function' ? await receiptLink(r.no) : null;
+  if (rcLink) text = text.replace(/\nTimings, WhatsApp & directions: .*$/, `\nYour receipt: ${rcLink}`);
   setModal(`Receipt ${r.no}`, `
     <div class="receipt print-area" id="receipt">
       <div class="rc-head"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>Payment receipt</span></div>

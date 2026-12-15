@@ -68,7 +68,7 @@ function memberPinForm(mem, reset) {
       const b2 = openModal({ title: 'Login ready', body: `
         <p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>
         <div class="mapp-pin-show"><span class="muted small">PIN</span><b>${p}</b></div>
-        <div class="btn-row wrap">${waHref(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waHref(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
+        <div class="btn-row wrap">${waTo(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waTo(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
           <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
       b2.querySelector('#mapp-copy').addEventListener('click', async ev => { try { await navigator.clipboard.writeText(msg); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {} });
       b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
@@ -112,7 +112,7 @@ VIEWS.requests = {
             ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}
               <button class="btn ${r.kind === 'renewal' ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
               : '<button class="btn btn-ghost sm" data-reopen>Re-open</button>'}
-            ${waHref(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waHref(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${r.kind === 'pt' ? 'personal training' : 'renewal'} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+            ${waTo(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waTo(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${r.kind === 'pt' ? 'personal training' : 'renewal'} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           </div>
         </article>`; }).join('')}</div>`
       : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No requests yet'}</strong><span class="muted">When members ask to renew or for personal training from their app, the requests appear here.</span></div>`}`;

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" style="background:#0b0b0c">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Giants Gym · Receipt</title>
+  <link rel="icon" href="assets/giants-gym-logo.jpg">
+  <meta name="theme-color" content="#0b0b0c">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { min-height: 100vh; }
+    .rcp { max-width: 480px; margin: 0 auto; padding: 1.2rem 1rem 2rem; display: grid; gap: 1rem; }
+    .rcp-msg { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .rcp .btn-row { justify-content: center; }
+    .rc-paid { display: inline-block; margin-top: .3rem; font-weight: 800; letter-spacing: .08em; color: #138a43; border: 2px solid #138a43; border-radius: 6px; padding: .05rem .45rem; font-size: .78rem; transform: rotate(-4deg); }
+    @media print { body, html { background: #fff !important; } .rcp { padding: 0; } }
+  </style>
+</head>
+<body>
+  <main class="rcp" id="rcp"><p class="rcp-msg">Loading your receipt…</p></main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/qr.js"></script>
+  <script>
+  (async () => {
+    const box = document.getElementById('rcp');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = n => `${GG_CONFIG.CURRENCY} ${Number(n || 0).toLocaleString(GG_CONFIG.LOCALE, { maximumFractionDigits: 0 })}`;
+    const day = d => d ? new Date(String(d).length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const METHOD = { cash: 'Cash', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
+    const token = new URLSearchParams(location.search).get('r') || '';
+    if (!/^[0-9a-f-]{36}$/i.test(token)) { box.innerHTML = '<p class="rcp-msg">This receipt link is not complete. Please ask the gym to send it again.</p>'; return; }
+    try {
+      const sb = window.supabase.createClient(GG_CONFIG.SUPABASE_URL, GG_CONFIG.SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: r, error } = await sb.rpc('public_receipt', { p_token: token });
+      if (error) throw error;
+      if (!r) { box.innerHTML = '<p class="rcp-msg">This receipt was not found. It may have been cancelled. Please ask at reception.</p>'; return; }
+      document.title = `${r.gym.name} · Receipt ${r.receipt_no}`;
+      const gymUrl = new URL('gym.html', location.href).href.split('?')[0];
+      const qr = window.GymQR ? `<div class="rc-qr"><img alt="QR code: gym timings, WhatsApp and directions" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(gymUrl, 'M'))}"><span><b>Scan me</b>Timings, WhatsApp, directions & our clinic</span></div>` : '';
+      const when = new Date(r.paid_at);
+      box.innerHTML = `
+        <div class="receipt print-area" id="receipt">
+          <div class="rc-head"><img src="assets/giants-gym-logo.jpg" alt="">
+            <div><strong>${esc(r.gym.name)}</strong><span>Payment receipt</span></div>
+            <div class="rc-no">No. ${esc(r.receipt_no)}<span>${when.toLocaleDateString('en-GB')}${r.time_unknown ? '' : ' ' + when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div></div>
+          <dl class="rc-rows">
+            <div><dt>Member</dt><dd>${esc(r.member.name)} <span class="muted">${esc(r.member.code || '')}</span></dd></div>
+            ${r.member.section ? `<div><dt>Section</dt><dd>${r.member.section === 'ladies' ? 'Ladies' : 'Gents'}</dd></div>` : ''}
+            ${r.plan ? `<div><dt>Plan</dt><dd>${esc(r.plan)}</dd></div><div><dt>Period</dt><dd>${day(r.start)} – ${day(r.end)}</dd></div>` : ''}
+            ${r.fee != null ? `<div><dt>Plan fee</dt><dd>${money(r.fee)}</dd></div>` : ''}
+            ${Number(r.discount) ? `<div><dt>Discount</dt><dd>− ${money(r.discount)}</dd></div>` : ''}
+            ${Number(r.admission) ? `<div><dt>Admission fee</dt><dd>${money(r.admission)}</dd></div>` : ''}
+            ${r.total != null ? `<div><dt>Total</dt><dd>${money(r.total)}</dd></div>` : ''}
+            <div class="rc-total"><dt>Paid (${METHOD[r.method] || esc(r.method)})</dt><dd>${money(r.amount)}</dd></div>
+            ${r.txn_ref ? `<div><dt>Transaction ID</dt><dd>${esc(r.txn_ref)}</dd></div>` : ''}
+            ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${day(r.due_by)})` : ''}</dt><dd>${money(r.balance)}</dd></div>` : r.total != null ? '<div><dt></dt><dd><span class="rc-paid">PAID IN FULL</span></dd></div>' : ''}
+          </dl>
+          ${qr}
+          <p class="rc-foot">${r.received_by ? `Received by ${esc(r.received_by)} · ` : ''}Thank you for training with us</p>
+        </div>
+        <div class="btn-row wrap no-print">
+          <button class="btn btn-primary" onclick="window.print()">Save as PDF / print</button>
+          <a class="btn btn-ghost" href="gym.html">Timings & directions</a>
+          <a class="btn btn-ghost" href="member.html">Member login</a>
+        </div>
+        ${r.gym.phone ? `<p class="muted small no-print" style="text-align:center">Questions? Call ${esc(r.gym.phone)}</p>` : ''}`;
+    } catch (e) {
+      box.innerHTML = `<p class="rcp-msg">Couldn't load the receipt (${esc(e.message || e)}). Check your internet and open the link again.</p>`;
+    }
+  })();
+  </script>
+</body>
+</html>
