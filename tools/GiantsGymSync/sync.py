@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.2'
+VERSION = '1.3'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -52,6 +52,7 @@ def load_cfg():
         'first_days': int(g('sync', 'first_sync_days', '31') or 31),
         'set_clock': g('sync', 'set_machine_clock', 'yes').lower() in ('yes', 'true', '1'),
         'push_users': g('sync', 'send_staff_to_machine', 'yes').lower() in ('yes', 'true', '1'),
+        'switch_off': g('sync', 'switch_off_expired', 'yes').lower() in ('yes', 'true', '1'),
     }
     if not cfg['key'] or 'PASTE' in cfg['key'].upper():
         raise SystemExit('Add your sync key to settings.ini (Settings > Biometric > Connect a machine in the app).')
@@ -90,34 +91,58 @@ def machine_name(n):
     return ' '.join(n.split())[:24] or 'Staff'
 
 
-def apply_roster(conn, roster):
+DISABLED = 1               # lowest bit of "privilege" on ZKTeco machines = user switched off
+
+
+def is_plain(u):
+    """A normal user (not an admin / enroller): the only kind this program changes."""
+    return (u.privilege or 0) & ~DISABLED == 0
+
+
+def apply_roster(conn, roster, switch_off=True):
     """Make the machine's user list match the app. Returns (changes, users on machine)."""
     users = conn.get_users() or []
     by_id = {str(u.user_id).strip(): u for u in users}
     next_uid = max([u.uid for u in users] + [0]) + 1
-    changes = {'added': [], 'renamed': [], 'removed': []}
-    want = [(str(int(r['id'])), machine_name(r.get('name'))) for r in roster.get('users') or [] if str(r.get('id', '')).isdigit()]
+    changes = {'added': [], 'renamed': [], 'removed': [], 'switched_off': [], 'switched_on': []}
+    want = [(str(int(r['id'])), machine_name(r.get('name')), bool(r.get('on', True)) or not switch_off)
+            for r in roster.get('users') or [] if str(r.get('id', '')).isdigit()]
     remove = [str(int(i)) for i in roster.get('remove') or [] if str(i).isdigit()]
-    todo = [w for w in want if w[0] not in by_id or (by_id[w[0]].name or '').strip() != w[1]] + \
-           [i for i in remove if i in by_id and by_id[i].privilege != USER_ADMIN]
+
+    def needs(w):
+        u = by_id.get(w[0])
+        if u is None:
+            return True
+        if (u.name or '').strip() != w[1]:
+            return True
+        return is_plain(u) and bool(u.privilege & DISABLED) == w[2]     # on/off differs
+    todo = [w for w in want if needs(w)] + [i for i in remove if i in by_id and is_plain(by_id[i])]
     if not todo:
         return changes, users
     conn.disable_device()          # machine shows "working" for a moment; nobody can punch mid-write
     try:
-        for uid_s, name in want:
+        for uid_s, name, on in want:
             u = by_id.get(uid_s)
             if u is None:
-                conn.set_user(uid=next_uid, name=name, privilege=0, password='', group_id='', user_id=uid_s, card=0)
-                changes['added'].append('%s (%s)' % (name, uid_s))
+                conn.set_user(uid=next_uid, name=name, privilege=0 if on else DISABLED, password='', group_id='', user_id=uid_s, card=0)
+                changes['added'].append('%s (%s)%s' % (name, uid_s, '' if on else ' - off'))
                 next_uid += 1
-            elif (u.name or '').strip() != name:
-                # same slot, same fingerprints; only the name changes. Admins stay admins.
-                conn.set_user(uid=u.uid, name=name, privilege=u.privilege, password=u.password or '',
+                continue
+            priv = u.privilege or 0
+            if is_plain(u):
+                priv = 0 if on else DISABLED
+            renamed = (u.name or '').strip() != name
+            if renamed or priv != (u.privilege or 0):
+                # same slot, same fingerprints; only name / on-off change. Admins stay as they are.
+                conn.set_user(uid=u.uid, name=name, privilege=priv, password=u.password or '',
                               group_id=u.group_id or '', user_id=uid_s, card=u.card or 0)
-                changes['renamed'].append('%s (%s)' % (name, uid_s))
+                if renamed:
+                    changes['renamed'].append('%s (%s)' % (name, uid_s))
+                if priv != (u.privilege or 0):
+                    changes['switched_on' if on else 'switched_off'].append('%s (%s)' % (name, uid_s))
         for uid_s in remove:
             u = by_id.get(uid_s)
-            if u is not None and u.privilege != USER_ADMIN:
+            if u is not None and is_plain(u):
                 conn.delete_user(uid=u.uid)
                 changes['removed'].append('%s (%s)' % ((u.name or '').strip(), uid_s))
     finally:
@@ -157,9 +182,10 @@ def read_machine(cfg, roster=None):
         try:
             users = None
             if roster is not None:
-                changes, users = apply_roster(conn, roster)
+                changes, users = apply_roster(conn, roster, cfg.get('switch_off', True))
                 info['roster_changes'] = changes
-                for k, label in (('added', 'Added to machine'), ('renamed', 'Renamed on machine'), ('removed', 'Removed from machine')):
+                for k, label in (('added', 'Added to machine'), ('renamed', 'Renamed on machine'), ('removed', 'Removed from machine'),
+                                 ('switched_off', 'Switched off (membership ended)'), ('switched_on', 'Switched on again (renewed)')):
                     if changes[k]:
                         log.info('%s (%d): %s', label, len(changes[k]), ', '.join(changes[k][:40]) + (' ...' if len(changes[k]) > 40 else ''))
             if users is None:
@@ -176,7 +202,8 @@ def read_machine(cfg, roster=None):
             else:
                 fp = _fp_cache['map']
             info['users'] = [{'id': int(str(u.user_id).strip()), 'name': (u.name or '').strip(),
-                              'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': u.privilege == USER_ADMIN}
+                              'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': not is_plain(u),
+                              'off': bool((u.privilege or 0) & DISABLED) and is_plain(u)}
                              for u in users if str(u.user_id).strip().isdigit()][:1000]
         except Exception as e:
             info['roster_error'] = str(e)[:200]
@@ -279,7 +306,7 @@ def run_test(cfg):
         ch = info.get('roster_changes') or {}
         us_r = roster.get('users') or []
         print('   From the app: %d staff (IDs 1-10) and %d members (IDs 11+)' % (sum(1 for u in us_r if int(u['id']) <= 10), sum(1 for u in us_r if int(u['id']) > 10)))
-        for k, label in (('added', 'Added'), ('renamed', 'Renamed'), ('removed', 'Removed (left)')):
+        for k, label in (('added', 'Added'), ('renamed', 'Renamed'), ('removed', 'Removed'), ('switched_off', 'Switched off (membership ended)'), ('switched_on', 'Switched on (renewed)')):
             if ch.get(k):
                 print('     %s (%d): %s' % (label, len(ch[k]), ', '.join(ch[k][:15]) + (' ...' if len(ch[k]) > 15 else '')))
         if info.get('roster_error'):
@@ -287,6 +314,9 @@ def run_test(cfg):
     us = info.get('users') or []
     if us:
         nofp = [u['name'] or str(u['id']) for u in us if u.get('fp') == 0 and not u.get('admin')]
+        n_off = sum(1 for u in us if u.get('off'))
+        if n_off:
+            print('   %d member(s) switched off because their membership has ended' % n_off)
         print('   %d people on the machine%s' % (len(us), ('; %d still need a fingerprint, e.g. %s' % (len(nofp), ', '.join(nofp[:10]))) if nofp else ''))
     ids = sorted({p[0] for p in punches})
     if ids:

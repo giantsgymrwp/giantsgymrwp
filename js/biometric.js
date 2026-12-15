@@ -47,7 +47,8 @@ async function drawBioPanel(box) {
   const memById = new Map(memList.filter(m => m.bio_id != null).map(m => [m.bio_id, m]));
   const memNoId = memList.filter(m => m.bio_id == null).length;
   const memOnM = (rep?.last_info.users || []).filter(u => u.id > 10 && memById.has(u.id));
-  const memFp = memOnM.filter(u => u.fp > 0).length, memNeed = memOnM.filter(u => u.fp === 0);
+  const memFp = memOnM.filter(u => u.fp > 0).length, memNeed = memOnM.filter(u => u.fp === 0), memOff = memOnM.filter(u => u.off);
+  const grace = ME.gym?.bio_grace_days ?? 0;
   const staffHigh = people.filter(s => s.bio_id > 10);
   box.innerHTML = `
     <div class="panel">
@@ -89,6 +90,12 @@ async function drawBioPanel(box) {
         <div class="stat"><span class="stat-label">With Machine ID</span><span class="stat-value">${memList.length - memNoId}</span><span class="stat-note">${memNoId ? `${memNoId} without` : 'everyone'}</span></div>
         <div class="stat"><span class="stat-label">On the machine</span><span class="stat-value">${rep ? memOnM.length : '–'}</span><span class="stat-note">${rep ? 'members' : 'after the first sync'}</span></div>
         <div class="stat"><span class="stat-label">Fingerprint added</span><span class="stat-value">${rep ? memFp : '–'}</span><span class="stat-note">${rep && memNeed.length ? `${memNeed.length} still to scan` : ''}</span></div>
+        <div class="stat"><span class="stat-label">Switched off</span><span class="stat-value">${rep ? memOff.length : '–'}</span><span class="stat-note">membership ended</span></div>
+      </div>
+      <div class="bio-expiry">
+        <p class="small" style="margin:0"><b>Fingerprint follows the plan.</b> Each member's fingerprint works until their plan's end date (worked out from the plan length in Plans &amp; Fees: 1 month, 3 months, 6 months, 1 year…). When it ends, the laptop switches it <b>off</b> on the machine; when they renew it switches back <b>on</b> by itself. Their scan is kept. Members with no plan yet stay off until their first plan starts.</p>
+        ${isBossRole(ME.role) ? `<label class="bio-grace">Keep working after the end date for
+          <select id="bio-grace">${[0, 1, 2, 3, 5, 7, 10, 15].map(n => `<option value="${n}" ${n === grace ? 'selected' : ''}>${n === 0 ? 'no extra days' : `${n} day${n === 1 ? '' : 's'}`}</option>`).join('')}</select></label>` : ''}
       </div>
       ${rep && memOnM.length > 450 ? '<p class="small warn-text">The machine is getting full (a K50 holds about 500 fingerprints). Ask the supplier about the capacity of yours.</p>' : ''}
       ${memNeed.length ? `<details class="bio-need-list"><summary>${memNeed.length} member${memNeed.length === 1 ? '' : 's'} still to scan a finger</summary>
@@ -110,6 +117,13 @@ async function drawBioPanel(box) {
     if (error) { s.value = ''; return toast(errText(error), 'bad'); }
     toast(`Linked. ${data} punch${data === 1 ? '' : 'es'} added to their attendance.`, 'good'); drawBioPanel(box);
   }));
+  box.querySelector('#bio-grace')?.addEventListener('change', async e => {
+    const n = Number(e.target.value);
+    const { error } = await sb.rpc('bio_set_grace', { p_days: n });
+    if (error) { e.target.value = String(grace); return toast(/bio_set_grace|schema cache/i.test(error.message) ? 'Run 045_bio_expiry.sql in Supabase first.' : errText(error), 'bad'); }
+    if (ME.gym) ME.gym.bio_grace_days = n;
+    toast(n ? `Fingerprints keep working ${n} day${n === 1 ? '' : 's'} after the plan ends` : 'Fingerprints stop the day after the plan ends', 'good');
+  });
   box.querySelector('#bio-mauto')?.addEventListener('click', async e => {
     const { data, error } = await busy(e.currentTarget, 'Giving IDs…', () => sb.rpc('bio_member_autonumber'));
     if (error) return toast(errText(error), 'bad');
@@ -161,7 +175,9 @@ async function memberBioBlock(mem, body) {
   const { data: st } = await sb.rpc('bio_fp_status').then(r => r, () => ({}));
   if (!body.isConnected || !st?.connected) return;
   const fp = mem.bio_id != null ? st.fp?.[String(mem.bio_id)] : undefined;
+  const off = mem.bio_id != null && (st.off || []).includes(mem.bio_id);
   const state = mem.bio_id == null ? '<span class="muted small">No Machine ID yet</span>'
+    : off ? `<span class="bio-need">Switched off: membership ended</span>${fp > 0 ? ' <span class="muted small">(scan kept; switches on when they renew)</span>' : ''}`
     : fp === undefined ? '<span class="muted small">Goes on the machine at the next sync (or membership ended over 90 days ago)</span>'
     : fp > 0 ? '<span class="bio-ok">✓ Fingerprint added</span>'
     : fp === 0 ? '<span class="bio-need">Scan finger at the machine</span>' : '<span class="bio-ok">On the machine</span>';

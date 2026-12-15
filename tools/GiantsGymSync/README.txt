@@ -37,7 +37,11 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    Edit > Fingerprint > press the same finger 3 times. Add a second finger as a spare.
    The app shows "Fingerprint added" after the next sync (Settings > Biometric, and on the
    member's card).
-4. A member's punch is a check-in in the app (Check-in section). Punching again within
+4. The fingerprint follows the membership plan: when the plan ends the laptop switches the
+   member OFF on the machine (their scan is kept); when they renew it switches them back ON.
+   Grace days can be set in Settings > Biometric. Machine admins are never switched off.
+   If your machine ever misbehaves with this, set switch_off_expired = no in settings.ini.
+5. A member's punch is a check-in in the app (Check-in section). Punching again within
    3 hours (leaving) does not count twice. If their membership has ended, reception gets an alert.
 Machine admins are never changed or removed by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
