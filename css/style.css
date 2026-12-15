@@ -1863,3 +1863,4 @@ label.check.inline { display: inline-flex; }
 .bio-expiry { background: rgba(255, 230, 0, .06); border: 1px solid rgba(255, 230, 0, .25); border-radius: 12px; padding: .8rem 1rem; margin: .4rem 0 .8rem; display: grid; gap: .6rem; }
 .bio-grace { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .9rem; margin: 0; }
 .bio-grace select { width: auto; }
+.roster-cell .nextday { display: inline-block; margin-left: .2rem; font-size: .65rem; font-weight: 800; padding: 0 .25rem; border-radius: 4px; background: rgba(129, 140, 248, .25); color: #c7d2fe; vertical-align: top; }

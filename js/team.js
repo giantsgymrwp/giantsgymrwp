@@ -6,6 +6,11 @@ const ROLE_OF = r => (typeof ROLE_LABELS !== 'undefined' && ROLE_LABELS[r]) || r
 
 const dowOf = iso => new Date(iso + 'T00:00:00Z').getUTCDay();
 const hm = t => fmtTime(t);
+// A shift whose end is earlier than its start runs overnight (ends the next morning)
+const overnight = (st, en) => !!st && !!en && String(en).slice(0, 5) <= String(st).slice(0, 5);
+const shiftText = (st, en) => `${hm(st)} – ${hm(en)}${overnight(st, en) ? ' (next day)' : ''}`;
+// the real moment a shift starts / ends, for a duty on date iso
+const shiftAt = (iso, t, nextDay) => { const d = new Date(`${iso}T${String(t).slice(0, 5)}:00`); if (nextDay) d.setDate(d.getDate() + 1); return d; };
 const tMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 const localMin = ts => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); };
 const clock = ts => new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -26,14 +31,14 @@ const leaveOn = (staffId, iso, D) => D.leave.find(l => l.staff_id === staffId &&
 
 function dayStatus(staffId, iso, D) {
   const sh = shiftOn(staffId, iso, D), lv = leaveOn(staffId, iso, D), a = D.att.find(x => x.staff_id === staffId && x.work_date === iso), t = todayISO();
-  const late = a?.check_in && sh ? localMin(a.check_in) - tMin(sh.start) : null;
+  const late = a?.check_in && sh ? (new Date(a.check_in) - shiftAt(iso, sh.start)) / 60000 : null;
   const isLate = late != null && late > D.rules.late_grace_min;
   const worked = a?.check_in && a?.check_out ? (new Date(a.check_out) - new Date(a.check_in)) / 60000 : null;
   let s;
   if (lv && sh) s = lv.paid ? 'leave' : 'unpaid';
   else if (sh && a?.check_in) s = isLate ? 'late' : 'present';
   else if (sh && D.rules.track_from && iso < D.rules.track_from) s = 'untracked';
-  else if (sh && (iso < t || (iso === t && localMin(Date.now()) > tMin(sh.end)))) s = 'absent';
+  else if (sh && (iso < t || (iso === t && Date.now() > shiftAt(iso, sh.end, overnight(sh.start, sh.end))))) s = 'absent';
   else if (sh) s = iso === t ? 'notyet' : 'future';
   else if (a?.check_in) s = 'extra';
   else s = lv ? 'leaveoff' : 'off';
@@ -221,7 +226,7 @@ function teamRoster(body, D) {
   const changes = D.changes.filter(c => c.on_date >= t && D.staff.some(p => p.id === c.staff_id)).sort((a, b) => a.on_date.localeCompare(b.on_date));
   const cell = (p, w) => {
     const s = D.shifts.find(x => x.staff_id === p.id && x.weekday === w);
-    return `<td><button class="roster-cell ${s ? '' : 'off'}" data-rc="${p.id}|${w}" aria-label="${esc(p.full_name)} ${WEEKDAYS_LONG[w]}">${s ? `${hm(s.start_time)}<br>${hm(s.end_time)}` : 'Off'}</button></td>`;
+    return `<td><button class="roster-cell ${s ? '' : 'off'}" data-rc="${p.id}|${w}" aria-label="${esc(p.full_name)} ${WEEKDAYS_LONG[w]}">${s ? `${hm(s.start_time)}<br>${hm(s.end_time)}${overnight(s.start_time, s.end_time) ? '<span class="nextday" title="Ends the next morning">+1</span>' : ''}` : 'Off'}</button></td>`;
   };
   body.innerHTML = `
     <div class="panel">
@@ -232,7 +237,7 @@ function teamRoster(body, D) {
     <div class="panel">
       <div class="panel-head"><h2>Changes for particular dates</h2><button class="btn btn-ghost sm" id="rc-add">＋ Add a date change</button></div>
       ${changes.length ? `<ul class="hist">${changes.map(c => { const p = D.staff.find(x => x.id === c.staff_id); return `<li>
-        <span><strong>${shortDay(c.on_date)}</strong> · ${esc(p?.full_name || 'Staff')}<br><span class="muted small">${c.off ? 'Day off' : `${hm(c.start_time)} – ${hm(c.end_time)}`}${c.note ? ' · ' + esc(c.note) : ''}</span></span>
+        <span><strong>${shortDay(c.on_date)}</strong> · ${esc(p?.full_name || 'Staff')}<br><span class="muted small">${c.off ? 'Day off' : shiftText(c.start_time, c.end_time)}${c.note ? ' · ' + esc(c.note) : ''}</span></span>
         <button class="btn btn-ghost sm" data-rcdel="${c.staff_id}|${c.on_date}">Remove</button></li>`; }).join('')}</ul>`
         : '<p class="muted">None coming up. Use this for a swapped shift, a half day or a holiday like Eid.</p>'}
     </div>`;
@@ -254,17 +259,18 @@ function shiftForm(p, w, D) {
         <label>Starts<input type="time" name="st" value="${String(s?.start_time || '09:00').slice(0, 5)}"></label>
         <label>Ends<input type="time" name="en" value="${String(s?.end_time || '17:00').slice(0, 5)}"></label>
       </div>
+      <p class="muted small sf-night" hidden>🌙 Overnight shift: ends the <b>next morning</b>. It counts as ${WEEKDAYS_LONG[w]}'s duty, so punching out in the morning closes it.</p>
       <label class="check"><input type="checkbox" name="all"> Same for Monday to Saturday</label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="sf-save">Save</button></div>
     </form>` });
   const form = body.querySelector('#sf-form');
-  const sync = () => { body.querySelector('#sf-times').hidden = !form.on.checked; };
-  form.on.addEventListener('change', sync); sync();
+  const sync = () => { body.querySelector('#sf-times').hidden = !form.on.checked; body.querySelector('.sf-night').hidden = !form.on.checked || !overnight(form.st.value, form.en.value) || form.st.value === form.en.value; };
+  form.on.addEventListener('change', sync); form.st.addEventListener('input', sync); form.en.addEventListener('input', sync); sync();
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const days = form.all.checked ? [1, 2, 3, 4, 5, 6] : [w], on = form.on.checked, st = form.st.value, en = form.en.value;
     if (on && (!st || !en)) return toast('Enter the start and end time', 'bad');
-    if (on && en <= st) return toast('The shift must end after it starts', 'bad');
+    if (on && en === st) return toast('Start and end can’t be the same time', 'bad');
     await busy(body.querySelector('#sf-save'), 'Saving…', async () => {
       const { error } = on
         ? await sb.from('staff_shifts').upsert(days.map(d => ({ staff_id: p.id, weekday: d, start_time: st, end_time: en })), { onConflict: 'staff_id,weekday' })
@@ -282,17 +288,20 @@ function changeForm(D) {
       <label class="check"><input type="checkbox" name="off" checked> Day off</label>
       <div class="grid2" id="cf-times" hidden>
         <label>Starts<input type="time" name="st" value="09:00"></label><label>Ends<input type="time" name="en" value="13:00"></label>
+        <p class="muted small cf-night" hidden style="grid-column:1/-1;margin:0">🌙 Overnight: ends the next morning.</p>
       </div>
       <label>Note<input name="note" placeholder="e.g. Eid holiday, swapped with Ahmed"></label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="cf-save">Save</button></div>
     </form>` });
   const form = body.querySelector('#cf-form');
   form.off.addEventListener('change', () => { body.querySelector('#cf-times').hidden = form.off.checked; });
+  const night = () => { body.querySelector('.cf-night').hidden = !overnight(form.st.value, form.en.value) || form.st.value === form.en.value; };
+  form.st.addEventListener('input', night); form.en.addEventListener('input', night);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const d = form.d.value, off = form.off.checked, st = form.st.value, en = form.en.value;
     if (!d) return toast('Pick a date', 'bad');
-    if (!off && (!st || !en || en <= st)) return toast('Enter a shift that ends after it starts', 'bad');
+    if (!off && (!st || !en || en === st)) return toast('Enter the start and end time (they can’t be the same)', 'bad');
     const who = form.who.value === '*' ? D.staff.map(p => p.id) : [form.who.value];
     await busy(body.querySelector('#cf-save'), 'Saving…', async () => {
       const { error } = await sb.from('staff_roster_changes').upsert(who.map(id => ({ staff_id: id, on_date: d, off, start_time: off ? null : st, end_time: off ? null : en, note: form.note.value.trim() || null })), { onConflict: 'staff_id,on_date' });
@@ -546,7 +555,7 @@ async function renderMine(el) {
       </section>
       <section class="panel"><h2>On duty today</h2>
         ${duty.error ? '<p class="muted">Not available.</p>' : (duty.data || []).length ? `<ul class="hist">${duty.data.map(x => `<li>
-          <span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_OF(x.role)} · ${hm(x.start_time)} – ${hm(x.end_time)}</span></span>
+          <span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_OF(x.role)} · ${shiftText(x.start_time, x.end_time)}</span></span>
           ${x.on_leave ? '<span class="pill pill-blue">On leave</span>' : x.checked_in ? '<span class="pill pill-green">In</span>' : ''}</li>`).join('')}</ul>` : '<p class="muted">No one is rostered today.</p>'}
       </section>
       <section class="panel"><h2>My roster</h2><p class="muted small">Next two weeks</p>
@@ -663,12 +672,19 @@ async function staffPunch(code) {
   }
   const r = data?.[0]; if (!r) return;
   let sh = null, grace = 15;
-  try { const D = await loadTeamSelf(todayISO(), todayISO()); sh = shiftOn(ME.user.id, todayISO(), D); grace = D.rules.late_grace_min; } catch (_) {}
-  const late = sh ? localMin(r.checked_in) - tMin(sh.start) : null;
+  let late = null;
+  try {
+    // today's shift, or last night's overnight shift (after midnight): whichever started nearest the check-in
+    const t = todayISO(), y = addDaysISO(t, -1), D = await loadTeamSelf(y, t);
+    grace = D.rules.late_grace_min;
+    const cands = [[t, shiftOn(ME.user.id, t, D)], [y, shiftOn(ME.user.id, y, D)]].filter(([iso, x]) => x && (iso === t || overnight(x.start, x.end)));
+    const best = cands.map(([iso, x]) => ({ x, gap: (new Date(r.checked_in) - shiftAt(iso, x.start)) / 60000 })).sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap))[0];
+    if (best) { sh = best.x; late = Math.round(best.gap); }
+  } catch (_) {}
   const msg = {
     in: `Checked in at <b>${clock(r.at)}</b>.${sh ? late > grace ? ` Your shift started at ${hm(sh.start)}: <b class="due">${late} minutes late</b>.` : ` Your shift starts at ${hm(sh.start)}: on time.` : ''}`,
     already_in: `You checked in at <b>${clock(r.checked_in)}</b> just now. Scan again when you leave to check out.`,
-    out: `Checked out at <b>${clock(r.at)}</b>. You worked <b>${durText((new Date(r.at) - new Date(r.checked_in)) / 60000)}</b> today.`,
+    out: `Checked out at <b>${clock(r.at)}</b>. You worked <b>${durText((new Date(r.at) - new Date(r.checked_in)) / 60000)}</b>${new Date(r.checked_in).toDateString() === new Date().toDateString() ? ' today' : ' on this duty'}.`,
     done: `You already checked out today at <b>${clock(r.at)}</b>. If that’s wrong, ask the administrator or manager to correct it.`,
   }[r.action];
   const title = `${r.action === 'out' ? 'Goodbye' : r.action === 'in' ? 'Welcome' : 'Attendance'}, ${esc((ME.name || '').split(' ')[0])}`;

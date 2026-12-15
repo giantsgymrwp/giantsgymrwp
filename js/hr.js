@@ -144,7 +144,7 @@ async function staffProfile(body, id) {
 
         <section class="panel">
           <h2>Weekly roster</h2>
-          <ul class="hr-roster">${roster.map(r => `<li class="${r.s ? '' : 'off'}"><span>${WEEKDAYS[r.w]}</span><b>${r.s ? `${hm(r.s.start_time)} – ${hm(r.s.end_time)}` : 'Off'}</b></li>`).join('')}</ul>
+          <ul class="hr-roster">${roster.map(r => `<li class="${r.s ? '' : 'off'}"><span>${WEEKDAYS[r.w]}</span><b>${r.s ? (typeof shiftText === 'function' ? shiftText(r.s.start_time, r.s.end_time) : `${hm(r.s.start_time)} – ${hm(r.s.end_time)}`) : 'Off'}</b></li>`).join('')}</ul>
           <p class="muted small">Change it in the <b>Roster</b> tab.</p>
         </section>
 

@@ -270,7 +270,7 @@ async function renderStaffDashboard() {
         ${boss ? '<section class="panel" id="h-fb"><h2>Feedback &amp; complaints</h2><p class="muted">Loading…</p></section>' : ''}
         ${boss ? '<section class="panel" id="h-how"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>' : ''}
         ${dutyList ? `<section class="panel"><div class="panel-head"><h2>Staff today</h2>${boss ? '<a class="btn btn-ghost sm" href="#staff">Staff</a>' : ''}</div>
-          ${dutyList.length ? `<ul class="hist">${dutyList.map(x => `<li><span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[x.role] || x.role} · ${fmtTime(x.start_time)} – ${fmtTime(x.end_time)}</span></span>
+          ${dutyList.length ? `<ul class="hist">${dutyList.map(x => `<li><span><strong>${esc(x.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[x.role] || x.role} · ${fmtTime(x.start_time)} – ${fmtTime(x.end_time)}${String(x.end_time).slice(0, 5) <= String(x.start_time).slice(0, 5) ? ' (next day)' : ''}</span></span>
             ${x.on_leave ? '<span class="pill pill-blue">On leave</span>' : x.checked_in ? '<span class="pill pill-green">In</span>' : '<span class="pill">Not in</span>'}</li>`).join('')}</ul>`
             : '<p class="empty">No one is rostered today.</p>'}</section>` : ''}
         ${canSeeMoney ? `<section class="panel"><div class="panel-head"><h2>Fees owed</h2><span class="muted">${money(duesTotal)}</span></div>
