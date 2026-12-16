@@ -98,7 +98,8 @@ let currentView = null;
 async function route(force = false) {
   if (!ME.role) return;
   let view = (location.hash || '#dashboard').slice(1);
-  if (ME.closed && view !== 'mywork') { currentView = null; return showClosed(ME.desk); }
+  if (ME.closed && !CLOSED_OK.includes(view)) { currentView = null; return showClosed(ME.desk); }
+  if (ME.closed && [...document.querySelectorAll('#nav .nav-item')].some(a => !CLOSED_OK.includes(a.dataset.view))) closedNav();
   const nav = NAV.find(n => n.id === view);
   if (!nav || !nav.ready || !nav.roles.includes(ME.role) || !VIEWS[view]) view = 'dashboard';
   if (view === currentView && !force) return;
@@ -433,23 +434,39 @@ function setupShell(me) {
   const av = $('me-avatar'); if (av) av.textContent = initials($('me-name').textContent || '?');
 }
 
-// Receptionist outside their section's hours
-function showClosed(st) {
+// Receptionist outside their section's hours: only their own work, attendance, leave and tasks stay open
+const CLOSED_OK = ['mywork', 'tasks'];
+function closedNav() {
   renderNav('front_desk');
-  $('nav').querySelectorAll('.nav-item').forEach(a => { if (a.dataset.view !== 'mywork') a.remove(); });
+  $('nav').querySelectorAll('.nav-item').forEach(a => { if (!CLOSED_OK.includes(a.dataset.view)) a.remove(); });
+  $('nav').querySelectorAll('.nav-group').forEach(g => { if (!g.querySelector('.nav-item')) g.remove(); });
+}
+async function closedTasksLine() {
+  const box = $('closed-tasks'); if (!box) return;
+  const t = todayISO(), tm = addDaysISO(t, 1);
+  const { data } = await sb.from('tasks').select('id, title, due_date, urgent').eq('assigned_to', ME.user.id).eq('status', 'open').lte('due_date', tm).order('due_date').limit(20).then(r => r, () => ({}));
+  if (!box.isConnected) return;
+  const n = (data || []).length;
+  box.innerHTML = n ? `<b>${n} task${n === 1 ? '' : 's'}</b> for ${data.every(x => x.due_date === tm) ? 'tomorrow' : data.some(x => x.due_date === tm) ? 'today and tomorrow' : 'today'}${data.some(x => x.urgent) ? ' · <span class="due">urgent</span>' : ''}: ${data.slice(0, 3).map(x => esc(x.title)).join(', ')}${n > 3 ? '…' : ''}` : 'No tasks for today or tomorrow.';
+}
+function showClosed(st) {
+  closedNav();
   $('page-title').textContent = `${SECTION_LABEL[st.section]} section`;
   $('content').innerHTML = `
     <div class="panel narrow closed-box">
       <h2>${SECTION_LABEL[st.section]} section is closed now</h2>
       <p class="muted">${Array.isArray(st.slots) && st.slots.length ? `Your section’s timings today are <strong>${st.slots.map(r => `${fmtTime(r[0])} – ${fmtTime(r[1])}`).join(' and ')}</strong>.` : st.opens && st.closes ? `Your hours are <strong>${fmtTime(st.opens)} – ${fmtTime(st.closes)}</strong>.` : ''}
-      You can use the app again when your section opens. You can still check in for your shift and see your roster and leave.</p>
+      The rest of the app opens with your section. Your <b>tasks</b>, attendance, roster and leave are open all the time.</p>
+      <p class="small closed-tasks" id="closed-tasks"></p>
       <div id="closed-att" style="text-align:left;margin:1rem 0"></div>
       <div class="btn-row wrap" style="justify-content:center">
+        <a class="btn btn-primary" href="#tasks">My tasks</a>
         <a class="btn btn-ghost" href="#mywork">My work</a>
         <button class="btn btn-ghost" onclick="location.reload()">Check again</button></div>
     </div>`;
   stagger($('content'));
   if (typeof myAttendanceCard === 'function') myAttendanceCard($('closed-att'));
+  closedTasksLine();
 }
 
 async function fillME(me) {
