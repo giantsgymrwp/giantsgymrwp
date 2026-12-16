@@ -1891,3 +1891,6 @@ label.check.inline { display: inline-flex; }
 .ren-photo-prev { position: relative; display: inline-block; }
 .ren-photo-prev img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); display: block; }
 .ren-photo-prev .icon-btn { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; }
+.lv-top { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: 1rem; }
+.lv-quick, .lv-why { margin: -.2rem 0 .2rem; }
+.lv-why .chip { font-size: .8rem; }

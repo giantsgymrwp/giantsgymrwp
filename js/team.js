@@ -139,17 +139,20 @@ function teamToday(body, D) {
       <tbody>${rows.map(({ p, d }) => `<tr>
         <td><div class="who"><span class="avatar ${p.section ? 'sec-' + p.section : ''}">${esc(initials(p.full_name))}</span>
           <span><strong>${esc(p.full_name)}</strong><br><span class="muted small">${ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}</span></span></div></td>
-        <td class="nowrap">${d.sh ? `${hm(d.sh.start)} – ${hm(d.sh.end)}` : '<span class="muted">Off</span>'}</td>
+        <td class="nowrap">${d.sh ? shiftText(d.sh.start, d.sh.end) : '<span class="muted">Off</span>'}</td>
         <td class="nowrap">${d.a?.check_in ? clock(d.a.check_in) + (d.late ? ` <span class="due">+${d.late}m</span>` : '') + (d.a.source === 'manual' ? ' <span class="muted small">(by hand)</span>' : '') : '–'}</td>
         <td class="nowrap">${d.a?.check_out ? `${clock(d.a.check_out)} <span class="muted small">${durText(d.worked)}</span>` : '–'}</td>
         <td>${dayPill(d.s)}</td>
         <td><span class="row-end">${p.phone ? `<a class="btn btn-ghost sm wa" href="${waLink(p.phone, staffNudge(p, d))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn btn-ghost sm" data-phone="${p.id}">Add phone</button>`}
-          <button class="btn btn-ghost sm" data-mark="${p.id}">${d.a ? 'Correct' : 'Mark present'}</button></span></td>
+          <button class="btn btn-ghost sm" data-mark="${p.id}">${d.a ? 'Correct' : 'Mark present'}</button>
+          ${d.lv ? `<button class="btn btn-ghost sm" data-lvsee="${p.id}">On leave</button>` : `<button class="btn btn-ghost sm" data-lvnow="${p.id}" title="Put on leave (urgent leave from today)">Leave</button>`}</span></td>
       </tr>`).join('')}</tbody></table></div>
-    <p class="muted small">Times come from the attendance QR. Use “Mark present” or “Correct” if someone forgot to scan.</p>`;
+    <p class="muted small">Times come from the fingerprint machine or the attendance QR. Use “Mark present” or “Correct” if someone forgot to punch, and “Leave” to put someone on urgent leave.</p>`;
   animateCounts(body);
   body.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => markAttendance(D.staff.find(p => p.id === b.dataset.mark), t, D)));
   body.querySelectorAll('[data-phone]').forEach(b => b.addEventListener('click', () => phoneForm(D.staff.find(p => p.id === b.dataset.phone))));
+  body.querySelectorAll('[data-lvnow]').forEach(b => b.addEventListener('click', () => leaveForm([D.staff.find(p => p.id === b.dataset.lvnow)], { urgent: true })));
+  body.querySelectorAll('[data-lvsee]').forEach(b => b.addEventListener('click', () => { TEAM.tab = 'leave'; route(true); }));
 }
 
 // WhatsApp links (Pakistani numbers: 03xx -> 923xx)
@@ -321,8 +324,9 @@ function teamLeave(body, D) {
   const line = l => `<span><strong>${name(l.staff_id)}</strong> · ${fmtDay(l.from_date)}${l.to_date !== l.from_date ? ' – ' + fmtDay(l.to_date) : ''}<br>
     <span class="muted small">${leaveDays(l)} day${leaveDays(l) === 1 ? '' : 's'}${l.reason ? ' · ' + esc(l.reason) : ''}${l.status === 'approved' ? (l.paid ? ' · paid' : ' · unpaid') : ''}${l.decision_note ? ' · ' + esc(l.decision_note) : ''}</span></span>`;
   body.innerHTML = `
+    <div class="lv-top"><button class="btn btn-primary" id="lv-add">＋ Put someone on leave</button><span class="muted small">Urgent leave from today, or planned leave. It's approved straight away.</span></div>
     <div class="panel">
-      <div class="panel-head"><h2>Waiting for you${pending.length ? ` (${pending.length})` : ''}</h2><button class="btn btn-ghost sm" id="lv-add">＋ Add leave for someone</button></div>
+      <div class="panel-head"><h2>Waiting for you${pending.length ? ` (${pending.length})` : ''}</h2></div>
       ${pending.length ? `<ul class="hist">${pending.map(l => `<li>${line(l)}<span class="row-end"><button class="btn btn-primary sm" data-lvok="${l.id}">Approve</button><button class="btn btn-ghost sm" data-lvno="${l.id}">Decline</button></span></li>`).join('')}</ul>`
         : '<p class="muted">No leave requests waiting.</p>'}
     </div>
@@ -368,35 +372,49 @@ function teamLeave(body, D) {
     });
   }));
 }
-// Staff request leave; owner/manager can enter leave for someone (approved straight away)
-function leaveForm(forStaff) {
-  const boss = !!forStaff;
-  const body = openModal({ title: boss ? 'Add leave' : 'Request leave', onClose: () => route(true), body: `
+// Staff request leave; owner/manager can put someone on leave (approved straight away, e.g. urgent leave today)
+function leaveForm(forStaff, opts = {}) {
+  const boss = !!forStaff, t = todayISO(), tm = addDaysISO(t, 1);
+  const first = boss ? t : tm;
+  const one = boss && forStaff.length === 1 ? forStaff[0] : null;
+  const body = openModal({ title: boss ? (opts.urgent ? `Urgent leave${one ? ' · ' + esc(one.full_name) : ''}` : 'Put on leave') : 'Request leave', onClose: () => route(true), body: `
     <form id="lv-form" class="form" novalidate>
-      ${boss ? `<label>Staff member<select name="who">${forStaff.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select></label>` : ''}
+      ${boss ? (one ? `<input type="hidden" name="who" value="${one.id}">` : `<label>Staff member<select name="who">${forStaff.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select></label>`) : ''}
+      ${boss ? `<div class="chips lv-quick">${[['t', 'Today'], ['t2', 'Today & tomorrow'], ['tm', 'Tomorrow'], ['w', 'This week']].map(([k, l]) => `<button type="button" class="chip ${k === 't' ? 'on' : ''}" data-lq="${k}">${l}</button>`).join('')}</div>` : ''}
       <div class="grid2">
-        <label>From<input type="date" name="from" value="${addDaysISO(todayISO(), 1)}" ${boss ? '' : `min="${todayISO()}"`}></label>
-        <label>To<input type="date" name="to" value="${addDaysISO(todayISO(), 1)}"></label>
+        <label>From<input type="date" name="from" value="${first}" ${boss ? '' : `min="${t}"`}></label>
+        <label>To<input type="date" name="to" value="${first}"></label>
       </div>
-      <label>Reason<input name="why" placeholder="e.g. family wedding, unwell"></label>
-      ${boss ? '<label class="check"><input type="checkbox" name="paid" checked> Paid leave (no salary cut)</label>'
+      <label>Reason<input name="why" placeholder="e.g. family emergency, unwell" value="${opts.urgent ? 'Urgent leave' : ''}"></label>
+      ${boss ? `<div class="chips lv-why">${['Urgent leave', 'Unwell', 'Family emergency', 'Wedding / event'].map(r => `<button type="button" class="chip" data-lw="${r}">${r}</button>`).join('')}</div>
+        <label class="check"><input type="checkbox" name="paid" checked> Paid leave (no salary cut)</label>
+        <p class="muted small">Approved straight away. They won't be marked absent or late on these days, and no "not checked in" alert is sent.</p>`
         : '<p class="muted small">The administrator or manager will approve or decline it. You\'ll see the answer here.</p>'}
-      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="lv-go">${boss ? 'Add leave' : 'Send request'}</button></div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="lv-go">${boss ? 'Put on leave' : 'Send request'}</button></div>
     </form>` });
   const form = body.querySelector('#lv-form');
-  form.from.addEventListener('change', () => { if (form.to.value < form.from.value) form.to.value = form.from.value; });
+  const chipsOff = () => body.querySelectorAll('[data-lq]').forEach(c => c.classList.remove('on'));
+  form.from.addEventListener('change', () => { chipsOff(); if (form.to.value < form.from.value) form.to.value = form.from.value; });
+  form.to.addEventListener('change', chipsOff);
+  body.querySelectorAll('[data-lq]').forEach(c => c.addEventListener('click', () => {
+    const k = c.dataset.lq, sat = addDaysISO(t, (6 - dowOf(t) + 7) % 7);
+    const [f, to] = { t: [t, t], t2: [t, tm], tm: [tm, tm], w: [t, sat] }[k];
+    form.from.value = f; form.to.value = to; chipsOff(); c.classList.add('on');
+  }));
+  body.querySelectorAll('[data-lw]').forEach(c => c.addEventListener('click', () => { form.why.value = c.dataset.lw; }));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const from = form.from.value, to = form.to.value;
     if (!from || !to) return toast('Pick the dates', 'bad');
     if (to < from) return toast('The last day can’t be before the first', 'bad');
-    if (!boss && from < todayISO()) return toast('Leave can only be requested from today onwards', 'bad');
+    if (!boss && from < t) return toast('Leave can only be requested from today onwards', 'bad');
     const row = { staff_id: boss ? form.who.value : ME.user.id, from_date: from, to_date: to, reason: form.why.value.trim() || null };
     if (boss) { row.status = 'approved'; row.paid = form.paid.checked; }
     await busy(body.querySelector('#lv-go'), 'Saving…', async () => {
       const { error } = await sb.from('staff_leave').insert(row);
       if (error) return toast(errText(error), 'bad');
-      toast(boss ? 'Leave added' : 'Leave request sent', 'good'); closeModal();
+      const who = boss ? (forStaff.find(p => p.id === row.staff_id)?.full_name || 'Staff') : '';
+      toast(boss ? `${who} is on leave ${from === to ? (from === t ? 'today' : fmtDay(from)) : `${fmtDay(from)} – ${fmtDay(to)}`}` : 'Leave request sent', 'good'); closeModal();
     });
   });
 }
