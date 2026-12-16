@@ -1894,3 +1894,6 @@ label.check.inline { display: inline-flex; }
 .lv-top { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: 1rem; }
 .lv-quick, .lv-why { margin: -.2rem 0 .2rem; }
 .lv-why .chip { font-size: .8rem; }
+.hr-train { margin-bottom: 1rem; }
+.hr-train.on { border-color: rgba(255, 230, 0, .45); background: rgba(255, 230, 0, .05); }
+.train-badge { margin-left: .6rem; font-size: .7rem; vertical-align: middle; }

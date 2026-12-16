@@ -32,7 +32,7 @@ async function teamPeople(body) {
         <span class="hr-card-main"><strong>${esc(p.full_name)}</strong>
           <span class="muted small">${roleTxt(p)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}${p.has_login === false || p.role === 'worker' ? ' · no login' : ''}</span>
           <span class="hr-chips">${p.active ? (d ? dayPill(d.s) : '') : `<span class="pill pill-red">${p.role === 'worker' ? 'Left' : 'Access off'}</span>`}
-            ${m && m.late ? `<span class="pill pill-yellow">${m.late} late</span>` : ''}${m && m.absent ? `<span class="pill pill-red">${m.absent} absent</span>` : ''}</span>
+            ${p.training_access && p.active ? '<span class="pill pill-yellow">Training access</span>' : ''}${m && m.late ? `<span class="pill pill-yellow">${m.late} late</span>` : ''}${m && m.absent ? `<span class="pill pill-red">${m.absent} absent</span>` : ''}</span>
           <span class="muted small">This month: ${m ? `${m.present + m.late}/${m.rostered} days` : '—'}</span></span>
       </button>`; }).join('')}</div>`
     : '<div class="empty-big"><strong>No staff yet</strong><span class="muted">Add logins in the Logins tab, or staff without a login with the button above.</span></div>');
@@ -104,6 +104,13 @@ async function staffProfile(body, id) {
         </div>
       </div>
 
+      ${p.role === 'front_desk' && p.active && p.has_login !== false && canManage(p) ? `<section class="panel hr-train ${p.training_access ? 'on' : ''}">
+        <label class="switch" style="margin-top:0"><input type="checkbox" id="hr-train" ${p.training_access ? 'checked' : ''}>
+          <span class="track"></span><span><strong>Training access</strong>${p.training_access ? ' <span class="pill pill-yellow">On</span>' : ''}<br>
+          <span class="muted small">${p.training_access
+            ? `${esc(p.full_name.split(' ')[0])} can use the app outside the ${SECTION_LABEL[p.section]} section's hours (own section only)${p.training_access_at ? `, since ${new Date(p.training_access_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}. It stays on until you switch it off.`
+            : `Switch on to let ${esc(p.full_name.split(' ')[0])} use the app outside the ${SECTION_LABEL[p.section]} section's hours, for training. Own section only. Stays on until you switch it off.`}</span></span></label>
+      </section>` : ''}
       <div class="hr-cols">
         <section class="panel">
           <div class="panel-head"><h2>Personal details</h2>${hrOk ? '<button class="btn btn-ghost sm" id="hr-edit">Edit</button>' : ''}</div>
@@ -195,6 +202,14 @@ async function staffProfile(body, id) {
   body.querySelector('#hr-bio')?.addEventListener('click', () => typeof bioSetId === 'function' && bioSetId(p, () => route(true)));
   body.querySelector('#hr-days')?.addEventListener('click', () => { TEAM.month = ym; monthDetail(p, cur, D); });
   body.querySelector('#hr-leave').addEventListener('click', () => leaveForm([p]));
+  body.querySelector('#hr-train')?.addEventListener('change', async e => {
+    const on = e.target.checked; e.target.disabled = true;
+    const { error } = await sb.rpc('staff_set_training', { p_staff: p.id, p_on: on });
+    e.target.disabled = false;
+    if (error) { e.target.checked = !on; return toast(/staff_set_training|schema cache/i.test(error.message) ? 'Run 047_training_access.sql in Supabase first.' : errText(error), 'bad'); }
+    toast(on ? `Training access on for ${p.full_name}. Their app opens within a minute.` : `Training access off. ${p.full_name}'s app follows the section hours again.`, 'good');
+    route(true);
+  });
   body.querySelector('#hr-edit')?.addEventListener('click', () => hrForm(p, H));
 }
 

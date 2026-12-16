@@ -482,6 +482,32 @@ async function fillME(me) {
   ]);
   ME.gymRow = g.data || {};
   if (!st.error && st.data) { ME.section = st.data.section; ME.closed = st.data.open === false; ME.desk = st.data; }
+  if (me.staff.role === 'front_desk') deskWatch();
+}
+
+// Receptionists: re-check every minute whether their section is open (hours, or training access switched on/off)
+function deskWatch() {
+  clearInterval(deskWatch.t);
+  trainingBadge();
+  deskWatch.t = setInterval(async () => {
+    const { data, error } = await sb.rpc('desk_status').then(r => r, () => ({ error: true }));
+    if (error || !data) return;
+    const wasClosed = ME.closed, wasTraining = !!ME.desk?.training;
+    ME.desk = data; ME.closed = data.open === false;
+    trainingBadge();
+    if (wasClosed !== ME.closed) {
+      if (!ME.closed) { renderNav(ME.role); toast(data.training && !data.hours_open ? 'Training access is on: the app is open' : 'Your section is open', 'good'); }
+      else if (wasTraining && !data.training) toast('Training access was switched off');
+      if ($('modal') && ME.closed) closeModal();
+      currentView = null; route(true);
+    }
+  }, 60000);
+}
+function trainingBadge() {
+  const on = !!(ME.desk?.training && ME.desk?.hours_open === false);
+  let b = $('train-badge');
+  if (!on) { b?.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.id = 'train-badge'; b.className = 'pill pill-yellow train-badge'; b.title = 'The administrator switched on training access: the app is open outside your section hours'; b.textContent = 'Training access'; $('page-title')?.after(b); }
 }
 
 (async function init() {
