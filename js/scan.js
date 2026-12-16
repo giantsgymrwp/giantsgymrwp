@@ -411,11 +411,13 @@ async function openScanQueue() {
 
 // Paper forms attached to a member (shown on the member page)
 async function memberScansHTML(memberId) {
-  const { data } = await sb.from('paper_scans').select('id, image_path, kind, created_at').eq('member_id', memberId).order('created_at', { ascending: false });
+  const { data } = await sb.from('paper_scans').select('id, image_path, kind, created_at, fields, note').eq('member_id', memberId).order('created_at', { ascending: false });
   if (!data?.length) return '';
   const urls = await Promise.all(data.map(s => sb.storage.from(SCAN.bucket).createSignedUrl(s.image_path, 3600).then(r => r.data?.signedUrl || '')));
-  return `<h3 class="sub-h">Paper forms</h3><div class="scan-strip">${data.map((s, i) => urls[i] ? `<a href="${esc(urls[i])}" target="_blank" rel="noopener" class="scan-card">
-    <img src="${esc(urls[i])}" alt="Paper ${s.kind === 'membership_form' ? 'membership form' : 'receipt'}"><span class="small">${s.kind === 'membership_form' ? 'Membership form' : 'Receipt'} · ${fmtDay(String(s.created_at).slice(0, 10))}</span></a>` : '').join('')}</div>`;
+  const label = s => s.kind === 'membership_form' ? 'Membership form'
+    : `${s.note === 'Renewal' ? 'Renewal receipt' : 'Receipt'}${s.fields?.receipt_no?.value ? ' no. ' + esc(s.fields.receipt_no.value) : ''}`;
+  return `<h3 class="sub-h">Paper forms &amp; receipts</h3><div class="scan-strip">${data.map((s, i) => urls[i] ? `<a href="${esc(urls[i])}" target="_blank" rel="noopener" class="scan-card">
+    <img src="${esc(urls[i])}" alt="Paper ${s.kind === 'membership_form' ? 'membership form' : 'receipt'}"><span class="small">${label(s)} · ${fmtDay(String(s.created_at).slice(0, 10))}</span></a>` : '').join('')}</div>`;
 }
 
 

@@ -1882,3 +1882,12 @@ label.check.inline { display: inline-flex; }
 .ok-text { color: #4ade80; font-weight: 700; }
 @keyframes fpPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 230, 0, .25); } 50% { box-shadow: 0 0 0 8px rgba(255, 230, 0, 0); } }
 @media (prefers-reduced-motion: reduce) { .my-att.todo .my-att-ic { animation: none; } }
+
+/* Renew: paper receipt photo */
+.ren-paper { align-items: start; }
+.ren-photo-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin-top: .35rem; }
+.ren-photo-btn { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
+.ren-photo-btn svg { width: 18px; height: 18px; }
+.ren-photo-prev { position: relative; display: inline-block; }
+.ren-photo-prev img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); display: block; }
+.ren-photo-prev .icon-btn { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; }

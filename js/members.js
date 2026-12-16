@@ -833,6 +833,21 @@ async function moveToReceiptDate(memberId, date) {
   const { error } = await sb.rpc('set_receipt_date', { p_member: memberId, p_date: date });
   if (error && !/function|schema cache/i.test(error.message)) console.warn('receipt date', error.message);
 }
+// Photo of the gym's paper receipt, kept with the member (paper-forms bucket, 009_paper_forms.sql)
+async function keepPaperReceipt(mem, file, info = {}) {
+  let blob = file;
+  try { if (typeof prepareImage === 'function') blob = (await prepareImage(file)).blob || file; } catch (_) {}
+  const path = `${ME.gym.id}/${crypto.randomUUID ? crypto.randomUUID() : Date.now()}.jpg`;
+  const up = await sb.storage.from('paper-forms').upload(path, blob, { contentType: 'image/jpeg' });
+  if (up.error) throw new Error(/bucket|not found/i.test(up.error.message) ? 'Photo storage isn’t set up yet (run 009_paper_forms.sql).' : up.error.message);
+  const v = x => ({ value: x == null ? '' : String(x), flag: 'ok' });
+  const { error } = await sb.from('paper_scans').insert({
+    kind: 'receipt', image_path: path, status: 'done', section: mem.section || null, member_id: mem.id, created_by: ME.user.id,
+    note: info.note || 'Renewal', fields: { receipt_no: v(info.paperNo), app_receipt: v(info.appNo), plan: v(info.plan), start: v(info.start), end: v(info.end) },
+  });
+  if (error) { await sb.storage.from('paper-forms').remove([path]).catch(() => {}); throw error; }
+}
+
 async function savePaperNo(memberId, no, notes, date) {
   if (date && date < todayISO()) await moveToReceiptDate(memberId, date);
   const upd = { ...(no ? { paper_receipt_no: no } : {}), ...(date && date !== todayISO() ? { paper_receipt_date: date } : {}) };
@@ -1160,7 +1175,20 @@ async function openRenewal(mem, s) {
         <div class="fees" id="fees"></div>
       </div>
       <h3 class="sub-h">Payment</h3>
-      ${paymentHTML({ discount: true })}` : ''}
+      ${paymentHTML({ discount: true })}
+      <h3 class="sub-h">Paper receipt <span class="muted small">(optional)</span></h3>
+      <div class="grid2 ren-paper">
+        <label>Gym receipt no. <span class="muted small">(on the paper receipt)</span><input name="paper_no" inputmode="numeric" maxlength="20" placeholder="e.g. 1234"></label>
+        <div class="ren-photo">
+          <span class="lbl">Photo of the paper receipt</span>
+          <div class="ren-photo-row">
+            <label class="btn btn-ghost ren-photo-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Take or choose photo</span>
+              <input type="file" name="paper_photo" accept="image/*" capture="environment" hidden></label>
+            <span class="ren-photo-prev" hidden><img alt="Paper receipt"><button type="button" class="icon-btn sm" id="ren-photo-x" aria-label="Remove photo">✕</button></span>
+          </div>
+          <p class="muted small" style="margin:.3rem 0 0">Kept on the member’s page under “Paper forms &amp; receipts”.</p>
+        </div>
+      </div>` : ''}
       <p class="error" id="ren-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
@@ -1169,6 +1197,15 @@ async function openRenewal(mem, s) {
     </form>`);
   const form = body.querySelector('#ren-form');
   if (plans.length) wireFees(form, { admission: 0 });
+  // paper receipt photo: preview, change or remove
+  let paperFile = null;
+  const prev = body.querySelector('.ren-photo-prev'), pbtn = body.querySelector('.ren-photo-btn span');
+  form.paper_photo?.addEventListener('change', () => {
+    const f = form.paper_photo.files?.[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Choose a photo', 'bad'); form.paper_photo.value = ''; return; }
+    paperFile = f; prev.querySelector('img').src = URL.createObjectURL(f); prev.hidden = false; pbtn.textContent = 'Change photo';
+  });
+  body.querySelector('#ren-photo-x')?.addEventListener('click', () => { paperFile = null; form.paper_photo.value = ''; prev.hidden = true; pbtn.textContent = 'Take or choose photo'; });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const err = body.querySelector('#ren-err'); err.hidden = true;
@@ -1186,6 +1223,10 @@ async function openRenewal(mem, s) {
       });
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       await applyRecv(form, data.receipt_no);
+      const paperNo = form.paper_no?.value.trim();
+      if (paperNo) await savePaperNo(mem.id, paperNo, mem.notes, null);
+      if (paperFile) await keepPaperReceipt(mem, paperFile, { paperNo, appNo: data.receipt_no, plan: pl?.name, start: data.start_date || form.start.value, end: data.end_date })
+        .catch(e2 => toast(`Renewed, but the receipt photo wasn’t saved: ${errText(e2)}`, 'bad'));
       await maybeComplete(mem.id);
       showReceipt({ ...data, kind: 'renew', received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
     });
