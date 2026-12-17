@@ -95,6 +95,8 @@ function openModal({ title, body, wide = false, onClose = null }) {
     </div>`;
   wrap._onClose = onClose;
   document.body.appendChild(wrap);
+  // phone back button / back swipe closes the popup instead of leaving the page
+  if (!MODAL_HIST.on) { try { if (!history.state?.ggModal) history.pushState({ ggModal: 1 }, ''); MODAL_HIST.on = true; } catch (_) {} }
   document.body.classList.add('modal-open');
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
   setTimeout(() => wrap.querySelector('input:not([type=hidden]):not([disabled]), select, textarea, button:not([data-close])')?.focus(), 60);
@@ -106,6 +108,19 @@ function setModal(title, body) {
   const b = m.querySelector('#modal-body'); b.innerHTML = body; b.scrollTop = 0;
   return b;
 }
+const MODAL_HIST = { on: false, skip: false };
+// take back the history step the popup added: only when the popup is really gone (not swapped for another)
+// and the button that closed it didn't also move to another screen (then the step just stays behind)
+function dropModalHist() {
+  const h = location.hash;
+  setTimeout(() => {
+    if (!MODAL_HIST.on || $('modal')) return;
+    MODAL_HIST.on = false;
+    if (location.hash !== h) return;
+    MODAL_HIST.skip = true;
+    try { history.back(); } catch (_) { MODAL_HIST.skip = false; }
+  }, 0);
+}
 function closeModal(silent = false) {
   const m = $('modal'); if (!m) return;
   const cb = m._onClose;
@@ -113,8 +128,20 @@ function closeModal(silent = false) {
   document.body.classList.remove('modal-open');
   if (!silent && cb) cb();
   modalReturnFocus?.focus?.();
+  dropModalHist();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal')) closeModal(); });
+addEventListener('popstate', () => {
+  // back while a popup is open: close the popup, stay on the page
+  if (MODAL_HIST.on && $('modal')) { MODAL_HIST.on = false; closeModal(); return; }
+  // our own step back after a popup closed
+  if (MODAL_HIST.skip) { MODAL_HIST.skip = false; return; }
+  MODAL_HIST.on = false;
+  // landed on a leftover popup step with no popup: skip over it
+  if (history.state?.ggModal && !$('modal')) { try { history.back(); } catch (_) {} }
+});
+// moving to another screen from inside a popup: the popup's step is now behind us, don't go back to it
+addEventListener('hashchange', () => { if (!MODAL_HIST.skip) MODAL_HIST.on = false; });
 
 // Busy state for a button while something saves
 async function busy(btn, label, fn) {

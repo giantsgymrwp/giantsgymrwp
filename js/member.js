@@ -125,14 +125,31 @@ async function load() {
 /* ---------------- shell ---------------- */
 function drawTabs() {
   const t = $('mb-tabs'); t.hidden = false;
-  t.innerHTML = TABS.map(([k, l, p]) => `<button data-tab="${k}" aria-current="${MB.tab === k ? 'page' : 'false'}">${ic(p)}<span>${l}</span></button>`).join('');
-  t.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { MB.tab = b.dataset.tab; drawTabs(); draw(); window.scrollTo(0, 0); }));
+  if (!t.querySelector('[data-tab]')) {
+    t.innerHTML = `<span class="mb-tab-ind" aria-hidden="true"></span>` + TABS.map(([k, l, p]) => `<button data-tab="${k}">${ic(p)}<span>${l}</span></button>`).join('');
+    t.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (MB.tab !== b.dataset.tab) go(b.dataset.tab); else window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+    addEventListener('resize', () => placeTabInd(false));
+  }
+  t.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-current', MB.tab === b.dataset.tab ? 'page' : 'false'));
+  placeTabInd(true);
 }
-function draw() {
+function placeTabInd(glide) {
+  const t = $('mb-tabs'), ind = t?.querySelector('.mb-tab-ind'), on = t?.querySelector('[aria-current="page"]');
+  if (!ind || !on) return;
+  ind.classList.toggle('glide', glide && !reduceMotion());
+  ind.style.transform = `translateX(${on.offsetLeft + on.offsetWidth / 2 - 22}px)`;
+}
+// switch tabs from anywhere (nav, quick actions); the new page slides in from the side it lies on
+function go(tab, focusId) {
+  const order = TABS.map(x => x[0]), dir = order.indexOf(tab) >= order.indexOf(MB.tab) ? 1 : -1;
+  MB.tab = tab; drawTabs(); draw(dir); window.scrollTo(0, 0);
+  if (focusId) setTimeout(() => { const el = $(focusId); el?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); el?.focus({ preventScroll: true }); }, 250);
+}
+function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = `
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div></header>
-    <div class="mb-page">${page(D)}</div>`;
+    <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
 }
@@ -143,41 +160,91 @@ function ring(left, total, tone) {
   return `<svg class="mb-ring ${tone}" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${r}" class="trk"/>
     <circle cx="64" cy="64" r="${r}" class="val" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 64 64)"/></svg>`;
 }
+// ---------- small date helpers (device time) ----------
+const isoLocal = d => new Date(d).toLocaleDateString('en-CA');
+const isoAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
+
+// The membership pass: front = days left with one tick per day of the plan; tap to flip to the member QR
+function passHTML(D) {
+  const M = D.membership, m = D.member, left = Number(M.days_left ?? 0), total = Number(M.total_days || 0);
+  const tone = !M.plan ? 'none' : M.status === 'expired' ? 'bad' : M.status === 'expiring_soon' ? 'warn' : 'good';
+  const statusText = { active: 'Active', expiring_soon: 'Ending soon', expired: 'Ended', no_plan: 'No plan yet', pending: 'Awaiting approval' }[M.status] || M.status;
+  const n = total ? Math.min(total, 31) : 0, per = n ? total / n : 1;
+  const usedTicks = total ? Math.round(Math.min(total, Math.max(0, total - Math.max(0, left))) / per) : 0;
+  const big = !M.plan ? '0' : String(Math.abs(left));
+  const label = !M.plan ? 'No plan yet' : left < 0 ? `day${Math.abs(left) === 1 ? '' : 's'} since it ended` : left === 0 ? 'Last day today' : `day${left === 1 ? '' : 's'} left`;
+  const qr = window.GymQR ? GymQR.svg(`GIANTSGYM:${m.code || m.phone || ''}`, 'M') : '';
+  return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}">
+    <div class="pass-card">
+      <div class="pass-face pass-front">
+        <div class="pass-top"><img src="assets/giants-gym-logo.jpg" alt=""><span class="pass-status">${statusText}</span></div>
+        <div class="pass-big"><b data-count="${M.plan ? Math.abs(left) : 0}">${big}</b><span>${label}</span></div>
+        ${n ? `<div class="pass-ticks" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < usedTicks ? 'used' : ''}" style="--i:${i}"></i>`).join('')}</div>` : ''}
+        <div class="pass-foot"><span><b>${esc(M.plan || 'Choose a plan')}</b>${M.plan ? `<small>${left < 0 ? 'Ended' : 'Ends'} ${dayFmt(M.end)}</small>` : '<small>Ask at reception or renew below</small>'}</span>
+          <span class="pass-who"><b>${esc(m.name)}</b><small>${esc(m.code || '')} · ${esc(SECTION_LABEL[m.section] || '')}</small></span></div>
+        <span class="pass-hint" aria-hidden="true">Tap for your QR</span>
+      </div>
+      <div class="pass-face pass-back">
+        <div class="pass-qr">${qr}</div>
+        <div class="pass-back-txt"><b>${esc(m.code || '')}</b><span>Show this at reception</span><small>Tap to turn back</small></div>
+      </div>
+    </div>
+  </section>`;
+}
+function weekHTML(D) {
+  const today = D.member.today || isoLocal(Date.now());
+  const days = Array.from({ length: 7 }, (_, i) => isoAdd(today, i - 6));
+  const went = new Set((D.visits?.recent || []).map(isoLocal));
+  const n = days.filter(d => went.has(d)).length;
+  return `<section class="mb-week" aria-label="Visits in the last 7 days">
+    <div class="mb-week-head"><h2>Last 7 days</h2><span><b>${n}</b> of 7 · ${D.visits?.month ?? 0} this month</span></div>
+    <ol>${days.map(d => `<li class="${went.has(d) ? 'on' : ''} ${d === today ? 'today' : ''}" title="${dayFmt(d)}${went.has(d) ? ': visited' : ''}">
+      <i aria-hidden="true">${went.has(d) ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : ''}</i><span>${new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'narrow' })}</span></li>`).join('')}</ol>
+  </section>`;
+}
+const ACT_IC = {
+  renew: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  videos: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+  weight: '<path d="M5 21h14l-1.5-12h-11z"/><circle cx="12" cy="6" r="2.5"/><path d="m12 13 2-2"/>',
+  clinic: '<path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v1a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="11" r="1.6"/>',
+  receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>',
+};
+function actionsHTML(D) {
+  const waitingRenew = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new');
+  const acts = [
+    !waitingRenew && ['renew', D.membership.plan ? 'Renew' : 'Choose plan'],
+    (D.workout || []).length && ['workout', "Today's workout"],
+    D.plus?.videos !== false && ['videos', 'Exercise videos'],
+    ['weight', 'Log weight'],
+    D.plus?.consult && ['clinic', 'Ask the clinic'],
+    ['receipts', 'Receipts'],
+  ].filter(Boolean);
+  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}"><span class="mb-act-ic">${ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
+}
+
 function homeHTML(D) {
   const M = D.membership, m = D.member, left = M.days_left;
-  const tone = M.status === 'expired' ? 'bad' : M.status === 'expiring_soon' ? 'warn' : 'good';
   const waitingRenew = (D.requests || []).find(r => r.kind === 'renewal' && r.status === 'new');
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
   const slots = (D.gym?.slots || {})[m.section] || [];
-  const lastVisit = (D.visits?.recent || [])[0];
-  const statusText = { active: 'Active', expiring_soon: 'Ending soon', expired: 'Expired', no_plan: 'No plan yet', pending: 'Awaiting approval' }[M.status] || M.status;
+  const hr = new Date().getHours();
   return `
     <div data-install-slot="banner"></div>
-    <h1 class="mb-hello">Assalam-o-Alaikum, ${esc(first(m.name))}</h1>
-    <section class="mb-card mb-member ${tone}">
-      <div class="mb-member-top"><span class="pill ${tone === 'good' ? 'pill-green' : tone === 'warn' ? 'pill-yellow' : 'pill-red'}">${statusText}</span>
-        <span class="muted small">${esc(SECTION_LABEL[m.section] || '')}</span></div>
-      ${M.plan ? `<div class="mb-days">
-          <div class="mb-ring-wrap">${ring(Math.max(0, left), M.total_days, tone)}
-            <div class="mb-ring-txt"><b>${left < 0 ? Math.abs(left) : left}</b><span>${left < 0 ? `day${Math.abs(left) === 1 ? '' : 's'} ago` : `day${left === 1 ? '' : 's'} left`}</span></div></div>
-          <dl class="mb-facts">
-            <div><dt>Plan</dt><dd>${esc(M.plan)}</dd></div>
-            <div><dt>Started</dt><dd>${dayFmt(M.start)}</dd></div>
-            <div><dt>${left < 0 ? 'Ended' : 'Ends'}</dt><dd>${dayFmt(M.end)}</dd></div>
-            <div><dt>Renew by</dt><dd>${dayFmt(M.end)}</dd></div>
-          </dl></div>`
-        : '<p class="muted">You don\'t have a membership plan yet. Choose one below or ask at reception.</p>'}
-      ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? ` · by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
-      ${M.status === 'expired' ? '<p class="mb-alert">Your membership has ended. Renew to keep training.</p>' : M.status === 'expiring_soon' ? `<p class="mb-note">Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}. Renew now so there's no break.</p>` : ''}
-      ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
-        : `<button class="btn btn-primary btn-block" id="mb-renew">${M.plan ? 'Renew membership' : 'Choose a plan'}</button>`}
-    </section>
-    ${lastReply ? `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym · ${{ pt: 'personal training', consult: 'clinic consultation', plus: plusName(D) }[lastReply.kind] || 'renewal'}</span><p>${esc(lastReply.reply)}</p></section>` : ''}
-    <section class="mb-grid">
-      <div class="mb-stat"><b>${D.visits?.month ?? 0}</b><span>visits this month</span></div>
-      <div class="mb-stat"><b>${lastVisit ? new Date(lastVisit).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b><span>last visit</span></div>
-    </section>
-    ${slots.length ? `<section class="mb-card"><h2>Today's timings · ${esc(SECTION_LABEL[m.section] || '')}</h2><p class="mb-slots">${slots.map(([a, b]) => `<span>${t12(a)} – ${t12(b)}</span>`).join('')}</p></section>` : ''}
+    <h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>
+    ${passHTML(D)}
+    ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? `, by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
+    ${M.status === 'expired' ? '<p class="mb-alert">Your membership has ended. Renew to keep training.</p>' : M.status === 'expiring_soon' ? `<p class="mb-note">Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}. Renew now so there's no break.</p>` : ''}
+    ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
+      : M.status === 'expired' || M.status === 'expiring_soon' || !M.plan ? `<button class="btn btn-primary btn-block mb-renew-big" id="mb-renew">${M.plan ? 'Renew membership' : 'Choose a plan'}</button>` : ''}
+    ${actionsHTML(D)}
+    ${lastReply ? `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', consult: 'clinic consultation', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>` : ''}
+    ${weekHTML(D)}
+    ${slots.length ? `<section class="mb-card mb-times"><h2>${hr < 12 ? 'Open today' : 'Timings today'} <span class="muted small">${esc(SECTION_LABEL[m.section] || '')}</span></h2><p class="mb-slots">${slots.map(([a, b]) => {
+        const now = new Date(), cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, open = a <= b ? cur >= a && cur < b : cur >= a || cur < b;
+        return `<span class="${open ? 'open' : ''}">${open ? '<i aria-hidden="true"></i>' : ''}${t12(a)} – ${t12(b)}${open ? '<em>Open now</em>' : ''}</span>`; }).join('')}</p></section>` : ''}
     <section class="mb-card">
       <h2>Personal training</h2>
       ${m.pt ? `<p>You're on personal training${m.trainer ? ` with <b>${esc(m.trainer)}</b>` : ''}.</p><button class="btn btn-ghost btn-block" data-go="training">Open my plan</button>`
@@ -189,9 +256,35 @@ function homeHTML(D) {
 }
 function wireHome(D) {
   wirePlus(D);
+  const pass = $('mb-pass');
+  if (pass) {
+    const flip = () => { MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
+    pass.addEventListener('click', flip);
+    pass.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    // the one entrance moment: count the days up and fill the ticks, first time per visit only
+    if (!MB.passAnim) {
+      MB.passAnim = true;
+      const b = pass.querySelector('[data-count]'), to = Number(b?.dataset.count || 0);
+      if (b && to > 0 && !reduceMotion()) {
+        const t0 = performance.now(), dur = 700;
+        const step = t => { const k = Math.min(1, (t - t0) / dur); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+        b.textContent = '0'; requestAnimationFrame(step);
+      }
+      setTimeout(() => pass.classList.remove('intro'), 1400);
+    }
+  }
+  root().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.act;
+    if (k === 'renew') return renewSheet(D);
+    if (k === 'clinic') return consultSheet(D);
+    MB.tab = { workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts' }[k];
+    if (k === 'workout') MB.sub = 'plan';
+    if (k === 'videos') MB.sub = 'videos';
+    go(MB.tab, k === 'weight' ? 'mb-weight' : null);
+  }));
   $('mb-renew')?.addEventListener('click', () => renewSheet(D));
   $('mb-pt')?.addEventListener('click', () => ptSheet());
-  root().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { MB.tab = b.dataset.go; drawTabs(); draw(); }));
+  root().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
@@ -222,7 +315,7 @@ function wirePlus(D) {
   root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.plusGo;
     if (k === 'consult') return consultSheet(D);
-    MB.tab = 'training'; MB.sub = k === 'videos' ? 'videos' : 'plan'; drawTabs(); draw();
+    MB.sub = k === 'videos' ? 'videos' : 'plan'; go('training');
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
@@ -372,9 +465,7 @@ function planHTML(D) {
       <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
       ${W.precautions ? `<p class="mb-note"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
-      <ol class="mb-ex">${W.items.filter(i => i.day === MB.planDay).map(i => `<li><b>${esc(i.exercise)}</b>
-        <span class="muted small">${[i.sets && `${i.sets} sets`, i.reps && `${i.reps} reps`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`].filter(Boolean).join(' · ')}</span>
-        ${i.notes ? `<span class="small">${esc(i.notes)}</span>` : ''}${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`).join('')}</ol>
+      ${workoutHTML(D, W)}
       ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
       <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p>
     </section>`;
@@ -382,8 +473,72 @@ function planHTML(D) {
   html += diet.map(d => `<section class="mb-card"><h2>${esc(d.title)}</h2><p class="mb-diet" dir="auto">${esc(d.content || '')}</p><p class="muted small">Nutrition plan · ${dayFmt(d.date)}</p></section>`).join('');
   return html;
 }
+// ---------- today's workout: tick off sets, rest timer starts by itself ----------
+const setsOf = i => Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
+const woKey = (D, W) => `gg-m-sets:${D.member.today || isoLocal(Date.now())}:${W.id || W.name}:${MB.planDay}`;
+const woLoad = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (_) { return new Set(); } };
+const woSave = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set])); } catch (_) {} };
+function workoutHTML(D, W) {
+  const items = W.items.filter(i => i.day === MB.planDay), done = woLoad(woKey(D, W));
+  const total = items.reduce((n, i) => n + setsOf(i), 0), got = items.reduce((n, i, x) => n + Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).filter(Boolean).length, 0);
+  const all = total && got === total;
+  return `<div class="mb-wo-prog ${all ? 'all' : ''}" id="mb-wo-prog">
+      <div class="mb-wo-bar"><i style="width:${total ? (got / total * 100).toFixed(1) : 0}%"></i></div>
+      <span><b>${got}</b> of ${total} sets</span>${got ? '<button class="link-btn" id="mb-wo-reset">Start again</button>' : ''}</div>
+    ${all ? `<p class="mb-wo-done">Workout done. Well trained, ${esc(first(D.member.name))}! Log your weight in Progress if you weighed today.</p>` : got ? '' : '<p class="muted small mb-wo-tip">Tap a set when you finish it. The rest timer starts by itself.</p>'}
+    <ol class="mb-ex mb-wo">${items.map((i, x) => {
+      const n = setsOf(i), mine = Array.from({ length: n }, (_, k) => done.has(`${x}-${k}`)), fin = mine.every(Boolean);
+      return `<li class="${fin ? 'fin' : ''}">
+        <div class="ex-head"><b>${esc(i.exercise)}</b><span class="muted small">${[i.sets && `${i.sets} sets`, i.reps && `${i.reps} reps`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`].filter(Boolean).join(' · ')}</span></div>
+        ${i.notes ? `<span class="small ex-note">${esc(i.notes)}</span>` : ''}
+        <div class="ex-sets" role="group" aria-label="Sets of ${esc(i.exercise)}">${mine.map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${x}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
+        ${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`; }).join('')}</ol>`;
+}
+// rest timer: a ring that counts down above the menu; buzzes when it's time for the next set
+const REST = { end: 0, total: 0, t: null };
+function restStart(sec, label) {
+  clearInterval(REST.t);
+  REST.total = sec; REST.end = Date.now() + sec * 1000;
+  let el = $('mb-rest');
+  if (!el) { el = document.createElement('div'); el.id = 'mb-rest'; el.className = 'mb-rest'; el.setAttribute('role', 'timer'); document.body.append(el); }
+  el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="trk"/><circle cx="24" cy="24" r="20" class="val" id="mb-rest-arc" transform="rotate(-90 24 24)"/></svg>
+    <span class="mb-rest-txt"><b id="mb-rest-s">${sec}</b><small>Rest · ${esc(label)}</small></span>
+    <button class="btn btn-ghost sm" id="mb-rest-add">+15s</button><button class="btn btn-ghost sm" id="mb-rest-skip">Skip</button>`;
+  el.classList.remove('ding'); el.hidden = false; requestAnimationFrame(() => el.classList.add('show'));
+  $('mb-rest-add').onclick = () => { REST.end += 15000; REST.total += 15; tick(); };
+  $('mb-rest-skip').onclick = () => restStop();
+  const C = 2 * Math.PI * 20;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((REST.end - Date.now()) / 1000));
+    const s = $('mb-rest-s'), arc = $('mb-rest-arc'); if (!s) return clearInterval(REST.t);
+    s.textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left;
+    arc.setAttribute('stroke-dasharray', `${(C * left / Math.max(1, REST.total)).toFixed(1)} ${C.toFixed(1)}`);
+    if (left <= 0) {
+      clearInterval(REST.t); el.classList.add('ding'); s.textContent = 'Go'; buzz([180, 90, 180]);
+      try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .4); o.start(); o.stop(a.currentTime + .4); } catch (_) {}
+      setTimeout(restStop, 2500);
+    }
+  };
+  tick(); REST.t = setInterval(tick, 250);
+}
+function restStop() { clearInterval(REST.t); const el = $('mb-rest'); if (el) { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 250); } }
+
 function wirePlan() {
   root().querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { MB.planDay = Number(b.dataset.day); draw(); }));
+  const D = MB.data, W = (D.workout || [])[0];
+  if (W) {
+    const key = woKey(D, W);
+    root().querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
+      const done = woLoad(key), id = b.dataset.set, on = !done.has(id);
+      on ? done.add(id) : done.delete(id); woSave(key, done); buzz(on ? 12 : 6);
+      const y = scrollY; draw(); scrollTo(0, y);
+      const nb = root().querySelector(`[data-set="${id}"]`); if (on && nb) { nb.classList.add('pop'); nb.focus({ preventScroll: true }); }
+      const rest = Number(b.dataset.rest);
+      const items = W.items.filter(i => i.day === MB.planDay), allDone = items.every((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean));
+      if (on && rest > 0 && !allDone) restStart(rest, b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
+    }));
+    $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); restStop(); draw(); });
+  }
   $('mb-pt')?.addEventListener('click', () => ptSheet());
 }
 
@@ -471,11 +626,13 @@ function weightChart(rows) {
   const x = i => P + (i * (W - P - 10)) / (pts.length - 1), y = v => 10 + ((hi - v) * (H - 30)) / (hi - lo || 1);
   const line = pts.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(r.weight)).toFixed(1)}`).join('');
   const d0 = ys[0], d1 = ys[ys.length - 1], diff = (d1 - d0).toFixed(1);
-  return `<p class="mb-chart-head"><b>${d1} kg</b> <span class="muted small">${diff > 0 ? '+' : ''}${diff} kg since ${dayFmt(pts[0].date)}</span></p>
+  return `<div class="mb-chart-head"><span class="mb-kg"><b>${d1}</b>kg</span><span class="mb-diff ${diff < 0 ? 'down' : diff > 0 ? 'up' : ''}">${diff > 0 ? '+' : ''}${diff} kg since ${dayFmt(pts[0].date)}</span></div>
+    <p class="mb-chart-tip muted small">Tap a point to see that day.</p>
     <svg class="mb-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight from ${d0} to ${d1} kg">
       <text x="2" y="${y(hi) + 4}" class="ax">${hi}</text><text x="2" y="${y(lo) + 4}" class="ax">${lo}</text>
       <line x1="${P}" x2="${W - 10}" y1="${y(lo)}" y2="${y(lo)}" class="grid"/>
-      <path d="${line}" class="ln"/>${pts.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(r.weight)).toFixed(1)}" r="3" class="pt"/>`).join('')}
+      <path d="${line} L${x(pts.length - 1).toFixed(1)},${y(lo)} L${x(0).toFixed(1)},${y(lo)} Z" class="area"/>
+      <path d="${line}" class="ln"/>${pts.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(r.weight)).toFixed(1)}" r="3.5" class="pt ${i === pts.length - 1 ? 'on' : ''}"/><circle cx="${x(i).toFixed(1)}" cy="${y(Number(r.weight)).toFixed(1)}" r="14" class="hit" data-pt data-w="${r.weight}" data-d="${r.date}" tabindex="0"><title>${r.weight} kg</title></circle>`).join('')}
       <text x="${P}" y="${H - 4}" class="ax">${new Date(pts[0].date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</text>
       <text x="${W - 10}" y="${H - 4}" class="ax" text-anchor="end">${new Date(pts[pts.length - 1].date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</text></svg>`;
 }
@@ -485,8 +642,12 @@ function progressHTML(D) {
     <section class="mb-card">${weightChart(rows)}</section>
     <section class="mb-card"><h2>Log today</h2>
       <form id="mb-log" class="form" novalidate>
-        <div class="grid2"><label>Weight (kg)<input name="weight" type="number" inputmode="decimal" step="0.1" min="20" max="350"></label>
-          <label>Date<input name="date" type="date" value="${D.member.today}" max="${D.member.today}"></label></div>
+        <div class="mb-stepper"><span class="lbl">Weight (kg)</span>
+          <div class="mb-step-row"><button type="button" class="mb-step" data-step="-0.5" aria-label="Minus half a kilo">−</button>
+            <input name="weight" id="mb-weight" type="number" inputmode="decimal" step="0.1" min="20" max="350" value="${(rows.filter(r => r.weight != null).slice(-1)[0] || {}).weight ?? ''}" placeholder="0.0" aria-label="Weight in kilos">
+            <button type="button" class="mb-step" data-step="0.5" aria-label="Plus half a kilo">+</button></div>
+          <span class="muted small">Starts at your last weight. Tap − or + in half kilos, or type it.</span></div>
+        <label>Date<input name="date" type="date" value="${D.member.today}" max="${D.member.today}"></label>
         <details class="mb-more-m"><summary>More measurements (optional)</summary>
           <div class="grid2"><label>Waist (cm)<input name="waist" type="number" inputmode="decimal" step="0.1"></label><label>Chest (cm)<input name="chest" type="number" inputmode="decimal" step="0.1"></label>
             <label>Arms (cm)<input name="arms" type="number" inputmode="decimal" step="0.1"></label><label>Thighs (cm)<input name="thighs" type="number" inputmode="decimal" step="0.1"></label>
@@ -498,6 +659,19 @@ function progressHTML(D) {
       ${rows.slice().reverse().slice(0, 30).map(r => `<tr><td>${dayFmt(r.date)}</td><td class="num">${r.weight ?? '—'}</td><td class="num">${r.waist ?? '—'}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
 }
 function wireProgress() {
+  const w = $('mb-weight');
+  root().querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    const v = Math.max(20, Math.min(350, (Number(w.value) || 0) + Number(b.dataset.step)));
+    w.value = v.toFixed(1); buzz(6); w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump');
+  }));
+  // tap a point on the chart to read it
+  const tip = root().querySelector('.mb-chart-tip');
+  root().querySelectorAll('.mb-chart [data-pt]').forEach(c => c.addEventListener('click', () => {
+    root().querySelectorAll('.mb-chart .pt.on').forEach(x => x.classList.remove('on'));
+    const dot = c.previousElementSibling; dot?.classList.add('on');
+    if (tip) tip.innerHTML = `<b>${c.dataset.w} kg</b> on ${dayFmt(c.dataset.d)}`;
+    buzz(5);
+  }));
   $('mb-log')?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, n = k => f[k].value === '' ? null : Number(f[k].value);
