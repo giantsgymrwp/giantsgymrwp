@@ -1911,3 +1911,5 @@ label.check.inline { display: inline-flex; }
 .mb-plus-ic { font-size: 1.3rem; text-align: center; }
 .mb-locked { text-align: center; }
 .mb-lock { font-size: 2rem; display: block; margin-bottom: .2rem; }
+.key-box { background: var(--surface-2, #1b1b20); border: 1px dashed var(--brand, #ffe600); border-radius: 10px; padding: .8rem; margin: .6rem 0; word-break: break-all; }
+.key-box code { font-size: .9rem; user-select: all; }

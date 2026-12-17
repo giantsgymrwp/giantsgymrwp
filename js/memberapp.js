@@ -110,7 +110,7 @@ VIEWS.requests = {
           ${r.kind === 'plus' ? `<p class="mreq-line"><b>${r.months || 1} month${r.months === 1 ? '' : 's'}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
           ${r.note ? `<p class="mreq-note" dir="auto">“${esc(r.note)}”</p>` : ''}
           ${r.proof_path ? '<button class="btn btn-ghost sm" data-proof>View payment screenshot</button><div class="mreq-proof" hidden></div>' : ''}
-          ${r.reply ? `<p class="small"><span class="muted">Reply:</span> ${esc(r.reply)}</p>` : ''}
+          ${r.reply ? `<p class="small"><span class="muted">Reply${r.kind === 'consult' && r.status !== 'new' && !r.handled_by ? ' from the clinic' : ''}:</span> ${esc(r.reply)}</p>` : ''}
           <div class="btn-row wrap">
             ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}${r.kind === 'plus' && canWrite() ? '<button class="btn btn-primary sm" data-plus>Add Giants Plus</button>' : ''}
               <button class="btn ${['renewal', 'plus'].includes(r.kind) ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`

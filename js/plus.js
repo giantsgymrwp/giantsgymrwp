@@ -33,7 +33,9 @@ async function drawPlusPanel(box) {
     <p class="muted small plus-prices"></p>
     ${paidN ? `<p class="small">${paidN} member${paidN === 1 ? ' has' : 's have'} a paid ${esc(plusName(g))} running.</p>` : ''}
     <div class="btn-row end"><button class="btn btn-primary" id="plus-save">Save</button></div>
-  </form>`;
+  </form>
+  <div class="panel" id="clinic-link"></div>`;
+  drawClinicLink(box.querySelector('#clinic-link'));
   const f = box.querySelector('#plus-form');
   const prices = () => {
     const p = Number(f.price.value || 0);
@@ -107,5 +109,34 @@ function plusSellForm(mem, s, opts = {}) {
       toast(`${data.name} added until ${fmtDay(data.end)}${data.receipt_no ? ` · receipt ${data.receipt_no}` : ''}`, 'good');
       closeModal(); opts.done ? opts.done() : (typeof openMember === 'function' && openMember(mem.id));
     });
+  });
+}
+
+// ---------- Clinic app link (049_clinic_link.sql): consultation requests go to Dr Rasheed Wellness Clinic's app ----------
+async function drawClinicLink(box) {
+  const { data: st, error } = await sb.rpc('clinic_link_status');
+  const owner = ME.role === 'owner';
+  if (error) { box.innerHTML = `<h2>Clinic app link</h2><p class="hint">Run <b>049_clinic_link.sql</b> in Supabase to send consultation requests to the clinic app.</p>`; return; }
+  const seen = st?.last_seen ? new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+  box.innerHTML = `<h2>Clinic app link</h2>
+    <p class="muted small">Members' <b>Clinic consultation</b> requests also appear in the clinic app (Dr Rasheed Wellness Clinic → <b>Gym clients</b>), with their age, membership, latest weight and health notes. Replies from the clinic reach the member's app.</p>
+    ${st?.linked ? `<p class="small"><span class="bio-ok">● Linked</span> · key ending <b>${esc(st.hint || '')}</b> · ${seen ? `clinic app last checked ${seen}` : '<span class="muted">the clinic app hasn\'t connected yet</span>'}</p>` : '<p class="small muted">Not linked yet.</p>'}
+    ${owner ? `<div class="btn-row wrap"><button class="btn ${st?.linked ? 'btn-ghost' : 'btn-primary'}" id="cl-new">${st?.linked ? 'Make a new key' : 'Link the clinic app'}</button>${st?.linked ? '<button class="btn btn-ghost danger" id="cl-off">Unlink</button>' : ''}</div>` : '<p class="muted small">Only the administrator can link or unlink the clinic app.</p>'}`;
+  box.querySelector('#cl-new')?.addEventListener('click', async e => {
+    if (st?.linked && !confirmInline(e.currentTarget, 'The old key stops working. Continue?')) return;
+    const { data: k, error: e2 } = await sb.rpc('clinic_link_new');
+    if (e2) return toast(errText(e2), 'bad');
+    const body = openModal({ title: 'Clinic app link key', body: `
+      <p>Copy this key and paste it in the <b>clinic app → Settings → Giants Gym link</b>. It's shown only once.</p>
+      <div class="key-box"><code id="cl-key">${esc(k)}</code></div>
+      <div class="btn-row end"><button class="btn btn-ghost" id="cl-copy">Copy</button><button class="btn btn-primary" data-close>Done</button></div>` });
+    body.querySelector('#cl-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(k); toast('Copied', 'good'); } catch (_) { toast('Select the key and copy it', 'bad'); } });
+    drawClinicLink(box);
+  });
+  box.querySelector('#cl-off')?.addEventListener('click', async e => {
+    if (!confirmInline(e.currentTarget, 'Unlink?')) return;
+    const { error: e2 } = await sb.rpc('clinic_link_off');
+    if (e2) return toast(errText(e2), 'bad');
+    toast('Clinic app unlinked'); drawClinicLink(box);
   });
 }
