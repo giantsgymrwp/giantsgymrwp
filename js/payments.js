@@ -2,7 +2,7 @@
 // cancelled receipts, other income, expenses and the monthly statement.
 const PAY = { tab: 'today', period: 'today', from: null, to: null, method: '', sec: '', staff: '', q: '', onlineShow: 'todo', setupNeeded: false };
 
-const SALE_KINDS = { personal_training: 'Personal training', supplement: 'Supplements / shakes', day_pass: 'Day pass', locker: 'Locker', merchandise: 'Gym merchandise', other: 'Other' };
+const SALE_KINDS = { personal_training: 'Personal training', supplement: 'Supplements / shakes', day_pass: 'Day pass', locker: 'Locker', merchandise: 'Gym merchandise', other: 'Other', member_plus: 'Giants Plus' };
 const EXP_CATS = { rent: 'Rent', electricity: 'Electricity', gas: 'Gas', water: 'Water', internet: 'Internet / phone', equipment: 'Equipment', repairs: 'Repairs',
   cleaning: 'Cleaning', supplies: 'Desk supplies', stock: 'Stock for sale', marketing: 'Marketing', staff_food: 'Staff tea / food', other: 'Other' };
 const PAY_NOTE = { Registration: 'Registration', Renewal: 'Renewal', 'Balance payment': 'Balance' };
@@ -446,7 +446,7 @@ async function payIncome(body) {
       <section class="panel">
         <h2>Add other income</h2>
         <form id="inc-form" class="form" novalidate autocomplete="off">
-          <div class="chips tight" role="radiogroup" aria-label="Type">${Object.entries(SALE_KINDS).map(([k, l], i) => `<label class="chip"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}>${l}</label>`).join('')}</div>
+          <div class="chips tight" role="radiogroup" aria-label="Type">${Object.entries(SALE_KINDS).filter(([k]) => k !== 'member_plus').map(([k, l], i) => `<label class="chip"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}>${l}</label>`).join('')}</div>
           <label>Details <span class="muted small">(who / what)</span><input name="desc" maxlength="120" placeholder="e.g. PT with Coach Ali · Usman Tariq, 12 sessions"></label>
           <div class="grid2">
             <label>Amount *<input name="amount" type="number" min="1" step="1" inputmode="numeric"></label>

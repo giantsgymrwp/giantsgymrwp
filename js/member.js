@@ -172,7 +172,7 @@ function homeHTML(D) {
       ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
         : `<button class="btn btn-primary btn-block" id="mb-renew">${M.plan ? 'Renew membership' : 'Choose a plan'}</button>`}
     </section>
-    ${lastReply ? `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym · ${lastReply.kind === 'pt' ? 'personal training' : 'renewal'}</span><p>${esc(lastReply.reply)}</p></section>` : ''}
+    ${lastReply ? `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym · ${{ pt: 'personal training', consult: 'clinic consultation', plus: plusName(D) }[lastReply.kind] || 'renewal'}</span><p>${esc(lastReply.reply)}</p></section>` : ''}
     <section class="mb-grid">
       <div class="mb-stat"><b>${D.visits?.month ?? 0}</b><span>visits this month</span></div>
       <div class="mb-stat"><b>${lastVisit ? new Date(lastVisit).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b><span>last visit</span></div>
@@ -184,12 +184,103 @@ function homeHTML(D) {
         : (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The trainer will contact you.</p>'
         : '<p class="muted">A trainer designs a plan for your goal, checked by our medical supervisor.</p><button class="btn btn-ghost btn-block" id="mb-pt">Ask for personal training</button>'}
     </section>
+    ${plusCardHTML(D)}
     ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}`;
 }
 function wireHome(D) {
+  wirePlus(D);
   $('mb-renew')?.addEventListener('click', () => renewSheet(D));
   $('mb-pt')?.addEventListener('click', () => ptSheet());
   root().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { MB.tab = b.dataset.go; drawTabs(); draw(); }));
+}
+
+/* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
+const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, in English & اردو'], workout: ['📋', 'Workout plan', 'Your plan from the trainer, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice from our clinic'] };
+const plusName = D => D?.plus?.name || 'Giants Plus';
+const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
+const plusWaiting = D => (D.requests || []).some(r => r.kind === 'plus' && r.status === 'new');
+function plusCardHTML(D) {
+  const p = D.plus; if (!p) return '';
+  const items = Object.keys(PLUS_ITEMS).filter(k => p[k]); if (!items.length) return '';
+  const list = `<ul class="mb-plus-list">${items.map(k => `<li><span class="mb-plus-ic">${PLUS_ITEMS[k][0]}</span><span><b>${PLUS_ITEMS[k][1]}</b><span class="muted small">${PLUS_ITEMS[k][2]}</span></span>
+    ${p.on ? `<button class="btn btn-ghost sm" data-plus-go="${k}">${k === 'consult' ? 'Ask' : 'Open'}</button>` : ''}</li>`).join('')}</ul>`;
+  if (p.on) return `<section class="mb-card mb-plus on"><div class="mb-plus-head"><h2>${esc(p.name)}</h2>
+      <span class="pill ${p.paid_until ? 'pill-green' : 'pill-yellow'}">${p.paid_until ? 'Active' : 'Free for now 🎁'}</span></div>
+    <p class="muted small">${p.paid_until ? `Active until ${dayFmt(p.paid_until)}.` : `Our launch gift to you${p.free_until ? `, free until ${dayFmt(p.free_until)}` : ''}. Enjoy!`}</p>${list}</section>`;
+  return `<section class="mb-card mb-plus"><div class="mb-plus-head"><h2>${esc(p.name)}</h2>${Number(p.price) ? `<span class="pill">${money(p.price)} / month</span>` : ''}</div>
+    <p class="muted small">${p.last_until ? `Your ${esc(p.name)} ended on ${dayFmt(p.last_until)}.` : 'Get more from your membership:'}</p>${list}
+    ${plusWaiting(D) ? `<p class="mb-note">✓ Request sent. Reception will confirm your ${esc(p.name)}.</p>` : `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(p.name)}</button>`}</section>`;
+}
+function lockedHTML(D, k) {
+  const p = D.plus || {};
+  return `<section class="mb-card mb-locked"><span class="mb-lock">🔒</span><h2>${PLUS_ITEMS[k][1]}</h2>
+    <p class="muted">${PLUS_ITEMS[k][1]} ${k === 'videos' ? 'are' : 'is'} part of <b>${esc(plusName(D))}</b>${Number(p.price) ? ` (${money(p.price)} a month)` : ''}.</p>
+    ${plusWaiting(D) ? '<p class="mb-note">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>`}</section>`;
+}
+function wirePlus(D) {
+  root().querySelectorAll('[data-plus-get]').forEach(b => b.addEventListener('click', () => plusSheet(D)));
+  root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.plusGo;
+    if (k === 'consult') return consultSheet(D);
+    MB.tab = 'training'; MB.sub = k === 'videos' ? 'videos' : 'plan'; drawTabs(); draw();
+  }));
+  root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
+}
+function plusSheet(D) {
+  const p = D.plus || {}, price = Number(p.price || 0);
+  const body = openModal({ title: `Get ${esc(plusName(D))}`, body: `
+    <form id="mb-plf" class="form" novalidate>
+      <ul class="mb-plus-list small">${Object.keys(PLUS_ITEMS).filter(k => p[k]).map(k => `<li><span class="mb-plus-ic">${PLUS_ITEMS[k][0]}</span><span><b>${PLUS_ITEMS[k][1]}</b></span></li>`).join('')}</ul>
+      <span class="lbl">How long?</span>
+      <div class="mb-plans">${[1, 3, 6, 12].map((m, i) => `<label class="plan-card"><input type="radio" name="months" value="${m}" ${i === 0 ? 'checked' : ''}>
+        <span><b>${m} month${m === 1 ? '' : 's'}</b></span><b class="num">${money(price * m)}</b></label>`).join('')}</div>
+      <span class="lbl">How will you pay?</span>
+      <div class="seg mb-seg">${[['cash', 'Cash at desk'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <div id="mb-pl-online" hidden>
+        <label>Transaction ID <span class="muted small">(optional)</span><input name="txn" maxlength="60"></label>
+        <label>Payment screenshot<input type="file" name="proof" accept="image/*,application/pdf"></label>
+        <p class="muted small">Ask reception for the gym's account number before you send money.</p>
+      </div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="mb-pl-go">Send request</button></div>
+    </form>` });
+  const f = body.querySelector('#mb-plf');
+  const sync = () => { $('mb-pl-online').hidden = f.method.value === 'cash'; };
+  f.addEventListener('input', sync); sync();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    await busy($('mb-pl-go'), 'Sending…', async () => {
+      let proof = null;
+      const file = f.method.value !== 'cash' ? f.proof.files[0] : null;
+      if (file) { try { proof = await uploadProof(file); } catch (err) { return toast('Couldn\'t upload the screenshot: ' + err.message, 'bad'); } }
+      const { error } = await sb.rpc('member_request', { p_kind: 'plus', p_months: Number(f.months.value), p_method: f.method.value, p_txn: f.txn.value || null, p_proof: proof });
+      if (error) return toast(errText(error), 'bad');
+      closeModal(); toast('Sent. Reception will confirm it.', 'good'); load();
+    });
+  });
+}
+function consultSheet(D) {
+  if (plusLocked(D, 'consult')) return plusSheet(D);
+  if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
+  const body = openModal({ title: 'Clinic consultation', body: `
+    <form id="mb-cf" class="form" novalidate>
+      <p class="muted small" style="margin-top:0">Our clinic (Dr Rasheed Wellness Clinic) will contact you to arrange it.</p>
+      <span class="lbl">About</span>
+      <div class="seg mb-seg">${[['Nutrition', 'Nutrition'], ['Training advice', 'Training'], ['Pain or injury', 'Pain / injury'], ['Other', 'Other']].map(([v, l], i) => `<label><input type="radio" name="topic" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <label>What would you like advice on?<textarea name="note" rows="3" maxlength="400" dir="auto" placeholder="e.g. Diet for fat loss, I train 4 days a week"></textarea></label>
+      <label>Best time to call <span class="muted small">(optional)</span><input name="when" maxlength="60" placeholder="e.g. after 6 pm"></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="mb-cf-go">Send</button></div>
+    </form>` });
+  body.querySelector('#mb-cf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, msg = f.note.value.trim();
+    if (msg.length < 3) return toast('Tell us briefly what you\'d like advice on', 'bad');
+    await busy($('mb-cf-go'), 'Sending…', async () => {
+      const note = `${f.topic.value}: ${msg}${f.when.value.trim() ? ` (best time: ${f.when.value.trim()})` : ''}`;
+      const { error } = await sb.rpc('member_request', { p_kind: 'consult', p_note: note });
+      if (error) return toast(errText(error), 'bad');
+      closeModal(); toast('Sent. The clinic will contact you.', 'good'); load();
+    });
+  });
 }
 
 /* ---------------- renew ---------------- */
@@ -265,6 +356,7 @@ function ptSheet() {
 
 /* ---------------- my plan ---------------- */
 function planHTML(D) {
+  if (D.workout_locked) return lockedHTML(D, 'workout') + ((D.diet || []).length ? planHTML({ ...D, workout_locked: false }) : '');
   const W = (D.workout || [])[0], diet = D.diet || [];
   if (!W && !diet.length) return `<section class="mb-card"><p>${D.member.pt
     ? 'Your trainer is preparing your plan. It appears here once our medical supervisor has approved it.'
@@ -331,6 +423,7 @@ function trainingHTML(D) {
     ${MB.sub === 'plan' ? planHTML(D) : videosHTML()}`;
 }
 function videosHTML() {
+  if (plusLocked(MB.data, 'videos')) return lockedHTML(MB.data, 'videos');
   if (MB.videos === null) return '<section class="mb-card"><p class="muted">Loading videos…</p></section>';
   if (MB.vErr) return `<section class="mb-card"><p class="muted">${MB.vErr === 'soon' ? 'Exercise videos are coming soon.' : esc(MB.vErr)}</p></section>`;
   if (!MB.videos.length) return '<section class="mb-card"><p class="muted">No videos yet. Your trainers will add exercise videos here.</p></section>';
@@ -359,6 +452,7 @@ async function playVideo(id) {
   openModal({ title: esc(v.title), wide: true, body: `<video class="mv-video" src="${esc(data.signedUrl)}" controls autoplay playsinline ${v.thumb ? `poster="${esc(v.thumb)}"` : ''}></video>${notes}` });
 }
 function wireTraining(D) {
+  wirePlus(D);
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
   if (MB.sub === 'plan') wirePlan(D);
   root().querySelectorAll('[data-vlang]').forEach(b => b.addEventListener('click', () => { MB.vlang = b.dataset.vlang; try { localStorage.setItem('gg-m-vlang', MB.vlang); } catch (_) {} draw(); }));
@@ -366,7 +460,7 @@ function wireTraining(D) {
   root().querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => playVideo(b.dataset.vplay)));
   const q = $('mb-vq');
   if (q) q.addEventListener('input', debounce(() => { MB.vq = q.value; const pos = q.selectionStart; draw(); const n = $('mb-vq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 300));
-  if (MB.videos === null) loadVideos().then(() => { if (MB.tab === 'training') draw(); });
+  if (MB.videos === null && !plusLocked(D, 'videos')) loadVideos().then(() => { if (MB.tab === 'training') draw(); });
 }
 
 /* ---------------- progress ---------------- */
@@ -453,6 +547,10 @@ function moreHTML(D) {
     <section class="mb-card"><h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p></section>
+    ${D.plus?.consult ? `<section class="mb-card"><h2>Clinic consultation</h2>
+      <p class="muted small">Nutrition and training advice from Dr Rasheed Wellness Clinic.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
+      ${(D.requests || []).some(r => r.kind === 'consult' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The clinic will contact you.</p>'
+        : plusLocked(D, 'consult') ? `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>` : '<button class="btn btn-primary btn-block" data-consult>Ask for a consultation</button>'}</section>` : ''}
     <section class="mb-card"><h2>Feedback or complaint</h2>
       <form id="mb-fb" class="form" novalidate>
         <div class="seg mb-seg">${[['feedback', 'Feedback'], ['complaint', 'Complaint'], ['suggestion', 'Idea']].map(([v, l], i) => `<label><input type="radio" name="kind" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
@@ -472,6 +570,7 @@ function moreHTML(D) {
       <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button><button class="btn btn-ghost sm" id="mb-out">Sign out</button></div></section>`;
 }
 function wireMore() {
+  wirePlus(MB.data);
   $('mb-out').addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; drawLogin(); });
   $('mb-fb').addEventListener('submit', async e => {
     e.preventDefault();

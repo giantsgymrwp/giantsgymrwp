@@ -99,23 +99,26 @@ VIEWS.requests = {
         .map(([k, l, c]) => `<button class="chip ${MAPP.show === k ? 'on' : ''}" data-ms="${k}">${l} <b>${c}</b></button>`).join('')}</div>
       ${list.length ? `<div class="mreq-list">${list.map(r => {
         const m = M[r.member_id] || {};
+        const KIND = { pt: ['Personal training', 'pill-blue'], renewal: ['Renewal', 'pill-yellow'], consult: ['Clinic consultation', 'pill-green'], plus: ['Giants Plus', 'pill-yellow'] }[r.kind] || [r.kind, ''];
+        const about = { pt: 'personal training', renewal: 'renewal', consult: 'consultation', plus: 'Giants Plus' }[r.kind] || 'request';
         return `<article class="mreq-card ${r.status}" data-mr="${r.id}">
-          <div class="mreq-top"><span class="pill ${r.kind === 'pt' ? 'pill-blue' : 'pill-yellow'}">${r.kind === 'pt' ? 'Personal training' : 'Renewal'}</span>
+          <div class="mreq-top"><span class="pill ${KIND[1]}">${KIND[0]}</span>
             ${r.status !== 'new' ? `<span class="pill ${r.status === 'done' ? 'pill-green' : 'pill-red'}">${r.status === 'done' ? 'Done' : 'Declined'}</span>` : ''}
             <span class="muted small">${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
           <h3><button class="linkish" data-open="${r.member_id}">${esc(m.full_name || 'Member')}</button> <span class="muted small">${esc(m.member_code || '')}</span></h3>
           ${r.kind === 'renewal' ? `<p class="mreq-line"><b>${esc(P[r.plan_id] || 'Plan')}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
+          ${r.kind === 'plus' ? `<p class="mreq-line"><b>${r.months || 1} month${r.months === 1 ? '' : 's'}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
           ${r.note ? `<p class="mreq-note" dir="auto">“${esc(r.note)}”</p>` : ''}
           ${r.proof_path ? '<button class="btn btn-ghost sm" data-proof>View payment screenshot</button><div class="mreq-proof" hidden></div>' : ''}
           ${r.reply ? `<p class="small"><span class="muted">Reply:</span> ${esc(r.reply)}</p>` : ''}
           <div class="btn-row wrap">
-            ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}
-              <button class="btn ${r.kind === 'renewal' ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
+            ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}${r.kind === 'plus' && canWrite() ? '<button class="btn btn-primary sm" data-plus>Add Giants Plus</button>' : ''}
+              <button class="btn ${['renewal', 'plus'].includes(r.kind) ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
               : '<button class="btn btn-ghost sm" data-reopen>Re-open</button>'}
-            ${waTo(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waTo(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${r.kind === 'pt' ? 'personal training' : 'renewal'} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+            ${waTo(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waTo(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${about} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           </div>
         </article>`; }).join('')}</div>`
-      : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No requests yet'}</strong><span class="muted">When members ask to renew or for personal training from their app, the requests appear here.</span></div>`}`;
+      : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No requests yet'}</strong><span class="muted">When members ask to renew, for personal training, for Giants Plus or for a clinic consultation from their app, the requests appear here.</span></div>`}`;
     el.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { MAPP.show = b.dataset.ms; route(true); }));
     el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.open)));
     el.querySelectorAll('[data-mr]').forEach(c => {
@@ -125,12 +128,17 @@ VIEWS.requests = {
         if (error) return toast(errText(error), 'bad');
         toast(status === 'done' ? 'Marked done' : status === 'declined' ? 'Declined' : 'Re-opened'); route(true); mreqBadge();
       };
-      c.querySelector('[data-done]')?.addEventListener('click', () => set('done', r.kind === 'renewal' ? 'Renewed. Thank you!' : 'We will contact you about personal training.'));
+      c.querySelector('[data-done]')?.addEventListener('click', () => set('done', { renewal: 'Renewed. Thank you!', plus: 'Giants Plus added. Enjoy!', consult: 'We will contact you for your consultation.' }[r.kind] || 'We will contact you about personal training.'));
       c.querySelector('[data-reopen]')?.addEventListener('click', () => set('new'));
       c.querySelector('[data-decline]')?.addEventListener('click', () => {
         const b = openModal({ title: 'Decline request', body: `<form class="form" id="mr-dec"><label>Reason the member will see<input name="why" maxlength="300" placeholder="e.g. Payment not received yet. Please pay at the desk."></label>
           <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Decline</button></div></form>` });
         b.querySelector('#mr-dec').addEventListener('submit', e => { e.preventDefault(); closeModal(); set('declined', e.target.why.value.trim()); });
+      });
+      c.querySelector('[data-plus]')?.addEventListener('click', async () => {
+        const [{ data: mem }, { data: st, error: e2 }] = await Promise.all([sb.from('members').select('*').eq('id', r.member_id).single(), sb.rpc('plus_state', { p_member: r.member_id })]);
+        if (!mem || e2) return toast(e2 ? errText(e2) : 'Member not found', 'bad');
+        plusSellForm(mem, st, { months: r.months || 1, amount: r.amount, method: r.method, txn: r.txn_ref, requestId: r.id, done: () => { route(true); mreqBadge(); } });
       });
       c.querySelector('[data-renew]')?.addEventListener('click', async () => {
         const [{ data: mem }, { data: s }] = await Promise.all([
