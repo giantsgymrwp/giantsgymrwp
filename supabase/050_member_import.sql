@@ -4,7 +4,9 @@
 --     plan, start / end (expiry) date, fee still owed, notes, emergency contact.
 --   • The app first checks every row without saving anything (preview), then imports.
 --   • Their current plan is recorded as "imported": it is NOT counted as income today; only a fee
---     still owed shows as due. Rows whose phone already belongs to a member are skipped.
+--     still owed shows as due. Rows whose name AND phone already belong to a member are skipped;
+--     a shared phone with a different name (brothers, friends) is imported with a note.
+--   • Paper receipt number (R.No) is kept as the member's gym receipt no.
 --   • Old card numbers can be kept; new members continue numbering after the highest one.
 -- Run after 044. Safe to run more than once.
 
@@ -37,9 +39,14 @@ begin
         if v_phone ~ '^3\d{9}$' then v_phone := '0' || v_phone; end if;                 -- Excel drops the leading 0
         if v_phone ~ '^923\d{9}$' then v_phone := '0' || substr(v_phone, 3); end if;
         if v_phone is not null and length(regexp_replace(v_phone, '\D', '', 'g')) < 10 then warn := array_append(warn, format('Phone %s looks short', v_phone)::text); end if;
-        -- already a member with this phone (or earlier in this sheet)? skip it
+        -- same name AND same phone already in the app (or earlier in this sheet)? skip it.
+        -- Brothers or friends often share one phone: a different name is imported, with a note.
         select full_name into v_dup from members where gym_id = g.id and active and v_phone is not null
-           and right(regexp_replace(phone, '\D', '', 'g'), 10) = right(regexp_replace(v_phone, '\D', '', 'g'), 10) limit 1;
+           and right(regexp_replace(phone, '\D', '', 'g'), 10) = right(regexp_replace(v_phone, '\D', '', 'g'), 10)
+         order by (lower(regexp_replace(full_name, '\W', '', 'g')) = lower(regexp_replace(v_name, '\W', '', 'g'))) desc limit 1;
+        if v_dup is not null and lower(regexp_replace(v_dup, '\W', '', 'g')) <> lower(regexp_replace(v_name, '\W', '', 'g')) then
+          warn := array_append(warn, format('Same phone as %s', v_dup)::text); v_dup := null;
+        end if;
         if v_dup is not null then
           skipped := skipped + 1;
           res := res || jsonb_build_object('row', i, 'status', 'skip', 'name', v_name, 'note', format('Already a member: %s (same phone)', v_dup));
@@ -114,6 +121,10 @@ begin
                 nullif(trim(coalesce(r->>'emergency_name', '')), ''), nullif(regexp_replace(coalesce(r->>'emergency_phone', ''), '[^0-9+]', '', 'g'), ''),
                 'approved', false)
         returning id, member_code into v_id, v_code;
+        -- the gym's paper receipt number (R.No) and its date
+        if nullif(trim(coalesce(r->>'receipt', '')), '') is not null then
+          update members set paper_receipt_no = trim(r->>'receipt'), paper_receipt_date = coalesce(v_start, v_join, v_today) where id = v_id;
+        end if;
         if v_plan.id is not null then
           insert into subscriptions (gym_id, member_id, plan_id, start_date, end_date, price, admission_fee, discount, created_by, imported)
           values (g.id, v_id, v_plan.id, v_start, v_end, v_due, 0, 0, auth.uid(), true);

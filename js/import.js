@@ -12,6 +12,7 @@ const IMP_COLS = {
   start: ['start', 'startdate', 'from', 'fromdate', 'feedate', 'paiddate', 'lastpaid', 'lastpaiddate', 'lastfeedate', 'paymentdate'],
   end: ['end', 'enddate', 'to', 'todate', 'expiry', 'expirydate', 'expires', 'validtill', 'validupto', 'validuntil', 'renewaldate', 'nextrenewal', 'duedate', 'nextfeedate', 'nextdue'],
   due: ['feeowed', 'due', 'dues', 'balance', 'remaining', 'pending', 'feedue', 'amountdue', 'arrears', 'balancefee', 'remainingfee'],
+  receipt: ['receiptno', 'receiptnumber', 'rno', 'receipt', 'recno', 'slipno', 'paperreceiptno', 'gymreceiptno'],
   code: ['memberno', 'membernumber', 'memberid', 'membercode', 'cardno', 'cardnumber', 'card', 'code', 'regno', 'registrationno', 'id'],
   joined: ['joined', 'joiningdate', 'joindate', 'admissiondate', 'dateofjoining', 'registrationdate', 'regdate', 'dateofadmission'],
   dob: ['dob', 'dateofbirth', 'birthdate', 'birthday'],
@@ -19,7 +20,7 @@ const IMP_COLS = {
   emergency_phone: ['emergencyphone', 'emergencyno', 'emergencynumber', 'emergencycontactphone'],
   notes: ['notes', 'note', 'remarks', 'remark', 'comment', 'comments'],
 };
-const IMP_LABEL = { name: 'Name', phone: 'Phone', gender: 'Gender', section: 'Section', plan: 'Plan', start: 'Start date', end: 'End date', due: 'Fee owed', code: 'Member no', joined: 'Joining date', dob: 'Date of birth', emergency_name: 'Emergency contact', emergency_phone: 'Emergency phone', notes: 'Notes' };
+const IMP_LABEL = { name: 'Name', phone: 'Phone', gender: 'Gender', section: 'Section', plan: 'Plan', start: 'Start date', end: 'End date', due: 'Fee owed', code: 'Member no', receipt: 'Receipt no', joined: 'Joining date', dob: 'Date of birth', emergency_name: 'Emergency contact', emergency_phone: 'Emergency phone', notes: 'Notes' };
 const IMP_DATES = ['start', 'end', 'joined', 'dob'];
 const impKey = h => String(h || '').toLowerCase().replace(/[^a-z]/g, '');
 
