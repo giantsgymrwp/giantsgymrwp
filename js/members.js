@@ -213,7 +213,7 @@ function rcHeadHTML() {
 }
 function lastRcText(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
-  const parts = [g ? `Gym ${esc(g)}` : '', a ? `Rcpt ${a.receipt_no}` : ''];
+  const parts = [g ? `Gym No. ${esc(g)}` : '', a ? `App No. ${a.receipt_no}` : ''];
   if (rcAppFirst()) parts.reverse();
   return parts.filter(Boolean).join(' · ');
 }
@@ -221,7 +221,7 @@ function lastRcCell(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
   if (!a && !g) return '<span class="muted">—</span>';
   const day = a ? `<span class="muted small">${new Date(a.paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : '';
-  const gymL = g ? `Gym ${esc(g)}` : '', appL = a ? `App No. ${a.receipt_no}` : '';
+  const gymL = g ? `Gym No. ${esc(g)}` : '', appL = a ? `App No. ${a.receipt_no}` : '';
   const [top, bottom] = rcAppFirst() ? [appL, gymL] : [gymL, appL];
   const lines = [];
   if (top) lines.push(`<b>${top}</b>`);
@@ -232,11 +232,13 @@ function lastRcCell(r) {
 
 // Search box: receipt no. typed as 2818, "R 2818", "rcpt 2818" or "no. 2818"
 const rcQuery = q => { const t = rcStrip(q); return /^[a-z]*-?\d/i.test(t) ? t : q.trim().toLowerCase(); };
-const rcStrip = q => q.replace(/^\s*(?:(?:receipt|rcpt|rec|r)\.?\s*(?:no\.?|#)?|no\.?|#)\s*[-:#]?\s*/i, '').trim().toLowerCase();
+const rcStrip = q => q.replace(/^\s*(?:(?:app|gym)\s*)?(?:(?:receipt|rcpt|rec|r)\.?\s*(?:no\.?|#)?|no\.?|#)?\s*[-:#]?\s*/i, '').trim().toLowerCase();
 function rcMatch(r, q) {
   const n = rcQuery(q); if (!n) return false;
+  const only = /^\s*app/i.test(q) ? 'app' : /^\s*gym/i.test(q) ? 'gym' : '';
   const paper = (MEM.extra?.[r.member_id]?.paper_receipt_no || '').toLowerCase().trim();
-  if (paper && paper === n) return true;
+  if (paper && paper === n) return only !== 'app';
+  if (only === 'gym') return false;
   if (/^\d+$/.test(n) && String(MEM.lastRc?.[r.member_id]?.receipt_no ?? '') === n) return true;
   return !!MEM.qRcIds?.has(r.member_id) && MEM.qRcFor === n;
 }
