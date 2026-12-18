@@ -132,8 +132,12 @@ async function loadMembers() {
   MEM.rows = rows.data || [];
   // gym receipt no. / date for the filters (once 021 is run)
   MEM.extra = {};
-  const ex = await sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section);
+  const [ex, fp] = await Promise.all([
+    sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id').eq('section', MEM.section)
+      .then(r => r.error ? sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section) : r),
+    sb.rpc('bio_fp_status').then(r => r, () => ({}))]);
   if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
+  MEM.fp = fp?.data || null;   // what the fingerprint machine last reported
   // latest app receipt for each member in this list
   MEM.lastRc = {};
   const ids = MEM.rows.map(r => r.member_id);
@@ -278,12 +282,24 @@ function filteredMembers() {
       status: (a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || (a.days_left ?? 0) - (b.days_left ?? 0),
       due: (a, b) => (Number(a.balance) || 0) - (Number(b.balance) || 0),
       receipt: (a, b) => rcNo(a) - rcNo(b),
+      bio: (a, b) => (bioOf(a) ?? 1e9) - (bioOf(b) ?? 1e9),
       code: (a, b) => num(a) - num(b),
     }[C.key];
     if (cmp) rows.sort((a, b) => (C.dir === 'desc' ? -1 : 1) * cmp(a, b) || a.full_name.localeCompare(b.full_name));
   }
   if (C && C.key === 'sno' && C.dir === 'desc') rows.reverse();
   return rows;
+}
+// Fingerprint machine ID (members 11 and up) and whether the finger is on the machine
+const bioOf = r => { const v = MEM.extra?.[r.member_id]?.bio_id; return v == null ? null : Number(v); };
+function bioCell(r) {
+  const id = bioOf(r);
+  if (id == null) return '<span class="muted">—</span>';
+  const F = MEM.fp, fp = F?.fp?.[String(id)], off = (F?.off || []).includes(id);
+  const note = !F?.fp ? '' : fp == null ? '<span class="bio-st muted">Not on machine yet</span>'
+    : off ? '<span class="bio-st warn">Switched off</span>'
+    : fp > 0 ? '<span class="bio-st ok">Finger added</span>' : fp === 0 ? '<span class="bio-st warn">Finger not scanned</span>' : '';
+  return `<b class="bio-no">${id}</b>${note}`;
 }
 // Tap a heading: A→Z, tap again: Z→A
 function sortHead(key, label, cls = '') {
@@ -323,21 +339,22 @@ function drawList() {
   }
   list.innerHTML = `
     <p class="mem-count muted small">${rows.length} member${rows.length === 1 ? '' : 's'}${rows.length !== MEM.rows.filter(r => r.status !== 'removed').length || nF ? ' shown' : ''}<span class="rc-phone">${rcHeadHTML()}</span></p>
-    <div class="sort-strip" role="group" aria-label="Sort">${[['name', 'Name'], ['ends', 'Ends'], ['status', 'Status'], ['due', 'Due'], ['code', 'Member no.']].map(([k, l]) => { const on = MEM.colSort?.key === k;
+    <div class="sort-strip" role="group" aria-label="Sort">${[['name', 'Name'], ['ends', 'Ends'], ['status', 'Status'], ['due', 'Due'], ['code', 'Member no.'], ['bio', 'Finger ID']].map(([k, l]) => { const on = MEM.colSort?.key === k;
       return `<button type="button" class="chip ${on ? 'on' : ''}" data-sort="${k}">${l}${on ? (MEM.colSort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button>`; }).join('')}</div>
     <table class="table mem-table">
-      <thead><tr>${sortHead('sno', 'S.No.', 'sno')}${sortHead('name', `Member<span class="rc-sm">${rcHeadHTML()}</span>`)}${sortHead('phone', 'Phone', 'hide-sm')}${sortHead('plan', 'Plan', 'hide-sm')}${sortHead('ends', 'Ends')}${sortHead('status', 'Status')}${sortHead('due', 'Due', 'num')}${sortHead('receipt', rcHeadHTML(), 'hide-sm rc-col')}</tr></thead>
+      <thead><tr>${sortHead('sno', 'S.No.', 'sno')}${sortHead('name', `Member<span class="rc-sm">${rcHeadHTML()}</span>`)}${sortHead('phone', 'Phone', 'hide-sm')}${sortHead('plan', 'Plan', 'hide-sm')}${sortHead('ends', 'Ends')}${sortHead('status', 'Status')}${sortHead('due', 'Due', 'num')}${sortHead('receipt', rcHeadHTML(), 'hide-sm rc-col')}${sortHead('bio', 'Finger ID', 'bio-col')}</tr></thead>
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}</span></span></div></td>
+              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span></span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
           <td>${r.details_pending ? '<span class="pill pill-yellow">Needs details</span>' : statusPill(r.status, r.days_left)}</td>
           <td class="num nowrap">${Number(r.balance) > 0 ? `<span class="due">${money(r.balance)}</span>` : '<span class="muted">—</span>'}</td>
           <td class="hide-sm rc-col">${lastRcCell(r)}</td>
+          <td class="bio-col">${bioCell(r)}</td>
         </tr>`).join('')}
       </tbody>
     </table>`;

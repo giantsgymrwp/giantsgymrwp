@@ -1952,3 +1952,12 @@ label.check.inline { display: inline-flex; }
   .imp-stats { grid-template-columns: 1fr 1fr; }
   .imp-go { flex-wrap: wrap; } .imp-go .btn { flex: 1 1 auto; }
 }
+
+/* Members list: fingerprint machine ID */
+.mem-table .bio-col { white-space: nowrap; }
+.mem-table .bio-no { font-variant-numeric: tabular-nums; font-size: 1.02rem; }
+.mem-table .bio-st { display: block; font-size: .75rem; }
+.mem-table .bio-st.ok { color: #4ade80; }
+.mem-table .bio-st.warn { color: #fbbf24; }
+.bio-in { display: none; }
+@media (max-width: 1000px) { .mem-table .bio-col { display: none; } .bio-in { display: inline; } }
