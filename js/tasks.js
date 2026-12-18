@@ -2,7 +2,7 @@
 const TASKS = { filter: 'open', who: '' };
 
 async function taskPeople() {
-  const { data } = await sb.from('staff').select('id, full_name, role, section, active').eq('active', true).order('full_name');
+  const { data } = await sb.from('staff').select('id, full_name, role, section, active, phone').eq('active', true).order('full_name');
   const rank = { owner: 3, manager: 0, front_desk: 1, trainer: 2 };
   return (data || []).filter(p => p.role !== 'worker').filter(p => ME.role === 'owner' || p.id === ME.user.id || ['front_desk', 'trainer'].includes(p.role))
     .sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
@@ -25,6 +25,7 @@ VIEWS.tasks = {
               <label>Due<input type="date" name="due" value="${todayISO()}"></label>
               <label class="check urgent-check"><input type="checkbox" name="urgent"> Urgent</label>
             </div>
+            <label class="check"><input type="checkbox" name="wa" ${localStorage.getItem('gg-task-wa') === '0' ? '' : 'checked'}> Also send it on WhatsApp</label>
             <div class="btn-row end"><button class="btn btn-primary" id="t-add">Give task</button></div>
           </form></section>` : `<p class="muted">Tasks the administrator or manager gives you. Tap <b>Mark done</b> when finished; you can add a note back.</p>`}
         <section class="task-list-wrap">
@@ -34,6 +35,7 @@ VIEWS.tasks = {
           </div>
           <div id="task-box"><div class="charging"><span></span></div></div>
         </section>
+        ${boss ? '<section class="panel task-wa" id="task-wa"></section>' : ''}
       </div>`;
     el.querySelectorAll('[data-tf]').forEach(b => b.addEventListener('click', () => {
       TASKS.filter = b.dataset.tf; el.querySelectorAll('[data-tf]').forEach(x => x.setAttribute('aria-selected', x === b)); drawTasks();
@@ -44,17 +46,53 @@ VIEWS.tasks = {
       const f = e.target.elements;
       if (!f.title.value.trim()) return toast('Write what needs to be done', 'bad');
       await busy($('t-add'), 'Saving…', async () => {
-        const { error } = await sb.from('tasks').insert({ title: f.title.value.trim(), details: f.details.value.trim(), assigned_to: f.who.value,
-          due_date: f.due.value || todayISO(), urgent: f.urgent.checked, created_by: ME.user.id, status: 'open' });
-        if (error) return toast(/relation|does not exist|schema cache/i.test(error.message) ? 'Run 011_tasks.sql in Supabase first.' : errText(error), 'bad');
-        toast(`Task given to ${f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}`, 'good');
+        const row = { title: f.title.value.trim(), details: f.details.value.trim(), assigned_to: f.who.value,
+          due_date: f.due.value || todayISO(), urgent: f.urgent.checked, created_by: ME.user.id, status: 'open' };
+        // open WhatsApp now, while the tap still counts as the user's (phones block pop-ups opened later)
+        const person = people.find(x => x.id === row.assigned_to), wantWa = f.wa.checked && person && person.id !== ME.user.id;
+        try { localStorage.setItem('gg-task-wa', f.wa.checked ? '1' : '0'); } catch (_) {}
+        const waWin = wantWa && waNumber(person.phone) ? window.open('', '_blank') : null;
+        const { error } = await sb.from('tasks').insert(row);
+        if (error) { waWin?.close(); return toast(/relation|does not exist|schema cache/i.test(error.message) ? 'Run 011_tasks.sql in Supabase first.' : errText(error), 'bad'); }
+        const who = f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '');
+        if (waWin) waWin.location.href = waTo(person.phone, taskWaText(person, [row]));
+        toast(`Task given to ${who}${wantWa && !waWin ? '. No WhatsApp number saved for them: add it in Staff → Today → Phone' : ''}`, wantWa && !waWin ? 'bad' : 'good');
         f.title.value = ''; f.details.value = ''; f.urgent.checked = false; f.title.focus();
         drawTasks();
       });
     });
+    TASKS.people = people;
     drawTasks();
   },
 };
+
+// ---------- WhatsApp ----------
+const taskDue = d => { const t = todayISO(); return d < t ? `${fmtDay(d)} (overdue)` : d === t ? 'today' : d === addDaysISO(t, 1) ? 'tomorrow' : fmtDay(d); };
+function taskWaText(person, list) {
+  const from = ME.staff?.full_name || 'the administrator', link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}app.html#tasks`;
+  const one = list.length === 1;
+  const lines = list.map((k, i) => `${one ? '' : `${i + 1}. `}${k.urgent ? '🔴 URGENT: ' : ''}*${k.title}*${k.details ? `\n${one ? '' : '   '}${k.details}` : ''}\n${one ? '' : '   '}Due ${taskDue(k.due_date)}`);
+  return `Assalam-o-Alaikum ${String(person.full_name || '').split(' ')[0]},\n\n${one ? 'A task for you' : `Your ${list.length} pending tasks`} from ${from} (${ME.gym?.name || 'Giants Gym'}):\n\n${lines.join('\n\n')}\n\nPlease mark ${one ? 'it' : 'each one'} done in the app when finished: ${link}`;
+}
+// "Send pending tasks on WhatsApp": one message per person with all their open tasks
+async function drawTaskWa(open) {
+  const box = $('task-wa'); if (!box) return;
+  const people = TASKS.people || [];
+  const by = {}; (open || []).forEach(k => { (by[k.assigned_to] = by[k.assigned_to] || []).push(k); });
+  const rows = people.filter(p => p.id !== ME.user.id && by[p.id]?.length);
+  box.innerHTML = `<h2>Send pending tasks on WhatsApp</h2>
+    <p class="muted small">One message per person with all their open tasks and a link to mark them done.</p>
+    ${rows.length ? `<ul class="task-wa-list">${rows.map(p => {
+      const list = by[p.id].sort((a, b) => (b.urgent - a.urgent) || a.due_date.localeCompare(b.due_date));
+      const late = list.filter(k => k.due_date < todayISO()).length, urgent = list.filter(k => k.urgent).length;
+      const href = waTo(p.phone, taskWaText(p, list));
+      return `<li><span><b>${esc(p.full_name)}</b><span class="muted small">${list.length} task${list.length === 1 ? '' : 's'}${urgent ? ` · <span class="due">${urgent} urgent</span>` : ''}${late ? ` · <span class="due">${late} overdue</span>` : ''}</span></span>
+        ${href ? `<a class="btn btn-ghost sm wa" href="${esc(href)}" target="_blank" rel="noopener" data-wa-sent="${p.id}">${TASKS.waSent?.has(p.id) ? '✓ Sent · again' : 'Send'}</a>`
+          : `<button class="btn btn-ghost sm" data-wa-phone="${p.id}">Add phone</button>`}</li>`; }).join('')}</ul>`
+      : '<p class="muted small">No one has pending tasks.</p>'}`;
+  box.querySelectorAll('[data-wa-sent]').forEach(a => a.addEventListener('click', () => { (TASKS.waSent = TASKS.waSent || new Set()).add(a.dataset.waSent); setTimeout(() => { a.textContent = '✓ Sent · again'; }, 300); }));
+  box.querySelectorAll('[data-wa-phone]').forEach(b => b.addEventListener('click', () => phoneForm(people.find(p => p.id === b.dataset.waPhone))));
+}
 
 async function drawTasks() {
   const box = $('task-box'); if (!box) return;
@@ -68,6 +106,10 @@ async function drawTasks() {
   box.innerHTML = list.length ? `<ul class="task-list">${list.map(k => taskRow(k, names)).join('')}</ul>`
     : `<div class="empty-big"><strong>${TASKS.filter === 'open' ? (isBossRole(ME.role) ? 'No open tasks' : 'Nothing to do right now') : 'No finished tasks yet'}</strong></div>`;
   wireTaskButtons(box, () => { drawTasks(); updateTaskBadge(); });
+  if ($('task-wa')) {
+    const all = TASKS.filter === 'open' && !TASKS.who ? data : (await sb.from('tasks').select('*').eq('status', 'open')).data;
+    drawTaskWa(all || []);
+  }
 }
 
 let STAFF_NAMES = null;
@@ -90,6 +132,7 @@ function taskRow(k, names) {
       <div class="task-replybox" hidden><textarea rows="2" placeholder="Add a note (optional), e.g. Called him, he'll renew on Friday">${esc(k.reply || '')}</textarea></div>
     </div>
     <div class="task-actions">
+      ${k.status === 'open' && boss && !mine ? taskWaBtn(k) : ''}
       ${k.status === 'open' ? `${mine ? `<button class="btn btn-ghost sm" data-note="${k.id}">${k.reply ? 'Edit note' : 'Add note'}</button>` : ''}<button class="btn btn-primary sm" data-done="${k.id}">Mark done</button>`
         : `<button class="btn btn-ghost sm" data-reopen="${k.id}">Reopen</button>`}
       ${boss && (ME.role === 'owner' || k.created_by === ME.user.id) ? `<button class="btn btn-ghost sm danger" data-del="${k.id}" aria-label="Delete task">Delete</button>` : ''}
@@ -97,7 +140,15 @@ function taskRow(k, names) {
   </li>`;
 }
 
+function taskWaBtn(k) {
+  const p = (TASKS.people || []).find(x => x.id === k.assigned_to);
+  const href = p && waTo(p.phone, taskWaText(p, [k]));
+  return href ? `<a class="btn btn-ghost sm wa" href="${esc(href)}" target="_blank" rel="noopener" title="Send this task to ${esc(p.full_name)} on WhatsApp">WhatsApp</a>`
+    : p ? `<button class="btn btn-ghost sm" data-wa-phone="${p.id}" title="No WhatsApp number saved">Add phone</button>` : '';
+}
+
 function wireTaskButtons(box, after) {
+  box.querySelectorAll('[data-wa-phone]').forEach(b => b.addEventListener('click', () => phoneForm((TASKS.people || []).find(p => p.id === b.dataset.waPhone))));
   const save = async (btn, id, upd, msg) => busy(btn, '…', async () => {
     const { error } = await sb.from('tasks').update(upd).eq('id', id);
     if (error) return toast(errText(error), 'bad');

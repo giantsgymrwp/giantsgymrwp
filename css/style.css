@@ -1913,3 +1913,14 @@ label.check.inline { display: inline-flex; }
 .mb-lock { font-size: 2rem; display: block; margin-bottom: .2rem; }
 .key-box { background: var(--surface-2, #1b1b20); border: 1px dashed var(--brand, #ffe600); border-radius: 10px; padding: .8rem; margin: .6rem 0; word-break: break-all; }
 .key-box code { font-size: .9rem; user-select: all; }
+.task-wa { grid-column: 1; }
+.task-wa-list { list-style: none; padding: 0; margin: .5rem 0 0; }
+.task-wa-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.task-wa-list li > span { display: grid; gap: .1rem; }
+@media (max-width: 860px) { .task-wa { grid-column: auto; } }
+@media (min-width: 861px) {
+  .task-grid { grid-template-rows: auto 1fr; }
+  .task-grid > .task-new { grid-column: 1; grid-row: 1; }
+  .task-grid > .task-list-wrap { grid-column: 2; grid-row: 1 / span 2; }
+  .task-grid > .task-wa { grid-column: 1; grid-row: 2; }
+}
