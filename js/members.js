@@ -48,6 +48,9 @@ VIEWS.members = {
           <button class="btn btn-ghost mem-scan" id="scan-form">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <span>Scan <span class="hide-sm">paper </span>form</span></button>
+          ${isBossRole(ME.role) ? `<button class="btn btn-ghost mem-imp" id="imp-open" title="Add many members at once from an Excel sheet">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M14 3v6h6 M8 13l4 5 M12 13l-4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Import <span class="hide-sm">from </span>Excel</span></button>` : ''}
           <button class="btn btn-primary mem-reg" id="new-reg">＋ New <span class="hide-sm">registration</span><span class="show-sm">member</span></button>
         </div>` : ''}
       </div>
@@ -84,6 +87,7 @@ VIEWS.members = {
     }));
     $('new-reg')?.addEventListener('click', () => openRegistration());
     $('scan-form')?.addEventListener('click', openScan);
+    $('imp-open')?.addEventListener('click', () => openImport());
     if (isBossRole(ME.role)) sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check').then(({ count }) => {
       if (count && $('scan-hint')) {
         $('scan-hint').innerHTML = `<button class="hint hint-link btn-reset" id="scan-queue"><strong>${count} paper form${count === 1 ? '' : 's'} sent to you to check</strong><span>Check now →</span></button>`;

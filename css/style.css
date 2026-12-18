@@ -1924,3 +1924,31 @@ label.check.inline { display: inline-flex; }
   .task-grid > .task-list-wrap { grid-column: 2; grid-row: 1 / span 2; }
   .task-grid > .task-wa { grid-column: 1; grid-row: 2; }
 }
+
+/* 050 — Import members from Excel */
+.imp-how { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: .6rem; }
+.imp-drop { display: grid; place-items: center; gap: .3rem; padding: 1.6rem 1rem; border: 2px dashed var(--line-strong, #3a3a42); border-radius: 16px; cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+.imp-drop:hover, .imp-drop.over, .imp-drop:focus-within { border-color: var(--brand, #ffe600); background: rgba(255, 230, 0, .05); }
+.imp-drop b { font-size: 1.05rem; }
+.imp-sec { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; font-size: .9rem; }
+.imp-sec select { width: auto; }
+.imp-map { margin-top: 1rem; }
+.imp-map .pill { margin: 0 .2rem .3rem 0; }
+.imp-stats { margin: .8rem 0; }
+.imp-table { max-height: 46vh; overflow: auto; margin-top: .6rem; }
+.imp-table tr.imp-error td { background: rgba(248, 113, 113, .06); }
+.imp-note { color: var(--muted, #a1a1aa); margin-top: .2rem; max-width: 34ch; }
+.imp-error .imp-note { color: #f87171; }
+.imp-go { margin-top: 1rem; }
+.imp-sub { display: none; }
+.imp-big { font-size: 1.5rem; font-weight: 800; margin: .4rem 0; color: #4ade80; }
+#imp-2, #imp-2 > * { min-width: 0; max-width: 100%; }
+.imp-table { max-width: calc(100vw - 4.8rem); }
+@media (max-width: 560px) {
+  .imp-table th:not(:nth-child(2)):not(:last-child), .imp-table td:not(:nth-child(2)):not(:last-child) { display: none; }
+  .imp-sub { display: block !important; margin-top: .15rem; }
+  .imp-table th:nth-child(2), .imp-table td:nth-child(2) { display: table-cell; }
+  .imp-table td, .imp-table th { padding-left: .45rem; padding-right: .45rem; }
+  .imp-stats { grid-template-columns: 1fr 1fr; }
+  .imp-go { flex-wrap: wrap; } .imp-go .btn { flex: 1 1 auto; }
+}
