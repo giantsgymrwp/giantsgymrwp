@@ -57,7 +57,7 @@ VIEWS.members = {
       <div id="scan-hint"></div>
       <div class="mem-tools">
         <div class="mem-search-row">
-          <input type="search" id="mem-q" placeholder="Search name, phone or member no." value="${esc(MEM.q)}" aria-label="Search members">
+          <input type="search" id="mem-q" placeholder="Search name, phone, member or receipt no." value="${esc(MEM.q)}" aria-label="Search members">
           <button class="btn btn-ghost" id="mf-toggle" aria-expanded="${MEM.showFilters}">Filters <span class="seg-n" id="mf-count"></span></button>
         </div>
         <div class="chips" id="mem-chips" role="group" aria-label="Status"></div>
@@ -94,7 +94,7 @@ VIEWS.members = {
         $('scan-queue').addEventListener('click', openScanQueue);
       }
     });
-    $('mem-q').addEventListener('input', debounce(e => { MEM.q = e.target.value; drawList(); }, 150));
+    $('mem-q').addEventListener('input', debounce(e => { MEM.q = e.target.value; drawList(); searchAppReceipts(); }, 150));
     $('mf-toggle').addEventListener('click', e => { MEM.showFilters = !MEM.showFilters; $('mem-filters').hidden = !MEM.showFilters; e.currentTarget.setAttribute('aria-expanded', MEM.showFilters); });
     const setF = (k, v) => { MEM.f[k] = v; drawList(); };
     $('mf-plan').addEventListener('change', e => setF('plan', e.target.value));
@@ -230,6 +230,27 @@ function lastRcCell(r) {
   return lines.join('<br>');
 }
 
+// Search box: receipt no. typed as 2818, "R 2818", "rcpt 2818" or "no. 2818"
+const rcQuery = q => { const t = rcStrip(q); return /^[a-z]*-?\d/i.test(t) ? t : q.trim().toLowerCase(); };
+const rcStrip = q => q.replace(/^\s*(?:(?:receipt|rcpt|rec|r)\.?\s*(?:no\.?|#)?|no\.?|#)\s*[-:#]?\s*/i, '').trim().toLowerCase();
+function rcMatch(r, q) {
+  const n = rcQuery(q); if (!n) return false;
+  const paper = (MEM.extra?.[r.member_id]?.paper_receipt_no || '').toLowerCase().trim();
+  if (paper && paper === n) return true;
+  if (/^\d+$/.test(n) && String(MEM.lastRc?.[r.member_id]?.receipt_no ?? '') === n) return true;
+  return !!MEM.qRcIds?.has(r.member_id) && MEM.qRcFor === n;
+}
+// older app receipts (not just the latest one on the list)
+async function searchAppReceipts() {
+  const n = rcQuery(MEM.q || '');
+  if (!/^\d{1,9}$/.test(n)) { MEM.qRcIds = null; MEM.qRcFor = ''; return; }
+  if (MEM.qRcFor === n) return;
+  const { data } = await sb.from('payments').select('member_id').eq('receipt_no', Number(n));
+  if (rcQuery(MEM.q || '') !== n) return;   // typing moved on
+  MEM.qRcIds = new Set((data || []).map(x => x.member_id)); MEM.qRcFor = n;
+  if (MEM.qRcIds.size) drawList();
+}
+
 // Receipt no.: the gym's paper receipt (on the member) or the app's receipt number (on a payment)
 async function findReceipt(quiet) {
   const q = MEM.f.receipt.replace(/^no\.?\s*/i, '').trim();
@@ -253,7 +274,8 @@ function filteredMembers() {
   const rows = MEM.rows.filter(fn).filter(r => (!q
       || r.full_name.toLowerCase().includes(q)
       || (r.member_code || '').toLowerCase().includes(q)
-      || (qd.length >= 3 && (r.phone || '').includes(qd)))
+      || (qd.length >= 3 && (r.phone || '').includes(qd))
+      || rcMatch(r, q))
     && (!F.plan || r.plan_name === F.plan)
     && (!code || (r.member_code || '').toLowerCase() === code || (codeNum && Number((r.member_code || '').replace(/\D/g, '')) === Number(codeNum)))
     && (!MEM.receiptIds || MEM.receiptIds.has(r.member_id))
