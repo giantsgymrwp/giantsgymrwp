@@ -393,6 +393,16 @@ const CLINIC = {
     ['Pain or injury', 'Pain / injury', '<path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.3 5.5 5.5 0 0 1 21.3 12C19 16.6 12 21 12 21z"/><path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>'],
     ['Other', 'Other', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/>']],
 };
+// the clinic's logo, written out like on the clinic app's login: the script is written, the words rise, the stethoscope glows
+const clinicLogoAnim = (when = 'play') => `<div class="cl-logo cl-anim ${when === 'play' ? 'play' : 'wait'}" role="img" aria-label="${CLINIC.name}">
+    <img class="script" src="assets/clinic-logo-script.png" alt="" width="640" height="269"><img class="words" src="assets/clinic-logo-words.png" alt="" width="640" height="269"><img class="steth" src="assets/clinic-logo-steth.png" alt="" width="640" height="269"></div>`;
+// the card's logo writes itself when it scrolls into view (once)
+function clinicLogoWatch() {
+  const els = root().querySelectorAll('.cl-anim.wait'); if (!els.length) return;
+  if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.replace('wait', 'play')); return; }
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.replace('wait', 'play'); io.unobserve(en.target); } }), { threshold: .5 });
+  els.forEach(e => io.observe(e));
+}
 // the stethoscope line from the clinic logo: a tube that ends in a chest-piece dot
 const clinicLine = (cls = '') => `<svg class="cl-line ${cls}" viewBox="0 0 320 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 12c40-10 90 6 150 2s110-12 150-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="306" cy="10" r="5" fill="currentColor"/><circle cx="4" cy="12" r="3" fill="currentColor"/></svg>`;
 const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v5a5 5 0 0 0 10 0V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="3.5" r="1.3" fill="currentColor"/><circle cx="17" cy="3.5" r="1.3" fill="currentColor"/></svg>`;
@@ -401,7 +411,7 @@ function consultSheet(D) {
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
   const body = openModal({ title: 'Clinic consultation', body: `
     <div class="cl-hero">
-      <img class="cl-logo" src="assets/clinic-logo-dark.png" alt="${CLINIC.name}" width="640" height="266">
+      ${clinicLogoAnim()}
       ${clinicLine()}
       <p class="cl-doc"><b>${CLINIC.doctor}</b></p>
       <p class="cl-creds">${CLINIC.creds.map(c => `<span>${c}</span>`).join('')}</p>
@@ -432,7 +442,7 @@ function consultSheet(D) {
 function clinicCardHTML(D) {
   const waiting = (D.requests || []).some(r => r.kind === 'consult' && r.status === 'new');
   return `<section class="mb-card cl-card">
-    <img class="cl-logo" src="assets/clinic-logo-dark.png" alt="${CLINIC.name}" width="640" height="266" loading="lazy">
+    ${clinicLogoAnim('in-view')}
     ${clinicLine()}
     <p class="cl-sub">Nutrition, training and pain advice from ${CLINIC.doctor}.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
     ${waiting ? '<p class="cl-sent">✓ Request sent. The clinic will contact you.</p>'
@@ -805,6 +815,7 @@ function moreHTML(D) {
       <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button><button class="btn btn-ghost sm" id="mb-out">Sign out</button></div></section>`;
 }
 function wireMore() {
+  clinicLogoWatch();
   wirePlus(MB.data);
   $('mb-out').addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; drawLogin(); });
   $('mb-fb').addEventListener('submit', async e => {

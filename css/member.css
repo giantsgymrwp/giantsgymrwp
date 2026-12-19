@@ -369,3 +369,24 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
 .px-form .seg.mb-seg label { margin: 0; }
 .px-form .seg.mb-seg label span { display: block; text-align: center; padding: .7rem .5rem; border-radius: 99px; border: 1.5px solid var(--mb-steel); background: rgba(255, 255, 255, .03); color: #d7d7dc; font-weight: 700; white-space: nowrap; }
 .px-form .seg.mb-seg label input:checked + span { background: var(--mb-yellow); border-color: var(--mb-yellow); color: #000; }
+
+/* the clinic logo, written out (same timing as the clinic app's login) */
+.cl-anim { position: relative; width: min(250px, 72%); aspect-ratio: 640 / 269; margin: 0 auto; }
+.cl-anim img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cl-anim.wait img { opacity: 0; }
+.cl-anim.play .script { -webkit-mask-image: linear-gradient(100deg, #000 40%, transparent 52%); mask-image: linear-gradient(100deg, #000 40%, transparent 52%);
+  -webkit-mask-size: 260% 100%; mask-size: 260% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: cl-write 1.45s cubic-bezier(.45, .05, .35, 1) .15s both; }
+.cl-anim.play .words { animation: cl-rise .55s 1.3s ease-out both; }
+.cl-anim.play .steth { -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent 55%); mask-image: linear-gradient(90deg, #000 45%, transparent 55%);
+  -webkit-mask-size: 260% 100%; mask-size: 260% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: cl-write .7s 1.65s ease-out both, cl-glow 1s 2.3s ease-in-out both; }
+@keyframes cl-write { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes cl-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes cl-glow { 0%, 100% { filter: none; } 45% { filter: drop-shadow(0 0 6px rgba(222, 233, 51, .95)) drop-shadow(0 0 14px rgba(222, 233, 51, .6)); } }
+/* the stethoscope line under the logo draws itself after the logo */
+.cl-anim.play + .cl-line path { stroke-dasharray: 340; animation: cl-line 1s 2.2s ease-out both; }
+.cl-anim.play + .cl-line circle { animation: cl-rise .3s 3s ease-out both; }
+@keyframes cl-line { from { stroke-dashoffset: 340; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim.play img, .cl-anim.play + .cl-line path, .cl-anim.play + .cl-line circle { animation: none !important; -webkit-mask-image: none; mask-image: none; }
+  .cl-anim.wait img { opacity: 1; }
+}
