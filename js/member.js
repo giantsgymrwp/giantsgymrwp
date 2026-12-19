@@ -293,27 +293,54 @@ function wireHome(D) {
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
-const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, in English & اردو'], workout: ['📋', 'Workout plan', 'Your plan from the trainer, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice from our clinic'], nutrition: ['🍽️', 'Food diary', 'Log your meals, calories & protein (Pakistani foods)'] };
+const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'] };
+// line icons for the benefits (the emoji above stay for plain-text places)
+const PLUS_IC = {
+  videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
+  workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  consult: '<path d="M7 4v5a5 5 0 0 0 10 0V4"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14"/><circle cx="21" cy="12" r="1.6"/>',
+  nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
+};
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
 const plusWaiting = D => (D.requests || []).some(r => r.kind === 'plus' && r.status === 'new');
+const plusKeys = p => Object.keys(PLUS_ITEMS).filter(k => p?.[k]);
+// "Giants Plus" as a wordmark: the first word small, the last word big, with a yellow plus sign
+function plusWordmark(D) {
+  const words = esc(plusName(D)).split(' '), big = words.pop(), small = words.join(' ');
+  return `<span class="px-word">${small ? `<small>${small}</small>` : ''}<b>${big.replace(/^plus$/i, 'PLUS')}</b><i aria-hidden="true">+</i></span>`;
+}
+const plusTile = (k, on) => `<${on ? 'button type="button"' : 'div'} class="px-tile" ${on ? `data-plus-go="${k}"` : ''}>
+    <span class="px-ic">${ic(PLUS_IC[k])}</span><b>${PLUS_ITEMS[k][1]}</b><small>${PLUS_ITEMS[k][2]}</small>
+  </${on ? 'button' : 'div'}>`;
 function plusCardHTML(D) {
   const p = D.plus; if (!p) return '';
-  const items = Object.keys(PLUS_ITEMS).filter(k => p[k]); if (!items.length) return '';
-  const list = `<ul class="mb-plus-list">${items.map(k => `<li><span class="mb-plus-ic">${PLUS_ITEMS[k][0]}</span><span><b>${PLUS_ITEMS[k][1]}</b><span class="muted small">${PLUS_ITEMS[k][2]}</span></span>
-    ${p.on ? `<button class="btn btn-ghost sm" data-plus-go="${k}">${k === 'consult' ? 'Ask' : 'Open'}</button>` : ''}</li>`).join('')}</ul>`;
-  if (p.on) return `<section class="mb-card mb-plus on"><div class="mb-plus-head"><h2>${esc(p.name)}</h2>
-      <span class="pill ${p.paid_until ? 'pill-green' : 'pill-yellow'}">${p.paid_until ? 'Active' : 'Free for now 🎁'}</span></div>
-    <p class="muted small">${p.paid_until ? `Active until ${dayFmt(p.paid_until)}.` : `Our launch gift to you${p.free_until ? `, free until ${dayFmt(p.free_until)}` : ''}. Enjoy!`}</p>${list}</section>`;
-  return `<section class="mb-card mb-plus"><div class="mb-plus-head"><h2>${esc(p.name)}</h2>${Number(p.price) ? `<span class="pill">${money(p.price)} / month</span>` : ''}</div>
-    <p class="muted small">${p.last_until ? `Your ${esc(p.name)} ended on ${dayFmt(p.last_until)}.` : 'Get more from your membership:'}</p>${list}
-    ${plusWaiting(D) ? `<p class="mb-note">✓ Request sent. Reception will confirm your ${esc(p.name)}.</p>` : `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(p.name)}</button>`}</section>`;
+  const items = plusKeys(p); if (!items.length) return '';
+  const waiting = plusWaiting(D);
+  const chip = p.on ? (p.paid_until ? `<span class="px-chip ok">Active · until ${dayFmt(p.paid_until)}</span>` : `<span class="px-chip gift">Free for now${p.free_until ? ` · until ${dayFmt(p.free_until)}` : ''}</span>`)
+    : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
+  return `<section class="px-card ${p.on ? 'on' : ''}" aria-label="${esc(plusName(D))}">
+    <div class="px-top">${plusWordmark(D)}${chip}</div>
+    <p class="px-lead">${p.on ? (p.paid_until ? 'All your extras are unlocked.' : 'Our launch gift to you: every extra, unlocked.') : 'More from your membership, in one add-on.'}</p>
+    <div class="px-grid">${items.map(k => plusTile(k, p.on)).join('')}</div>
+    ${p.on ? '' : `<div class="px-buy">
+      ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
+      ${waiting ? '<p class="px-wait">✓ Reception will confirm it.</p>' : `<button class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}
+    </div>`}
+  </section>`;
 }
 function lockedHTML(D, k) {
-  const p = D.plus || {};
-  return `<section class="mb-card mb-locked"><span class="mb-lock">🔒</span><h2>${PLUS_ITEMS[k][1]}</h2>
-    <p class="muted">${PLUS_ITEMS[k][1]} ${k === 'videos' ? 'are' : 'is'} part of <b>${esc(plusName(D))}</b>${Number(p.price) ? ` (${money(p.price)} a month)` : ''}.</p>
-    ${plusWaiting(D) ? '<p class="mb-note">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>`}</section>`;
+  const p = D.plus || {}, waiting = plusWaiting(D);
+  return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
+    <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
+    <h2>Unlock ${PLUS_ITEMS[k][1].toLowerCase()}</h2>
+    <p class="px-lead">${PLUS_ITEMS[k][1]} ${k === 'videos' ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
+    <div class="px-also">${plusKeys(p).filter(x => x !== k).map(x => `<span>${ic(PLUS_IC[x])}${PLUS_ITEMS[x][1]}</span>`).join('')}</div>
+    <div class="px-buy">
+      ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
+      ${waiting ? '<p class="px-wait">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}
+    </div>
+  </section>`;
 }
 function wirePlus(D) {
   root().querySelectorAll('[data-plus-get]').forEach(b => b.addEventListener('click', () => plusSheet(D)));
@@ -328,11 +355,11 @@ function wirePlus(D) {
 function plusSheet(D) {
   const p = D.plus || {}, price = Number(p.price || 0);
   const body = openModal({ title: `Get ${esc(plusName(D))}`, body: `
-    <form id="mb-plf" class="form" novalidate>
-      <ul class="mb-plus-list small">${Object.keys(PLUS_ITEMS).filter(k => p[k]).map(k => `<li><span class="mb-plus-ic">${PLUS_ITEMS[k][0]}</span><span><b>${PLUS_ITEMS[k][1]}</b></span></li>`).join('')}</ul>
+    <form id="mb-plf" class="form px-form" novalidate>
+      <div class="px-sheet-head">${plusWordmark(D)}<div class="px-also">${plusKeys(p).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('')}</div></div>
       <span class="lbl">How long?</span>
-      <div class="mb-plans">${[1, 3, 6, 12].map((m, i) => `<label class="plan-card"><input type="radio" name="months" value="${m}" ${i === 0 ? 'checked' : ''}>
-        <span><b>${m} month${m === 1 ? '' : 's'}</b></span><b class="num">${money(price * m)}</b></label>`).join('')}</div>
+      <div class="px-months">${[1, 3, 6, 12].map((m, i) => `<label class="px-month"><input type="radio" name="months" value="${m}" ${i === 0 ? 'checked' : ''}>
+        <span><b>${m}</b><small>month${m === 1 ? '' : 's'}</small><em>${money(price * m)}</em></span></label>`).join('')}</div>
       <span class="lbl">How will you pay?</span>
       <div class="seg mb-seg">${[['cash', 'Cash at desk'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
       <div id="mb-pl-online" hidden>
@@ -340,7 +367,7 @@ function plusSheet(D) {
         <label>Payment screenshot<input type="file" name="proof" accept="image/*,application/pdf"></label>
         <p class="muted small">Ask reception for the gym's account number before you send money.</p>
       </div>
-      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="mb-pl-go">Send request</button></div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn px-btn" id="mb-pl-go">Send request</button></div>
     </form>` });
   const f = body.querySelector('#mb-plf');
   const sync = () => { $('mb-pl-online').hidden = f.method.value === 'cash'; };

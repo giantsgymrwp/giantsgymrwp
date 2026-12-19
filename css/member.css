@@ -297,3 +297,75 @@
 .mb-acts .cl-act .mb-act-ic .cl-mark { width: 22px; height: 22px; }
 @media (max-width: 360px) { .cl-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .cl-topic > span { transition: none; } }
+
+/* ---------- Giants Plus: a premium pass ---------- */
+.px-card { position: relative; isolation: isolate; border-radius: 24px; padding: 1.15rem 1.1rem 1.1rem; margin: 0 0 1rem; overflow: hidden;
+  background: radial-gradient(120% 80% at 100% 0%, rgba(255, 230, 0, .16), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(255, 170, 0, .08), transparent 60%), #0f0f11; }
+/* the glowing edge */
+.px-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: -1;
+  background: linear-gradient(135deg, var(--mb-yellow), rgba(255, 230, 0, .15) 35%, rgba(255, 255, 255, .06) 60%, rgba(255, 170, 0, .7));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.px-card.on::after { content: ""; position: absolute; inset: -40% -60% auto auto; width: 70%; height: 160%; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .07) 50%, transparent 60%); transform: translateX(-160%); animation: px-shine 5.5s ease-in-out 1.2s infinite; }
+@keyframes px-shine { 0%, 70% { transform: translateX(-160%); } 100% { transform: translateX(160%); } }
+.px-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
+.px-word { display: inline-flex; align-items: baseline; gap: .3rem; font-family: var(--mb-display); font-stretch: condensed; text-transform: uppercase; line-height: .9; }
+.px-word small { font-size: 1.1rem; font-weight: 800; letter-spacing: .04em; color: var(--mb-chalk); }
+.px-word b { font-size: 2.3rem; font-weight: 900; color: var(--mb-yellow); letter-spacing: .02em; }
+.px-word i { font-style: normal; font-weight: 900; font-size: 1.6rem; color: var(--mb-yellow); transform: translateY(-.55rem); }
+.px-lead .px-word small { font-size: .95rem; } .px-lead .px-word b { font-size: 1.15rem; } .px-lead .px-word i { font-size: .9rem; transform: translateY(-.3rem); }
+.px-chip { flex: none; font-size: .72rem; font-weight: 800; border-radius: 99px; padding: .3rem .65rem; background: rgba(255, 255, 255, .08); color: #d7d7dc; margin-top: .25rem; }
+.px-chip.ok { background: rgba(70, 224, 138, .14); color: var(--mb-green); }
+.px-chip.gift { background: var(--mb-yellow); color: #000; }
+.px-chip.off { background: rgba(255, 93, 79, .14); color: var(--mb-red); }
+.px-lead { color: #b9b9c0; font-size: .88rem; margin: .5rem 0 .9rem; }
+.px-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.px-tile { position: relative; display: grid; align-content: start; gap: .15rem; text-align: left; padding: .8rem .8rem .75rem; border-radius: 16px; min-height: 104px;
+  background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .07); color: var(--mb-chalk); font: inherit; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+button.px-tile { cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
+button.px-tile:hover, button.px-tile:focus-visible { border-color: rgba(255, 230, 0, .45); background: rgba(255, 230, 0, .06); }
+button.px-tile:active { transform: scale(.97); }
+button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9rem; width: 7px; height: 7px; border-right: 2px solid #8a8a92; border-top: 2px solid #8a8a92; transform: rotate(45deg); }
+.px-ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgba(255, 230, 0, .12); color: var(--mb-yellow); margin-bottom: .35rem; }
+.px-ic svg { width: 19px; height: 19px; }
+.px-tile b { font-size: .9rem; font-weight: 800; line-height: 1.2; }
+.px-tile small { font-size: .74rem; color: #9b9ba3; line-height: 1.3; }
+.px-card:not(.on) .px-tile { opacity: .92; }
+.px-buy { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: 1rem; }
+.px-price { display: grid; line-height: 1; }
+.px-price b { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 2.1rem; color: var(--mb-chalk); font-variant-numeric: tabular-nums; }
+.px-price small { color: #9b9ba3; font-size: .78rem; font-weight: 600; margin-top: .2rem; }
+.px-btn { background: var(--mb-yellow) !important; color: #000 !important; border: 0 !important; border-radius: 99px !important; font-weight: 800; padding: .8rem 1.3rem; box-shadow: 0 6px 24px rgba(255, 230, 0, .25); }
+.px-buy .px-btn { flex: 1; max-width: 15rem; }
+.px-wait { margin: 0; color: var(--mb-yellow); font-weight: 700; font-size: .88rem; }
+/* locked feature */
+.px-locked { text-align: center; padding: 1.6rem 1.2rem 1.2rem; }
+.px-locked h2 { font-family: var(--mb-display) !important; font-stretch: condensed; font-weight: 900 !important; font-size: 1.9rem !important; text-transform: uppercase; line-height: 1; margin: .7rem 0 .2rem !important; }
+.px-lockic { position: relative; display: inline-grid; place-items: center; width: 68px; height: 68px; border-radius: 22px; background: rgba(255, 230, 0, .12); color: var(--mb-yellow); }
+.px-lockic > svg { width: 34px; height: 34px; }
+.px-lockic i { position: absolute; right: -8px; bottom: -8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--mb-yellow); color: #000; border: 3px solid #0f0f11; }
+.px-lockic i svg { width: 14px; height: 14px; }
+.px-also { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; margin: .2rem 0 .2rem; }
+.px-also span { display: inline-flex; align-items: center; gap: .3rem; font-size: .74rem; font-weight: 700; color: #c9c9cf; background: rgba(255, 255, 255, .06); border-radius: 99px; padding: .3rem .6rem; }
+.px-also svg { width: 14px; height: 14px; color: var(--mb-yellow); }
+.px-locked .px-buy { justify-content: center; flex-wrap: wrap; }
+/* the Get Plus sheet */
+.px-sheet-head { text-align: center; margin: -.2rem 0 1rem; display: grid; gap: .6rem; justify-items: center; }
+.px-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .4rem 0 .9rem; }
+.px-month { position: relative; cursor: pointer; margin: 0; }
+.px-month input { position: absolute; opacity: 0; inset: 0; }
+.px-month > span { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: .35rem; padding: .7rem .85rem; border-radius: 16px; border: 1.5px solid var(--mb-steel); background: rgba(255, 255, 255, .03); transition: border-color .15s, background .15s; }
+.px-month b { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 1.9rem; line-height: .9; }
+.px-month small { font-weight: 700; color: #b9b9c0; }
+.px-month em { grid-column: 1 / -1; font-style: normal; font-weight: 800; color: var(--mb-yellow); margin-top: .2rem; font-variant-numeric: tabular-nums; }
+.px-month input:checked + span { border-color: var(--mb-yellow); background: rgba(255, 230, 0, .08); box-shadow: 0 0 0 3px rgba(255, 230, 0, .12); }
+.px-month input:focus-visible + span { outline: 2px solid var(--mb-yellow); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .px-card.on::after { animation: none; display: none; } button.px-tile, .px-month > span { transition: none; } }
+.px-top { flex-wrap: wrap; }
+.px-chip { max-width: 100%; }
+.px-month b { color: var(--mb-chalk); }
+.px-month input:checked + span b { color: var(--mb-yellow); }
+.px-form .seg.mb-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; background: none; border: 0; padding: 0; margin: .4rem 0 .9rem; }
+.px-form .seg.mb-seg label { margin: 0; }
+.px-form .seg.mb-seg label span { display: block; text-align: center; padding: .7rem .5rem; border-radius: 99px; border: 1.5px solid var(--mb-steel); background: rgba(255, 255, 255, .03); color: #d7d7dc; font-weight: 700; white-space: nowrap; }
+.px-form .seg.mb-seg label input:checked + span { background: var(--mb-yellow); border-color: var(--mb-yellow); color: #000; }
