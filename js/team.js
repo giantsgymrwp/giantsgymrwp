@@ -42,7 +42,7 @@ function dayStatus(staffId, iso, D) {
   else if (sh) s = iso === t ? 'notyet' : 'future';
   else if (a?.check_in) s = 'extra';
   else s = lv ? 'leaveoff' : 'off';
-  return { iso, sh, lv, a, s, late: isLate ? late : 0, worked };
+  return { iso, sh, lv, a, s, late: isLate ? Math.round(late) : 0, worked };   // whole minutes
 }
 const DAY_PILL = {
   present: ['pill-green', 'Present'], late: ['pill-yellow', 'Late'], absent: ['pill-red', 'Absent'], leave: ['pill-blue', 'Paid leave'],
@@ -140,7 +140,7 @@ function teamToday(body, D) {
         <td><div class="who"><span class="avatar ${p.section ? 'sec-' + p.section : ''}">${esc(initials(p.full_name))}</span>
           <span><strong>${esc(p.full_name)}</strong><br><span class="muted small">${ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}</span></span></div></td>
         <td class="nowrap">${d.sh ? shiftText(d.sh.start, d.sh.end) : '<span class="muted">Off</span>'}</td>
-        <td class="nowrap">${d.a?.check_in ? clock(d.a.check_in) + (d.late ? ` <span class="due">+${d.late}m</span>` : '') + (d.a.source === 'manual' ? ' <span class="muted small">(by hand)</span>' : '') : '–'}</td>
+        <td class="nowrap">${d.a?.check_in ? clock(d.a.check_in) + (d.late ? ` <span class="due">+${d.late} min</span>` : '') + (d.a.source === 'manual' ? ' <span class="muted small">(by hand)</span>' : '') : '–'}</td>
         <td class="nowrap">${d.a?.check_out ? `${clock(d.a.check_out)} <span class="muted small">${durText(d.worked)}</span>` : '–'}</td>
         <td>${dayPill(d.s)}</td>
         <td><span class="row-end">${p.phone ? `<a class="btn btn-ghost sm wa" href="${waLink(p.phone, staffNudge(p, d))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn btn-ghost sm" data-phone="${p.id}">Add phone</button>`}
@@ -483,7 +483,7 @@ function monthDetail(p, m, D) {
   const body = openModal({ title: `${esc(p.full_name)} · ${monthLabel(TEAM.month)}`, wide: true, onClose: () => route(true), body: `
     <div class="scroll"><table class="table"><thead><tr><th>Day</th><th>Shift</th><th>In</th><th>Out</th><th></th></tr></thead><tbody>${m.days.filter(d => d.iso <= t && d.s !== 'off').map(d => `<tr>
       <td class="nowrap">${WEEKDAYS[dowOf(d.iso)]} ${d.iso.slice(8)}</td><td class="nowrap">${d.sh ? `${hm(d.sh.start)} – ${hm(d.sh.end)}` : '–'}</td>
-      <td class="nowrap">${d.a?.check_in ? clock(d.a.check_in) + (d.late ? ` <span class="due">+${d.late}</span>` : '') : '–'}</td><td class="nowrap">${d.a?.check_out ? clock(d.a.check_out) : '–'}</td>
+      <td class="nowrap">${d.a?.check_in ? clock(d.a.check_in) + (d.late ? ` <span class="due">+${d.late} min</span>` : '') : '–'}</td><td class="nowrap">${d.a?.check_out ? clock(d.a.check_out) : '–'}</td>
       <td><span class="row-end">${dayPill(d.s)}<button class="btn btn-ghost sm" data-mday="${d.iso}">Edit</button></span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing yet.</td></tr>'}</tbody></table></div>
     <p class="muted">Hours worked: ${durText(m.worked)}.</p>` });
   body.querySelectorAll('[data-mday]').forEach(b => b.addEventListener('click', () => markAttendance(p, b.dataset.mday, D)));

@@ -2014,3 +2014,6 @@ label.check.inline { display: inline-flex; }
 .n-push:empty { display: none; }
 .push-line.ok { color: #4ade80; } .push-line.warn { color: #fbbf24; }
 .n-push .link-btn { font-size: .8rem; }
+.push-devs { flex-basis: 100%; font-size: .78rem; color: var(--muted, #a1a1aa); }
+.push-devs summary { cursor: pointer; }
+.push-devs ul { margin: .3rem 0 0; padding-left: 1.1rem; }

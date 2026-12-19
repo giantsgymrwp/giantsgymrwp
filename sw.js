@@ -30,7 +30,8 @@ self.addEventListener('push', e => {
     const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     list.forEach(c => c.postMessage({ type: 'notif-new', id: d.id }));
     // the app is open on screen: it shows the notification itself (sound + bell)
-    if (list.some(c => c.visibilityState === 'visible' && c.focused)) return;
+    // (a test is always shown, so it can be checked from the phone itself)
+    if (d.kind !== 'push_test' && list.some(c => c.visibilityState === 'visible' && c.focused)) return;
     if (self.navigator.setAppBadge && d.unread) self.navigator.setAppBadge(d.unread).catch(() => {});
     return self.registration.showNotification(d.title || d.gym || 'Giants Gym', {
       body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png',

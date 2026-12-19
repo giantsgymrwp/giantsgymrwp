@@ -147,7 +147,9 @@ async function pushSetup() {
     const j = sub.toJSON();
     const { error } = await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_device: pushDevice() });
     if (error) throw new Error(/push_subscribe|schema cache/i.test(error.message) ? 'run 052_push.sql in Supabase' : error.message);
-    PUSH.state = 'on'; PUSH.err = '';
+    PUSH.state = 'on'; PUSH.err = ''; PUSH.endpoint = j.endpoint;
+    const { data: devs } = await sb.from('push_subscriptions').select('endpoint, device, last_ok, created_at').order('created_at');
+    PUSH.devices = devs || [];
   } catch (e) {
     PUSH.state = 'error'; PUSH.err = String(e?.message || e);
   }
@@ -164,7 +166,12 @@ async function pushForget() {
 function pushLineHTML() {
   const st = PUSH.state;
   if (notifState() !== 'granted') return '';
-  if (st === 'on') return '<span class="push-line ok">✓ Alerts arrive even when the app is closed</span><button class="link-btn" id="n-test">Send a test</button>';
+  if (st === 'on') {
+    const devs = PUSH.devices || [];
+    const list = devs.map(d => `<li>${esc(d.device || 'Device')}${d.endpoint === PUSH.endpoint ? ' <b>(this one)</b>' : ''}${d.last_ok ? '' : ' <span class="muted">· no alert delivered yet</span>'}</li>`).join('');
+    return `<span class="push-line ok">✓ Alerts arrive even when the app is closed</span><button class="link-btn" id="n-test">Send a test</button>
+      ${devs.length ? `<details class="push-devs"><summary>Your devices getting alerts (${devs.length})</summary><ul>${list}</ul></details>` : ''}`;
+  }
   if (st === 'busy') return '<span class="push-line muted">Setting up alerts for when the app is closed…</span>';
   if (st === 'unsupported') return `<span class="push-line warn">${NOTIF_DEVICE.ios && !NOTIF_DEVICE.installed ? 'On iPhone, add the app to the Home Screen to get alerts when it is closed.' : 'This browser can’t get alerts when the app is closed. Use Chrome.'}</span>`;
   if (st === 'error') return `<span class="push-line warn">Alerts when the app is closed are not on: ${esc(PUSH.err)}</span><button class="link-btn" id="n-retry">Try again</button>`;
