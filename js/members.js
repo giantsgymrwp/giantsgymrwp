@@ -1,5 +1,5 @@
 // Members: Gents / Ladies sections, search, registration, renewal, payments
-const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false };
+const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false, recent: { kind: '', days: 7 }, renewals: null };
 
 const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
 const isOwner = () => isBossRole(ME.role);
@@ -60,6 +60,7 @@ VIEWS.members = {
           <input type="search" id="mem-q" placeholder="Search name, phone, member or receipt no." value="${esc(MEM.q)}" aria-label="Search members">
           <button class="btn btn-ghost" id="mf-toggle" aria-expanded="${MEM.showFilters}">Filters <span class="seg-n" id="mf-count"></span></button>
         </div>
+        <div class="mem-recent" id="mem-recent"></div>
         <div class="chips" id="mem-chips" role="group" aria-label="Status"></div>
         <div class="mem-filters" id="mem-filters" ${MEM.showFilters ? '' : 'hidden'}>
           <label>Plan<select id="mf-plan"><option value="">Any plan</option></select></label>
@@ -106,7 +107,7 @@ VIEWS.members = {
     $('mf-to').addEventListener('change', e => setF('to', e.target.value));
     $('mf-sort').addEventListener('change', e => { MEM.colSort = null; setF('sort', e.target.value); });
     $('mf-clear').addEventListener('click', () => {
-      MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = '';
+      MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = ''; MEM.recent.kind = '';
       route(true);
     });
     $('mf-csv').addEventListener('click', () => {
@@ -153,6 +154,7 @@ async function loadMembers() {
   const ps = $('mf-plan');
   if (ps) { const names = [...new Set(MEM.rows.map(r => r.plan_name).filter(Boolean))].sort(); ps.innerHTML = '<option value="">Any plan</option>' + names.map(n => `<option ${MEM.f.plan === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
   if (MEM.f.receipt) await findReceipt(true);
+  if (MEM.recent.kind === 'renewed') { MEM.renewals = null; return loadRenewals(); }
   drawList();
 }
 
@@ -283,7 +285,8 @@ function filteredMembers() {
     && (!MEM.receiptIds || MEM.receiptIds.has(r.member_id))
     && (!F.fee || (F.fee === 'owes' ? owedOf(r) > 0 : owedOf(r) <= 0))
     && (!F.from || (dateOf(r) && dateOf(r) >= F.from))
-    && (!F.to || (dateOf(r) && dateOf(r) <= F.to)));
+    && (!F.to || (dateOf(r) && dateOf(r) <= F.to))
+    && (!MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom())));
   const num = r => Number((r.member_code || '').replace(/\D/g, '')) || 0;
   const sorters = {
     name: (a, b) => a.full_name.localeCompare(b.full_name),
@@ -293,6 +296,9 @@ function filteredMembers() {
     owed: (a, b) => owedOf(b) - owedOf(a),
   };
   rows.sort(sorters[F.sort] || sorters.name);
+  // Recent: newest first
+  if (MEM.recent.kind === 'added') rows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  if (MEM.recent.kind === 'renewed') rows.sort((a, b) => renewedOn(b).localeCompare(renewedOn(a)) || String(MEM.renewals[b.member_id]?.at || '').localeCompare(String(MEM.renewals[a.member_id]?.at || '')));
   // A column heading tapped in the list overrides the sort in Filters
   const C = MEM.colSort;
   if (C && C.key !== 'sno') {
@@ -344,9 +350,75 @@ const FILTERS = [
   ['removed', 'Removed', r => r.status === 'removed'],
 ];
 
+// ---------- Recently added / recently renewed ----------
+const RECENT_DAYS = [[1, 'Today'], [7, '7 days'], [30, '30 days']];
+const recentFrom = () => { const d = MEM.recent.days; return d === 1 ? todayISO() : addDaysISO(todayISO(), -(d - 1)); };
+const recDay = ts => { if (!ts) return ''; const d = new Date(ts); return isNaN(d) ? String(ts).slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const addedOn = r => recDay(r.created_at);
+const renewedOn = r => MEM.renewals?.[r.member_id]?.date || '';
+function drawRecent() {
+  const el = $('mem-recent'); if (!el) return;
+  const R = MEM.recent, on = !!R.kind;
+  el.innerHTML = `<div class="rec-bar ${on ? 'on' : ''}">
+      <button type="button" class="rec-switch" role="switch" aria-checked="${on}" id="rec-sw"><span class="rec-knob"></span></button>
+      <span class="rec-lbl">Recent</span>
+      <div class="rec-seg" role="radiogroup" aria-label="Show recent">
+        ${[['added', 'Added'], ['renewed', 'Renewed']].map(([k, l]) => `<button type="button" class="${R.kind === k ? 'on' : ''}" data-rk="${k}" aria-pressed="${R.kind === k}">${l}</button>`).join('')}
+      </div>
+      ${on ? `<div class="rec-seg rec-days" role="radiogroup" aria-label="How recent">${RECENT_DAYS.map(([d, l]) => `<button type="button" class="${R.days === d ? 'on' : ''}" data-rd="${d}">${l}</button>`).join('')}</div>` : ''}
+    </div>`;
+  el.querySelector('#rec-sw').addEventListener('click', () => setRecent(on ? '' : (R.last || 'added')));
+  el.querySelectorAll('[data-rk]').forEach(b => b.addEventListener('click', () => setRecent(R.kind === b.dataset.rk ? '' : b.dataset.rk)));
+  el.querySelectorAll('[data-rd]').forEach(b => b.addEventListener('click', () => { R.days = Number(b.dataset.rd); if (R.kind === 'renewed') loadRenewals(); else drawList(); }));
+}
+function setRecent(kind) {
+  MEM.recent.kind = kind; if (kind) MEM.recent.last = kind;
+  if (kind) MEM.filter = 'all';
+  if (kind === 'renewed') loadRenewals(); else drawList();
+}
+// A renewal = any membership after the member's first one. Date: when it was entered in the app
+// (for memberships brought in from the paper register: the day it started).
+async function loadRenewals() {
+  const from = recentFrom(), since = new Date(from + 'T00:00:00').toISOString();
+  const list = $('mem-list'); if (list && !MEM.renewals) list.innerHTML = '<div class="charging"><span></span></div>';
+  const ids = new Set(MEM.rows.map(r => r.member_id));
+  const sel = 'id, member_id, start_date, created_at, imported, cancelled, plans(name)';
+  let cand = await sb.from('subscriptions').select(sel).or(`created_at.gte.${since},start_date.gte.${from}`).eq('cancelled', false).limit(3000);
+  if (cand.error && /imported/.test(cand.error.message)) cand = await sb.from('subscriptions').select(sel.replace(' imported,', '')).or(`created_at.gte.${since},start_date.gte.${from}`).eq('cancelled', false).limit(3000);
+  const recent = (cand.data || []).filter(x => ids.has(x.member_id));
+  const who = [...new Set(recent.map(x => x.member_id))];
+  const all = [];
+  for (let i = 0; i < who.length; i += 150) {
+    const { data } = await sb.from('subscriptions').select('id, member_id, start_date, created_at').in('member_id', who.slice(i, i + 150)).eq('cancelled', false);
+    all.push(...(data || []));
+  }
+  const first = {};
+  all.forEach(x => { const f = first[x.member_id]; if (!f || x.start_date < f.start_date || (x.start_date === f.start_date && x.created_at < f.created_at)) first[x.member_id] = x; });
+  const out = {};
+  recent.forEach(x => {
+    if (first[x.member_id]?.id === x.id) return;                    // their first membership: not a renewal
+    const day = x.imported ? x.start_date : recDay(x.created_at);
+    if (!day || day < from || day > todayISO()) return;
+    if (!out[x.member_id] || day > out[x.member_id].date) out[x.member_id] = { date: day, plan: x.plans?.name || '', at: x.imported ? '' : x.created_at };
+  });
+  MEM.renewals = out; MEM.renewFor = from;
+  drawList();
+}
+function recentNote(r) {
+  const R = MEM.recent; if (!R.kind) return '';
+  if (R.kind === 'added') {
+    const t = r.created_at ? new Date(r.created_at) : null;
+    return `<span class="rec-tag">Added ${addedOn(r) === todayISO() ? 'today' : fmtDay(addedOn(r))}${t && !isNaN(t) ? ', ' + t.toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' }) : ''}</span>`;
+  }
+  const x = MEM.renewals?.[r.member_id]; if (!x) return '';
+  return `<span class="rec-tag rec-ren">Renewed ${x.date === todayISO() ? 'today' : fmtDay(x.date)}${x.plan ? ' · ' + esc(x.plan) : ''}</span>`;
+}
+
 function drawList() {
   const list = $('mem-list'); if (!list) return;
-  const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(fn).length]));
+  drawRecent();
+  const inRecent = r => !MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom());
+  const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r)).length]));
   $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
@@ -356,7 +428,8 @@ function drawList() {
   if ($('mf-count')) $('mf-count').textContent = nF || '';
   if (!rows.length) {
     list.innerHTML = MEM.rows.length
-      ? `<p class="empty">No members match.${nF ? ' <button class="link-btn" onclick="document.getElementById(\'mf-clear\').click()">Clear filters</button>' : ''}</p>`
+      ? MEM.recent.kind ? `<p class="empty">No ${SECTION_LABEL[MEM.section].toLowerCase()} members ${MEM.recent.kind === 'added' ? 'added' : 'renewed'} ${MEM.recent.days === 1 ? 'today' : 'in the last ' + MEM.recent.days + ' days'}.</p>`
+      : `<p class="empty">No members match.${nF ? ' <button class="link-btn" onclick="document.getElementById(\'mf-clear\').click()">Clear filters</button>' : ''}</p>`
       : `<div class="empty-big"><strong>No ${SECTION_LABEL[MEM.section].toLowerCase()} members yet</strong>
            <span class="muted">${canWrite() ? 'Tap “New registration” to add the first one.' : ''}</span></div>`;
     return;
@@ -371,7 +444,7 @@ function drawList() {
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span></span></div></td>
+              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${recentNote(r)}</span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>

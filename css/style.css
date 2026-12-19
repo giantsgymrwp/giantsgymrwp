@@ -1973,3 +1973,19 @@ label.check.inline { display: inline-flex; }
 .wa-ico-p { background: #25d366; } .wa-ico-b { background: #128c7e; }
 .wa-where { margin-top: .2rem; }
 @media (min-width: 900px) { .foot-btns { grid-template-columns: 1fr 1fr; } .foot-btns .btn:last-child { grid-column: 1 / -1; } }
+
+/* Members: Recent (added / renewed) switch */
+.mem-recent { margin: .1rem 0 .5rem; }
+.rec-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; }
+.rec-switch { width: 42px; height: 24px; border-radius: 999px; border: 1px solid var(--line-strong, #3a3a42); background: var(--panel-2, #1c1c22); position: relative; cursor: pointer; flex: none; padding: 0; transition: background .15s, border-color .15s; }
+.rec-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted, #a1a1aa); transition: transform .18s, background .15s; }
+.rec-bar.on .rec-switch { background: var(--brand, #ffe600); border-color: var(--brand, #ffe600); }
+.rec-bar.on .rec-knob { transform: translateX(18px); background: #111; }
+.rec-switch:focus-visible { outline: 2px solid var(--brand, #ffe600); outline-offset: 2px; }
+.rec-lbl { font-weight: 700; font-size: .9rem; }
+.rec-seg { display: inline-flex; border: 1px solid var(--line, #2a2a30); border-radius: 999px; padding: 2px; gap: 2px; }
+.rec-seg button { border: 0; background: none; color: var(--muted, #a1a1aa); font: inherit; font-size: .82rem; font-weight: 600; padding: .3rem .75rem; border-radius: 999px; cursor: pointer; }
+.rec-seg button.on { background: var(--brand, #ffe600); color: #111; }
+.rec-days button.on { background: var(--text, #f4f4f5); color: #111; }
+.rec-tag { display: inline-block; margin-top: .2rem; font-size: .72rem; font-weight: 700; color: #4ade80; background: rgba(74, 222, 128, .1); border-radius: 6px; padding: .05rem .4rem; }
+.rec-tag.rec-ren { color: #60a5fa; background: rgba(96, 165, 250, .12); }
