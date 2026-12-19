@@ -53,6 +53,21 @@ async function drawBioPanel(box) {
     if (u.fp == null) return '<span class="bio-ok">On machine</span>';
     return u.fp > 0 ? `<span class="bio-ok">✓ Fingerprint added${u.fp > 1 ? ` (${u.fp})` : ''}</span>` : '<span class="bio-need">Scan finger at the machine</span>';
   };
+  // role on the machine: what you chose in the app, else what the machine reports
+  const verNum = v => Number(String(v || '0').split('.').map((x, i) => i ? x.padStart(3, '0') : x).join('.')) || 0;
+  const lapVer = rep?.last_info?.app_version, rolesOk = rep ? verNum(lapVer) >= verNum('1.5') : true;
+  const machineAdmin = s => onMachine.get(s.bio_id)?.admin;
+  const wantAdmin = s => s.bio_admin ?? machineAdmin(s) ?? false;
+  const roleCell = s => {
+    if (s.bio_id == null) return '<span class="muted">—</span>';
+    const want = wantAdmin(s), have = machineAdmin(s);
+    const pending = s.bio_admin != null && have !== undefined && have !== s.bio_admin;
+    const ctl = ME.role === 'owner'
+      ? `<select class="bio-role" data-bio-role="${s.id}" aria-label="Role on the machine for ${esc(s.full_name)}">
+           <option value="user" ${!want ? 'selected' : ''}>Normal user</option><option value="admin" ${want ? 'selected' : ''}>Super admin</option></select>`
+      : `<span class="${want ? 'bio-admin-tag' : ''}">${want ? 'Super admin' : 'Normal user'}</span>`;
+    return ctl + (pending ? `<span class="muted small bio-role-wait">${rolesOk ? 'Changes at the next sync' : 'Needs the new laptop program (1.5)'}</span>` : '');
+  };
   const needFp = people.filter(s => s.bio_id != null && onMachine.get(s.bio_id)?.fp === 0);
   const memOk = !mems.error && Array.isArray(mems.data);
   const memList = memOk ? mems.data : [];
@@ -84,14 +99,16 @@ async function drawBioPanel(box) {
     </div>` : ''}
     <div class="panel">
       <div class="panel-head"><h2>Staff on the machine <span class="muted small">IDs 1–10</span></h2>${unlinked.filter(s => s.role !== 'owner').length ? `<button class="btn btn-primary sm" id="bio-auto">Give Machine IDs to ${unlinked.filter(s => s.role !== 'owner').length} staff</button>` : ''}</div>
-      <p class="muted small">You don't type names on the machine. Give each person a Machine ID here; the laptop writes their name, ending in <b>Gym Staff</b>, and their ID into the machine within about 2 minutes. Staff you switch off are removed from the machine. ${rep && rep.last_info.app_version !== '1.1' ? '<b class="warn-text">The laptop has the old sync program: copy the new GiantsGymSync folder onto it to turn this on.</b>' : ''}</p>
+      <p class="muted small">You don't type names on the machine. Give each person a Machine ID here; the laptop writes their name, ending in <b>Gym Staff</b>, and their ID into the machine within about 2 minutes. Staff you switch off are removed from the machine. ${rep && verNum(lapVer) < verNum('1.1') ? '<b class="warn-text">The laptop has the old sync program: copy the new GiantsGymSync folder onto it to turn this on.</b>' : ''}
+        <b>Machine role:</b> a <b>Super admin</b> can open the machine's menu (add fingerprints, change settings); a <b>Normal user</b> can only punch.${ME.role === 'owner' ? ' Change it here and the laptop sets it on the machine within about 2 minutes.' : ' Only the administrator can change it.'}
+        ${rep && !rolesOk ? '<b class="warn-text"> To change roles from here, copy the new GiantsGymSync folder (version 1.5) onto the laptop.</b>' : ''}</p>
       ${needFp.length ? `<div class="bio-howto"><b>${needFp.length} ${needFp.length === 1 ? 'person needs' : 'people need'} a fingerprint:</b> ${needFp.map(s => esc(s.full_name)).join(', ')}
         <ol><li>On the machine press <b>M/OK</b> → <b>User Mgt.</b> → <b>All Users</b>.</li><li>Pick their name (or search their Machine ID) → <b>Edit</b> → <b>Fingerprint</b>.</li><li>They press the same finger 3 times. Add a second finger as a spare.</li></ol></div>` : ''}
       ${staffHigh.length ? `<p class="small warn-text">Staff Machine IDs should be 1 to 10 (11 and up are for members). Change: ${staffHigh.map(s => `${esc(s.full_name)} (${s.bio_id})`).join(', ')}.</p>` : ''}
       ${rep?.last_info.roster_error ? `<p class="small warn-text">The laptop could not update the machine last time: ${esc(rep.last_info.roster_error)}</p>` : ''}
-      <table class="table compact bio-ids"><thead><tr><th>Staff</th><th>Machine ID</th><th>On the machine</th><th></th></tr></thead><tbody>
-        ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span>${s.bio_id != null ? `<br><span class="muted small">On the machine as <b>${esc(bioMachineName(s.full_name, s.bio_id <= 10))}</b></span>` : ''}</td>
-          <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td>${machineState(s)}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
+      <table class="table compact bio-ids"><thead><tr><th>Staff</th><th>Machine ID</th><th>Machine role</th><th>On the machine</th><th></th></tr></thead><tbody>
+        ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span>${s.bio_id != null ? `<br><span class="muted small"><span class="bio-id-in">ID ${s.bio_id} · </span>On the machine as <b>${esc(bioMachineName(s.full_name, s.bio_id <= 10))}</b></span>` : ''}<span class="bio-st-in"><br>${machineState(s)}</span></td>
+          <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td class="bio-role-td">${roleCell(s)}</td><td>${machineState(s)}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
       </tbody></table>
       ${extras.length ? `<p class="muted small" style="margin-top:.8rem">Also on the machine, not linked to staff here: ${extras.map(u => `${esc(u.name || 'No name')} (ID ${u.id}${u.admin ? ', machine admin' : ''})`).join(', ')}. ${unknown.length ? '' : 'Set one of these numbers as a staff member\'s Machine ID to link them.'}</p>` : ''}
     </div>
@@ -117,6 +134,23 @@ async function drawBioPanel(box) {
     ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : p.member_id && memList.find(m => m.id === p.member_id) ? `${esc(memList.find(m => m.id === p.member_id).full_name)} <span class="muted small">member</span>` : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
 
   box.querySelector('#bio-add').addEventListener('click', () => bioConnect(box));
+  box.querySelectorAll('[data-bio-role]').forEach(sel => sel.addEventListener('change', async () => {
+    const st = people.find(x => x.id === sel.dataset.bioRole), admin = sel.value === 'admin', before = wantAdmin(st);
+    // keep at least one super admin on the machine, or anyone could open its menu
+    if (!admin && rep) {
+      const left = (rep.last_info.users || []).filter(u => {
+        const p = people.find(x => x.bio_id === u.id);
+        return p ? (p.id === st.id ? false : wantAdmin(p)) : u.admin;
+      }).length;
+      if (!left) { sel.value = 'admin'; return toast('Keep at least one super admin on the machine. Without one, anyone can open its menu and change it. Make someone else super admin first.', 'bad'); }
+    }
+    sel.disabled = true;
+    const { error } = await sb.rpc('bio_set_admin', { p_staff: st.id, p_admin: admin });
+    sel.disabled = false;
+    if (error) { sel.value = before ? 'admin' : 'user'; return toast(/bio_set_admin|schema cache/i.test(error.message) ? 'Run 051_bio_admin.sql in Supabase first.' : errText(error), 'bad'); }
+    toast(`${st.full_name} will be ${admin ? 'a super admin' : 'a normal user'} on the machine${rolesOk ? ' within about 2 minutes' : ' once the laptop has the new program (1.5)'}`, 'good');
+    drawBioPanel(box);
+  }));
   box.querySelectorAll('[data-bio-del]').forEach(b => b.addEventListener('click', async e => {
     if (!confirmInline(e.currentTarget, 'Disconnect? The laptop will stop syncing')) return;
     const { error } = await sb.from('bio_devices').delete().eq('id', b.dataset.bioDel);

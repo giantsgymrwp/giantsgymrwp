@@ -1989,3 +1989,22 @@ label.check.inline { display: inline-flex; }
 .rec-days button.on { background: var(--text, #f4f4f5); color: #111; }
 .rec-tag { display: inline-block; margin-top: .2rem; font-size: .72rem; font-weight: 700; color: #4ade80; background: rgba(74, 222, 128, .1); border-radius: 6px; padding: .05rem .4rem; }
 .rec-tag.rec-ren { color: #60a5fa; background: rgba(96, 165, 250, .12); }
+
+/* Biometric: machine role per staff member */
+.bio-role { width: auto; min-width: 8.5rem; padding: .35rem .5rem; font-size: .85rem; }
+.bio-role-wait { display: block; margin-top: .2rem; }
+.bio-admin-tag { color: #fbbf24; font-weight: 700; }
+.bio-id-in { display: none; }
+@media (max-width: 640px) {
+  .bio-ids th:nth-child(2), .bio-ids td:nth-child(2) { display: none; }
+  .bio-id-in { display: inline; }
+  .bio-role { min-width: 0; width: 100%; font-size: .8rem; padding: .3rem .35rem; }
+  .bio-ids td, .bio-ids th { padding-left: .35rem; padding-right: .35rem; }
+  .bio-ids .btn.sm { padding: .3rem .5rem; }
+}
+.bio-st-in { display: none; }
+@media (max-width: 640px) {
+  .bio-ids th:nth-child(4), .bio-ids td:nth-child(4) { display: none; }
+  .bio-st-in { display: inline; font-size: .8rem; }
+  .bio-role-td { min-width: 7.6rem; }
+}

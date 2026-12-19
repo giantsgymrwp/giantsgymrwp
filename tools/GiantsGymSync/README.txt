@@ -45,7 +45,12 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    If your machine ever misbehaves with this, set switch_off_expired = no in settings.ini.
 5. A member's punch is a check-in in the app (Check-in section). Punching again within
    3 hours (leaving) does not count twice. If their membership has ended, reception gets an alert.
-Machine admins are never changed or removed by the program.
+6. Machine role (version 1.5): in the app, Settings > Biometric > Staff on the machine, the
+   administrator chooses Normal user or Super admin for each staff member. The laptop sets it
+   on the machine at the next sync. A super admin can open the machine's menu; a normal user
+   can only punch. Staff with no role chosen in the app keep the role they have on the machine.
+   The app will not let you remove the last super admin.
+Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 
 IF SOMETHING IS WRONG
