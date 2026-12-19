@@ -38,6 +38,7 @@ async function loadIdentity() {
 }
 
 async function logout() {
+  if (typeof pushForget === 'function') await pushForget();
   await sb.auth.signOut();
   window.location.href = 'index.html';
 }

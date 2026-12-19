@@ -22,6 +22,23 @@ self.addEventListener('fetch', e => {
   }
 });
 
+// A notification sent by the server (works when the app is closed)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    list.forEach(c => c.postMessage({ type: 'notif-new', id: d.id }));
+    // the app is open on screen: it shows the notification itself (sound + bell)
+    if (list.some(c => c.visibilityState === 'visible' && c.focused)) return;
+    if (self.navigator.setAppBadge && d.unread) self.navigator.setAppBadge(d.unread).catch(() => {});
+    return self.registration.showNotification(d.title || d.gym || 'Giants Gym', {
+      body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png',
+      tag: d.id || 'gg', data: { link: d.link || '', id: d.id }, vibrate: [120, 60, 120],
+    });
+  })());
+});
+
 // Tapping a notification opens (or brings back) the app
 self.addEventListener('notificationclick', e => {
   e.notification.close();

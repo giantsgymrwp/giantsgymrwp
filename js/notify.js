@@ -44,7 +44,7 @@ function notifState() { return NOTIF_DEVICE.supported ? Notification.permission 
 function requireNotifPermission() {
   const st = notifState();
   $('notif-gate')?.remove();
-  if (st === 'granted') return;
+  if (st === 'granted') { pushSetup(); return; }
   const D = NOTIF_DEVICE;
   const bellSvg = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
   let body;
@@ -99,6 +99,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && wi
 
 // Tapped a phone / computer notification: open what it's about
 navigator.serviceWorker?.addEventListener('message', e => {
+  if (e.data?.type === 'notif-new') { if (window.ME?.user) loadNotifs(); return; }
   if (e.data?.type !== 'notif-open') return;
   const n = NOTIF.list.find(x => x.id === e.data.id) || { link: e.data.link, read_at: 1 };
   goNotif(n);
@@ -110,6 +111,77 @@ function sysNotif(title, opts) {
   } catch (_) {}
 }
 function testNotif() { sysNotif(`${ME.gym?.name || 'Giants Gym'}: notifications are on`, { body: 'You’ll get alerts here on this device.', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'gg-test' }); }
+
+/* ---------- Push: notifications reach this device even when the app is closed ----------
+   The server (Edge Function gym-push, see 052_push.sql) sends every new notification to the
+   devices registered here. */
+const PUSH = { state: 'idle', err: '' };
+const pushUnb64 = s => { const t = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0)); };
+const pushDevice = () => { const u = navigator.userAgent; const os = /android/i.test(u) ? 'Android' : /iphone|ipad/i.test(u) ? 'iPhone' : /windows/i.test(u) ? 'Windows' : /mac/i.test(u) ? 'Mac' : 'Device';
+  const br = /edg\//i.test(u) ? 'Edge' : /chrome|crios/i.test(u) ? 'Chrome' : /firefox|fxios/i.test(u) ? 'Firefox' : /safari/i.test(u) ? 'Safari' : 'Browser';
+  return `${os} · ${br}${NOTIF_DEVICE.installed ? ' (installed app)' : ''}`; };
+async function pushKey() {
+  let k = null; try { k = localStorage.getItem('gg-push-key'); } catch (_) {}
+  if (k) return k;
+  const r = await fetch(`${window.GG_CONFIG.SUPABASE_URL}/functions/v1/gym-push?key=1`, { headers: { apikey: window.GG_CONFIG.SUPABASE_KEY } });
+  if (!r.ok) throw new Error(r.status === 404 ? 'gym-push is not deployed yet' : r.status === 401 ? 'switch off "Verify JWT" on gym-push' : 'gym-push answered ' + r.status);
+  k = (await r.json()).key; if (!k) throw new Error('no key from gym-push');
+  try { localStorage.setItem('gg-push-key', k); } catch (_) {}
+  return k;
+}
+async function pushSetup() {
+  if (PUSH.state === 'busy') return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { PUSH.state = 'unsupported'; drawPushLine(); return; }
+  if (notifState() !== 'granted' || !window.ME?.user) return;
+  PUSH.state = 'busy'; drawPushLine();
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const key = await pushKey();
+    let sub = await reg.pushManager.getSubscription();
+    // made with an older key? start again
+    if (sub && sub.options?.applicationServerKey) {
+      const a = new Uint8Array(sub.options.applicationServerKey), b = pushUnb64(key);
+      if (a.length !== b.length || a.some((v, i) => v !== b[i])) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushUnb64(key) });
+    const j = sub.toJSON();
+    const { error } = await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_device: pushDevice() });
+    if (error) throw new Error(/push_subscribe|schema cache/i.test(error.message) ? 'run 052_push.sql in Supabase' : error.message);
+    PUSH.state = 'on'; PUSH.err = '';
+  } catch (e) {
+    PUSH.state = 'error'; PUSH.err = String(e?.message || e);
+  }
+  drawPushLine();
+}
+// logging out: this device stops getting this person's notifications
+async function pushForget() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) await sb.rpc('push_unsubscribe', { p_endpoint: sub.endpoint });
+  } catch (_) {}
+}
+function pushLineHTML() {
+  const st = PUSH.state;
+  if (notifState() !== 'granted') return '';
+  if (st === 'on') return '<span class="push-line ok">✓ Alerts arrive even when the app is closed</span><button class="link-btn" id="n-test">Send a test</button>';
+  if (st === 'busy') return '<span class="push-line muted">Setting up alerts for when the app is closed…</span>';
+  if (st === 'unsupported') return `<span class="push-line warn">${NOTIF_DEVICE.ios && !NOTIF_DEVICE.installed ? 'On iPhone, add the app to the Home Screen to get alerts when it is closed.' : 'This browser can’t get alerts when the app is closed. Use Chrome.'}</span>`;
+  if (st === 'error') return `<span class="push-line warn">Alerts when the app is closed are not on: ${esc(PUSH.err)}</span><button class="link-btn" id="n-retry">Try again</button>`;
+  return '';
+}
+function drawPushLine() {
+  const el = $('n-push'); if (!el) return;
+  el.innerHTML = pushLineHTML();
+  $('n-retry')?.addEventListener('click', () => { try { localStorage.removeItem('gg-push-key'); } catch (_) {} pushSetup(); });
+  $('n-test')?.addEventListener('click', async e => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Sending…';
+    const { data, error } = await sb.rpc('push_test');
+    btn.disabled = false; btn.textContent = 'Send a test';
+    if (error) return toast(errText(error), 'bad');
+    toast(data > 1 ? `Test sent to your ${data} devices. Close the app to see it arrive.` : 'Test sent. Close or minimise the app: it arrives in a few seconds.', 'good');
+  });
+}
 
 /* ---------- notifications ---------- */
 const NOTIF = { list: [], ok: null, seen: new Set(), first: true, open: false, timer: null };
@@ -205,6 +277,7 @@ function drawBell() {
   const n = NOTIF.list.filter(x => !x.read_at).length;
   b.querySelector('.bell-count')?.remove();
   if (n) b.insertAdjacentHTML('beforeend', `<span class="bell-count">${n > 99 ? '99+' : n}</span>`);
+  try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (_) {}
   b.setAttribute('aria-label', n ? `Notifications, ${n} unread` : 'Notifications');
 }
 
@@ -221,9 +294,10 @@ function openNotifs() {
         <label><input type="checkbox" id="n-sound" ${p.sound ? 'checked' : ''}> Sound</label>
         <span class="n-device ${notifState() === 'granted' ? 'ok' : ''}">${notifState() === 'granted' ? '✓ On for this device' : 'Off for this device'}</span>
         ${ME.role === 'owner' ? '<a href="#settings" id="n-settings" style="margin-left:auto">Who gets what</a>' : ''}
+        <div class="n-push" id="n-push"></div>
       </div>
     </div>`);
-  drawNotifList();
+  drawNotifList(); drawPushLine();
   $('n-read').addEventListener('click', async () => {
     const ids = NOTIF.list.filter(x => !x.read_at).map(x => x.id); if (!ids.length) return;
     const now = new Date().toISOString(); NOTIF.list.forEach(x => { if (!x.read_at) x.read_at = now; });
@@ -290,6 +364,7 @@ async function goNotif(n) {
 
 function startNotifs() {
   loadNotifs();
+  pushSetup();
   const due = () => sb.rpc('notify_due').then(() => {}, () => {});
   due();
   clearInterval(NOTIF.timer);
