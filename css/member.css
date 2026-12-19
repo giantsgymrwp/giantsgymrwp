@@ -390,3 +390,4 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
   .cl-anim.play img, .cl-anim.play + .cl-line path, .cl-anim.play + .cl-line circle { animation: none !important; -webkit-mask-image: none; mask-image: none; }
   .cl-anim.wait img { opacity: 1; }
 }
+.cl-hero .cl-anim { margin-bottom: .7rem; }

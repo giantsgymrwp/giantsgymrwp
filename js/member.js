@@ -412,7 +412,6 @@ function consultSheet(D) {
   const body = openModal({ title: 'Clinic consultation', body: `
     <div class="cl-hero">
       ${clinicLogoAnim()}
-      ${clinicLine()}
       <p class="cl-doc"><b>${CLINIC.doctor}</b></p>
       <p class="cl-creds">${CLINIC.creds.map(c => `<span>${c}</span>`).join('')}</p>
       <p class="cl-sub">Advice from our clinic, for members of ${esc(D.gym?.name || 'Giants Gym')}. The clinic will call or WhatsApp you to arrange it.</p>
