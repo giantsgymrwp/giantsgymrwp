@@ -391,3 +391,17 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
   .cl-anim.wait img { opacity: 1; }
 }
 .cl-hero .cl-anim { margin-bottom: .7rem; }
+
+/* ---------- greeting after logging in ---------- */
+.mb-greet { position: fixed; inset: 0; z-index: 100; background: var(--mb-ink); display: grid; place-items: center; text-align: center; padding: 1.5rem; cursor: pointer; }
+.mb-greet > div { display: grid; justify-items: center; }
+.mb-greet .g1 { font-size: 1.05rem; font-weight: 600; color: #a5a5ad; animation: g-rise .45s .1s both; }
+.mb-greet .g2 { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; text-transform: uppercase; color: var(--mb-yellow);
+  font-size: clamp(4rem, 26vw, 7.5rem); line-height: .85; margin: .35rem 0 .7rem; max-width: 94vw; white-space: nowrap;
+  animation: g-pop .6s .35s cubic-bezier(.3, 1.4, .5, 1) both; }
+.mb-greet .g3 { font-size: .9rem; font-weight: 600; color: #c9c9cf; animation: g-rise .45s .85s both; }
+.mb-greet.out { animation: g-out .4s ease-in both; }
+@keyframes g-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes g-pop { from { opacity: 0; transform: translateY(24px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes g-out { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .mb-greet .g1, .mb-greet .g2, .mb-greet .g3 { animation: none; } .mb-greet.out { animation: g-fade .3s both; } @keyframes g-fade { to { opacity: 0; } } }

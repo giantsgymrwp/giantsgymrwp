@@ -103,6 +103,7 @@ function drawLogin(msg) {
     await busy($('mb-go'), 'Signing in…', async () => {
       const { error } = await sb.auth.signInWithPassword({ email: loginEmail(phone), password: pinPassword(pin) });
       if (error) return toast(/invalid|credentials/i.test(error.message) ? 'Mobile number or PIN is wrong. Ask at reception if you forgot your PIN.' : /banned/i.test(error.message) ? 'Your member login is switched off. Please ask at reception.' : errText(error), 'bad');
+      MB.greet = true;   // greet them by name once Home is ready
       await load();
     });
   });
@@ -121,6 +122,30 @@ async function load() {
   MB.data = data;
   ME.gym = { name: data.gym?.name };
   drawTabs(); draw();
+  if (MB.greet) { MB.greet = false; greet(data); }
+}
+
+/* ---------------- greeting after logging in ---------------- */
+// visits in a row, counting back from today (or yesterday, if not in yet today)
+function visitStreak(D) {
+  const days = new Set((D.visits?.recent || []).map(isoLocal)), today = D.member.today || isoLocal(Date.now());
+  let d = days.has(today) ? today : isoAdd(today, -1), n = 0;
+  while (days.has(d)) { n++; d = isoAdd(d, -1); }
+  return n;
+}
+function greet(D) {
+  const name = first(D.member.name) || 'Champ', streak = visitStreak(D);
+  const line = streak >= 2 ? `${streak} days in a row 🔥 Keep it going` : 'Good to see you again';
+  const el = document.createElement('div');
+  el.className = 'mb-greet'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div><span class="g1">Assalam-o-Alaikum,</span><b class="g2" style="font-size:min(7.5rem, 26vw, ${(150 / Math.max(name.length, 1)).toFixed(1)}vw)">${esc(name)}</b><span class="g3">${line}</span></div>`;
+  document.body.appendChild(el);
+  // shrink the name until it fits on one line, whatever font the phone has
+  const nm = el.querySelector('.g2');
+  for (let i = 0; i < 30 && nm.scrollWidth > nm.clientWidth; i++) nm.style.fontSize = (parseFloat(getComputedStyle(nm).fontSize) * .92) + 'px';
+  const bye = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 400); };
+  el.addEventListener('click', bye);
+  setTimeout(bye, reduceMotion() ? 1200 : 2100);
 }
 
 /* ---------------- shell ---------------- */
