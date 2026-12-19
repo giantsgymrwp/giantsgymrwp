@@ -282,7 +282,10 @@ function homeHTML(D) {
         : '<p class="muted">A trainer designs a plan for your goal, checked by our medical supervisor.</p><button class="btn btn-ghost btn-block" id="mb-pt">Ask for personal training</button>'}
     </section>
     ${plusCardHTML(D)}
-    ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}`;
+    <div class="mb-links">
+      ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}
+      <a class="btn btn-ghost btn-block web" href="gym.html" target="_blank" rel="noopener">Visit our web page</a>
+    </div>`;
 }
 function wireHome(D) {
   wirePlus(D);
