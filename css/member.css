@@ -254,3 +254,46 @@
 .nu-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .6rem 0 .4rem; }
 .nu-more div { font-size: .76rem; color: #a5a5ad; } .nu-more dt { margin: 0; } .nu-more dd { margin: 0; color: var(--mb-chalk); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .nu-kbar i, .nu-bar i, .nu-glass { transition: none; } }
+
+/* ---------- Dr Rasheed Wellness Clinic: the clinic's own look inside the gym app ----------
+   Clinic brand (clinic app): charcoal + lime #dee933, script logo with a stethoscope, Atkinson Hyperlegible. */
+.mb-body { --cl-lime: #dee933; --cl-char: #161718; --cl-surface: #1f2022; --cl-line: #34363a; --cl-ink: #ececea; --cl-soft: #a8a8a2;
+  --cl-font: 'Atkinson Hyperlegible', system-ui, sans-serif; }
+.cl-sheet { background: var(--cl-char) !important; border-top: 3px solid var(--cl-lime); font-family: var(--cl-font); color: var(--cl-ink); }
+.cl-sheet .modal-head { background: var(--cl-char); border-bottom: 0; }
+.cl-sheet .modal-head h2 { font-family: var(--cl-font); text-transform: none; letter-spacing: 0; font-weight: 700; color: var(--cl-soft); font-size: .95rem; }
+.cl-sheet .modal-body { background: var(--cl-char); }
+.cl-hero { text-align: center; margin: -.4rem 0 1.1rem; }
+.cl-logo { display: block; width: min(250px, 72%); height: auto; margin: 0 auto; }
+.cl-line { display: block; width: min(260px, 76%); height: 18px; margin: .1rem auto .6rem; color: var(--cl-lime); opacity: .9; }
+.cl-doc { margin: 0; font-size: 1.05rem; }
+.cl-creds { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; margin: .45rem 0 .6rem; }
+.cl-creds span { font-size: .72rem; font-weight: 700; color: var(--cl-lime); border: 1px solid rgba(222, 233, 51, .35); border-radius: 99px; padding: .12rem .55rem; }
+.cl-sub { color: var(--cl-soft); font-size: .86rem; line-height: 1.45; margin: 0 auto; max-width: 34ch; }
+.cl-form .lbl, .cl-form label { color: var(--cl-ink); font-family: var(--cl-font); }
+.cl-form textarea, .cl-form input:not([type=radio]) { background: var(--cl-surface); border-color: var(--cl-line); color: var(--cl-ink); font-family: var(--cl-font); }
+.cl-form textarea:focus, .cl-form input:focus { border-color: var(--cl-lime); box-shadow: 0 0 0 3px rgba(222, 233, 51, .2); outline: none; }
+.cl-topics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; margin: .4rem 0 .9rem; }
+.cl-topic { position: relative; cursor: pointer; }
+.cl-topic input { position: absolute; opacity: 0; inset: 0; }
+.cl-topic > span { display: grid; justify-items: center; gap: .35rem; text-align: center; padding: .7rem .25rem .6rem; border-radius: 14px; border: 1px solid var(--cl-line); background: var(--cl-surface); color: var(--cl-soft); transition: border-color .15s, background .15s, color .15s; }
+.cl-topic svg { width: 24px; height: 24px; }
+.cl-topic b { font-size: .74rem; line-height: 1.15; }
+.cl-topic input:checked + span { border-color: var(--cl-lime); background: rgba(222, 233, 51, .1); color: var(--cl-lime); }
+.cl-topic input:focus-visible + span { outline: 2px solid var(--cl-lime); outline-offset: 2px; }
+.cl-btn { background: var(--cl-lime) !important; color: #191a1b !important; border-color: var(--cl-lime) !important; font-family: var(--cl-font); font-weight: 700; }
+.cl-btn:hover { filter: brightness(1.05); }
+.cl-foot { display: flex; align-items: center; justify-content: center; gap: .4rem; margin: 1rem 0 0; color: var(--cl-soft); font-size: .76rem; }
+.cl-mark { width: 1.1em; height: 1.1em; color: var(--cl-lime); flex: none; }
+/* the clinic card on More, the clinic's reply on Home */
+.mb-body .cl-card { background: var(--cl-char); border: 1px solid var(--cl-line); border-top: 3px solid var(--cl-lime); text-align: center; font-family: var(--cl-font); }
+.mb-body .cl-card .cl-sub { margin-bottom: .9rem; }
+.cl-sent { color: var(--cl-lime); font-weight: 700; margin: 0; }
+.mb-body .cl-reply { background: var(--cl-char); border: 1px solid var(--cl-line); border-left: 4px solid var(--cl-lime); font-family: var(--cl-font); }
+.cl-from { display: flex; align-items: center; gap: .4rem; color: var(--cl-lime); font-size: .8rem; font-weight: 700; }
+.cl-reply p { color: var(--cl-ink); }
+/* the clinic tile among the quick actions */
+.mb-acts .cl-act .mb-act-ic { background: var(--cl-char); border: 1.5px solid var(--cl-lime); color: var(--cl-lime); }
+.mb-acts .cl-act .mb-act-ic .cl-mark { width: 22px; height: 22px; }
+@media (max-width: 360px) { .cl-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .cl-topic > span { transition: none; } }

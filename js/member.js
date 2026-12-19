@@ -225,7 +225,7 @@ function actionsHTML(D) {
     D.plus?.consult && ['clinic', 'Ask the clinic'],
     ['receipts', 'Receipts'],
   ].filter(Boolean);
-  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}"><span class="mb-act-ic">${ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
+  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark() : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
 }
 
 function homeHTML(D) {
@@ -243,7 +243,9 @@ function homeHTML(D) {
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
       : M.status === 'expired' || M.status === 'expiring_soon' || !M.plan ? `<button class="btn btn-primary btn-block mb-renew-big" id="mb-renew">${M.plan ? 'Renew membership' : 'Choose a plan'}</button>` : ''}
     ${actionsHTML(D)}
-    ${lastReply ? `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', consult: 'clinic consultation', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>` : ''}
+    ${lastReply ? (lastReply.kind === 'consult'
+      ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
+      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
     ${weekHTML(D)}
     ${slots.length ? `<section class="mb-card mb-times"><h2>${hr < 12 ? 'Open today' : 'Timings today'} <span class="muted small">${esc(SECTION_LABEL[m.section] || '')}</span></h2><p class="mb-slots">${slots.map(([a, b]) => {
         const now = new Date(), cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, open = a <= b ? cur >= a && cur < b : cur >= a || cur < b;
@@ -355,29 +357,60 @@ function plusSheet(D) {
     });
   });
 }
+/* ---------------- Clinic consultation: in Dr Rasheed Wellness Clinic's own look ---------------- */
+const CLINIC = {
+  name: 'Dr Rasheed Wellness Clinic', doctor: 'Dr Muhammad Hammad Rasheed',
+  creds: ['MBBS', 'Pain medicine', 'Certified nutritionist', 'Personal trainer'],
+  topics: [['Nutrition', 'Nutrition', '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'],
+    ['Training advice', 'Training', '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>'],
+    ['Pain or injury', 'Pain / injury', '<path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.3 5.5 5.5 0 0 1 21.3 12C19 16.6 12 21 12 21z"/><path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>'],
+    ['Other', 'Other', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/>']],
+};
+// the stethoscope line from the clinic logo: a tube that ends in a chest-piece dot
+const clinicLine = (cls = '') => `<svg class="cl-line ${cls}" viewBox="0 0 320 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 12c40-10 90 6 150 2s110-12 150-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="306" cy="10" r="5" fill="currentColor"/><circle cx="4" cy="12" r="3" fill="currentColor"/></svg>`;
+const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v5a5 5 0 0 0 10 0V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="3.5" r="1.3" fill="currentColor"/><circle cx="17" cy="3.5" r="1.3" fill="currentColor"/></svg>`;
 function consultSheet(D) {
   if (plusLocked(D, 'consult')) return plusSheet(D);
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
   const body = openModal({ title: 'Clinic consultation', body: `
-    <form id="mb-cf" class="form" novalidate>
-      <p class="muted small" style="margin-top:0">Our clinic (Dr Rasheed Wellness Clinic) will contact you to arrange it.</p>
-      <span class="lbl">About</span>
-      <div class="seg mb-seg">${[['Nutrition', 'Nutrition'], ['Training advice', 'Training'], ['Pain or injury', 'Pain / injury'], ['Other', 'Other']].map(([v, l], i) => `<label><input type="radio" name="topic" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-      <label>What would you like advice on?<textarea name="note" rows="3" maxlength="400" dir="auto" placeholder="e.g. Diet for fat loss, I train 4 days a week"></textarea></label>
+    <div class="cl-hero">
+      <img class="cl-logo" src="assets/clinic-logo-dark.png" alt="${CLINIC.name}" width="640" height="266">
+      ${clinicLine()}
+      <p class="cl-doc"><b>${CLINIC.doctor}</b></p>
+      <p class="cl-creds">${CLINIC.creds.map(c => `<span>${c}</span>`).join('')}</p>
+      <p class="cl-sub">Advice from our clinic, for members of ${esc(D.gym?.name || 'Giants Gym')}. The clinic will call or WhatsApp you to arrange it.</p>
+    </div>
+    <form id="mb-cf" class="form cl-form" novalidate>
+      <span class="lbl" id="cl-about">What is it about?</span>
+      <div class="cl-topics" role="radiogroup" aria-labelledby="cl-about">${CLINIC.topics.map(([v, l, p], i) => `<label class="cl-topic"><input type="radio" name="topic" value="${v}" ${i === 0 ? 'checked' : ''}><span>${ic(p)}<b>${l}</b></span></label>`).join('')}</div>
+      <label>Tell the doctor briefly<textarea name="note" rows="3" maxlength="400" dir="auto" placeholder="e.g. Diet for fat loss, I train 4 days a week"></textarea></label>
       <label>Best time to call <span class="muted small">(optional)</span><input name="when" maxlength="60" placeholder="e.g. after 6 pm"></label>
-      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="mb-cf-go">Send</button></div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn cl-btn" id="mb-cf-go">Send to the clinic</button></div>
+      <p class="cl-foot">${clinicMark()} ${CLINIC.name}</p>
     </form>` });
+  body.closest('.modal')?.classList.add('cl-sheet');
   body.querySelector('#mb-cf').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, msg = f.note.value.trim();
-    if (msg.length < 3) return toast('Tell us briefly what you\'d like advice on', 'bad');
+    if (msg.length < 3) return toast('Tell the doctor briefly what you\'d like advice on', 'bad');
     await busy($('mb-cf-go'), 'Sending…', async () => {
       const note = `${f.topic.value}: ${msg}${f.when.value.trim() ? ` (best time: ${f.when.value.trim()})` : ''}`;
       const { error } = await sb.rpc('member_request', { p_kind: 'consult', p_note: note });
       if (error) return toast(errText(error), 'bad');
-      closeModal(); toast('Sent. The clinic will contact you.', 'good'); load();
+      closeModal(); toast('Sent to Dr Rasheed Wellness Clinic. They will contact you.', 'good'); load();
     });
   });
+}
+// the clinic's card (More tab): the clinic's look in small
+function clinicCardHTML(D) {
+  const waiting = (D.requests || []).some(r => r.kind === 'consult' && r.status === 'new');
+  return `<section class="mb-card cl-card">
+    <img class="cl-logo" src="assets/clinic-logo-dark.png" alt="${CLINIC.name}" width="640" height="266" loading="lazy">
+    ${clinicLine()}
+    <p class="cl-sub">Nutrition, training and pain advice from ${CLINIC.doctor}.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
+    ${waiting ? '<p class="cl-sent">✓ Request sent. The clinic will contact you.</p>'
+      : plusLocked(D, 'consult') ? `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>` : '<button class="btn cl-btn btn-block" data-consult>Ask for a consultation</button>'}
+  </section>`;
 }
 
 /* ---------------- renew ---------------- */
@@ -725,10 +758,7 @@ function moreHTML(D) {
     <section class="mb-card"><h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p></section>
-    ${D.plus?.consult ? `<section class="mb-card"><h2>Clinic consultation</h2>
-      <p class="muted small">Nutrition and training advice from Dr Rasheed Wellness Clinic.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
-      ${(D.requests || []).some(r => r.kind === 'consult' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The clinic will contact you.</p>'
-        : plusLocked(D, 'consult') ? `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>` : '<button class="btn btn-primary btn-block" data-consult>Ask for a consultation</button>'}</section>` : ''}
+    ${D.plus?.consult ? clinicCardHTML(D) : ''}
     <section class="mb-card"><h2>Feedback or complaint</h2>
       <form id="mb-fb" class="form" novalidate>
         <div class="seg mb-seg">${[['feedback', 'Feedback'], ['complaint', 'Complaint'], ['suggestion', 'Idea']].map(([v, l], i) => `<label><input type="radio" name="kind" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
