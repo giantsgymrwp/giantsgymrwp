@@ -94,12 +94,12 @@ function requireNotifPermission() {
   $('ng-logout').addEventListener('click', () => logout());
 }
 // If permission is changed while the app is open (e.g. in Settings), react to it
-try { navigator.permissions?.query({ name: 'notifications' }).then(ps => { ps.onchange = () => { if (window.ME?.user) requireNotifPermission(); }; }).catch(() => {}); } catch (_) {}
-document.addEventListener('visibilitychange', () => { if (!document.hidden && window.ME?.user && $('notif-gate')) requireNotifPermission(); });
+try { navigator.permissions?.query({ name: 'notifications' }).then(ps => { ps.onchange = () => { if (ME.user) requireNotifPermission(); }; }).catch(() => {}); } catch (_) {}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME.user && $('notif-gate')) requireNotifPermission(); });
 
 // Tapped a phone / computer notification: open what it's about
 navigator.serviceWorker?.addEventListener('message', e => {
-  if (e.data?.type === 'notif-new') { if (window.ME?.user) loadNotifs(); return; }
+  if (e.data?.type === 'notif-new') { if (ME.user) loadNotifs(); return; }
   if (e.data?.type !== 'notif-open') return;
   const n = NOTIF.list.find(x => x.id === e.data.id) || { link: e.data.link, read_at: 1 };
   goNotif(n);
@@ -132,7 +132,7 @@ async function pushKey() {
 async function pushSetup() {
   if (PUSH.state === 'busy') return;
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) { PUSH.state = 'unsupported'; drawPushLine(); return; }
-  if (notifState() !== 'granted' || !window.ME?.user) return;
+  if (notifState() !== 'granted' || !ME.user) return;
   PUSH.state = 'busy'; drawPushLine();
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -168,7 +168,7 @@ function pushLineHTML() {
   if (st === 'busy') return '<span class="push-line muted">Setting up alerts for when the app is closed…</span>';
   if (st === 'unsupported') return `<span class="push-line warn">${NOTIF_DEVICE.ios && !NOTIF_DEVICE.installed ? 'On iPhone, add the app to the Home Screen to get alerts when it is closed.' : 'This browser can’t get alerts when the app is closed. Use Chrome.'}</span>`;
   if (st === 'error') return `<span class="push-line warn">Alerts when the app is closed are not on: ${esc(PUSH.err)}</span><button class="link-btn" id="n-retry">Try again</button>`;
-  return '';
+  return '<span class="push-line warn">Alerts when the app is closed are not on yet.</span><button class="link-btn" id="n-retry">Turn on</button>';
 }
 function drawPushLine() {
   const el = $('n-push'); if (!el) return;
