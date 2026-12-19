@@ -405,3 +405,24 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
 @keyframes g-pop { from { opacity: 0; transform: translateY(24px) scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes g-out { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .mb-greet .g1, .mb-greet .g2, .mb-greet .g3 { animation: none; } .mb-greet.out { animation: g-fade .3s both; } @keyframes g-fade { to { opacity: 0; } } }
+
+/* ---------- opening animation (knurl wipe) ---------- */
+.mb-splash { position: fixed; inset: 0; z-index: 200; background: var(--mb-ink); overflow: hidden; cursor: pointer;
+  animation: sp-bg .01s 1.05s forwards, sp-end .01s 1.75s forwards; }
+.sp-plate { position: absolute; inset: 0; display: grid; place-items: center;
+  /* the cross-hatched grip on a bar, in gym yellow */
+  background:
+    repeating-linear-gradient(45deg, rgba(0,0,0,.13) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.13) 0 2px, transparent 2px 9px),
+    var(--mb-yellow);
+  box-shadow: 0 0 0 9999px transparent;
+  animation: sp-wipe 1.6s cubic-bezier(.75, 0, .25, 1) both; }
+.sp-logo { width: min(52vw, 230px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 10px 40px rgba(0,0,0,.45);
+  animation: sp-stamp .55s .38s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes sp-wipe { 0% { transform: translateX(-102%); } 30%, 62% { transform: none; } 100% { transform: translateX(102%); } }
+@keyframes sp-stamp { from { transform: scale(1.7); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes sp-bg { to { background: transparent; } }
+@keyframes sp-end { to { opacity: 0; visibility: hidden; } }
+.mb-splash.calm { animation: sp-end .3s 1s forwards; }
+.mb-splash.calm .sp-plate { animation: none; }
+.mb-splash.calm .sp-logo { animation: none; }

@@ -429,7 +429,6 @@ function clinicLogoWatch() {
   els.forEach(e => io.observe(e));
 }
 // the stethoscope line from the clinic logo: a tube that ends in a chest-piece dot
-const clinicLine = (cls = '') => `<svg class="cl-line ${cls}" viewBox="0 0 320 24" aria-hidden="true" preserveAspectRatio="none"><path d="M4 12c40-10 90 6 150 2s110-12 150-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="306" cy="10" r="5" fill="currentColor"/><circle cx="4" cy="12" r="3" fill="currentColor"/></svg>`;
 const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v5a5 5 0 0 0 10 0V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="3.5" r="1.3" fill="currentColor"/><circle cx="17" cy="3.5" r="1.3" fill="currentColor"/></svg>`;
 function consultSheet(D) {
   if (plusLocked(D, 'consult')) return plusSheet(D);
@@ -467,7 +466,6 @@ function clinicCardHTML(D) {
   const waiting = (D.requests || []).some(r => r.kind === 'consult' && r.status === 'new');
   return `<section class="mb-card cl-card">
     ${clinicLogoAnim('in-view')}
-    ${clinicLine()}
     <p class="cl-sub">Nutrition, training and pain advice from ${CLINIC.doctor}.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
     ${waiting ? '<p class="cl-sent">✓ Request sent. The clinic will contact you.</p>'
       : plusLocked(D, 'consult') ? `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>` : '<button class="btn cl-btn btn-block" data-consult>Ask for a consultation</button>'}

@@ -18,6 +18,22 @@
   <link rel="stylesheet" href="css/member.css">
 </head>
 <body class="mb-body">
+  <!-- opening animation: a knurled yellow plate sweeps across with the logo, once per app open -->
+  <div id="mb-splash" class="mb-splash" aria-hidden="true">
+    <div class="sp-plate"><img src="assets/giants-gym-logo.jpg" alt="" class="sp-logo"></div>
+  </div>
+  <script>
+    (function () {
+      var el = document.getElementById('mb-splash'), seen = false;
+      try { seen = sessionStorage.getItem('gg-splash') === '1'; sessionStorage.setItem('gg-splash', '1'); } catch (e) {}
+      if (seen) { el.remove(); return; }
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) el.classList.add('calm');
+      var done = function () { if (el.parentNode) el.remove(); };
+      el.addEventListener('animationend', function (e) { if (e.target === el && e.animationName === 'sp-end') done(); });
+      el.addEventListener('click', done);
+      setTimeout(done, 2600);   // never let it get in the way
+    })();
+  </script>
   <main id="mb-root" class="mb-root" aria-live="polite">
     <div class="mb-loading"><img src="assets/giants-gym-logo.jpg" alt="Giants Gym" class="mb-logo-big"></div>
   </main>
