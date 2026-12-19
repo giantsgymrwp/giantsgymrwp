@@ -51,12 +51,13 @@ VIEWS.tasks = {
         // open WhatsApp now, while the tap still counts as the user's (phones block pop-ups opened later)
         const person = people.find(x => x.id === row.assigned_to), wantWa = f.wa.checked && person && person.id !== ME.user.id;
         try { localStorage.setItem('gg-task-wa', f.wa.checked ? '1' : '0'); } catch (_) {}
-        const waWin = wantWa && waNumber(person.phone) ? window.open('', '_blank') : null;
+        const waOk = wantWa && waNumber(person.phone), waWin = waOk && !waBizOn() ? window.open('', '_blank') : null;
         const { error } = await sb.from('tasks').insert(row);
         if (error) { waWin?.close(); return toast(/relation|does not exist|schema cache/i.test(error.message) ? 'Run 011_tasks.sql in Supabase first.' : errText(error), 'bad'); }
         const who = f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '');
         if (waWin) waWin.location.href = waTo(person.phone, taskWaText(person, [row]));
-        toast(`Task given to ${who}${wantWa && !waWin ? '. No WhatsApp number saved for them: add it in Staff → Today → Phone' : ''}`, wantWa && !waWin ? 'bad' : 'good');
+        else if (waOk) location.href = waUrl(waTo(person.phone, taskWaText(person, [row])));
+        toast(`Task given to ${who}${wantWa && !waOk ? '. No WhatsApp number saved for them: add it in Staff → Today → Phone' : ''}`, wantWa && !waOk ? 'bad' : 'good');
         f.title.value = ''; f.details.value = ''; f.urgent.checked = false; f.title.focus();
         drawTasks();
       });

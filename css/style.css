@@ -1961,3 +1961,15 @@ label.check.inline { display: inline-flex; }
 .mem-table .bio-st.warn { color: #fbbf24; }
 .bio-in { display: none; }
 @media (max-width: 1000px) { .mem-table .bio-col { display: none; } .bio-in { display: inline; } }
+
+/* Which WhatsApp opens on this phone */
+.foot-btns { grid-template-columns: repeat(3, 1fr); }
+.wa-pick { display: grid; gap: .6rem; margin: .8rem 0; }
+.wa-opt { display: flex; align-items: center; gap: .8rem; padding: .8rem 1rem; border: 1.5px solid var(--line, #2a2a30); border-radius: 14px; cursor: pointer; }
+.wa-opt:has(input:checked) { border-color: #25d366; background: rgba(37, 211, 102, .07); }
+.wa-opt input { accent-color: #25d366; width: 18px; height: 18px; flex: none; }
+.wa-opt b { display: block; } .wa-opt small { color: var(--muted, #a1a1aa); }
+.wa-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; }
+.wa-ico-p { background: #25d366; } .wa-ico-b { background: #128c7e; }
+.wa-where { margin-top: .2rem; }
+@media (min-width: 900px) { .foot-btns { grid-template-columns: 1fr 1fr; } .foot-btns .btn:last-child { grid-column: 1 / -1; } }

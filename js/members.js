@@ -1154,11 +1154,11 @@ function receiptWaText(r, link) {
 }
 // Opens the member's WhatsApp chat with the receipt message (tab opened first so phones don't block it)
 async function sendReceiptWA(r, phone) {
-  const w = window.open('', '_blank');
+  const w = waBizOn() ? null : window.open('', '_blank');   // Business opens the app instead of a tab
   const link = await receiptLink(r.receipt_no || r.no);
   const href = waTo(phone, receiptWaText(r, link));
   if (!href) { w?.close(); return toast('This phone number cannot be used on WhatsApp', 'bad'); }
-  if (w) w.location.href = href; else location.href = href;
+  if (w) w.location.href = href; else location.href = waUrl(href);
   if (!link) toast('Sent without the receipt link. Run 040_receipt_links.sql in Supabase to include it.', 'bad');
 }
 

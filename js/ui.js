@@ -202,3 +202,64 @@ document.addEventListener('click', e => {
   }
   try { inp.focus({ preventScroll: true }); } catch (_) {}
 }, true);
+
+// ---------- Which WhatsApp opens on this phone (WhatsApp or WhatsApp Business) ----------
+// Saved on this device only: each phone chooses for itself. Android can open a chosen app directly;
+// iPhone and computers open whichever WhatsApp the phone/computer uses.
+const WA_APP_KEY = 'gg-wa-app';
+const WA_ANDROID = /Android/i.test(navigator.userAgent);
+const WA_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function waApp() { try { return localStorage.getItem(WA_APP_KEY) || 'whatsapp'; } catch (_) { return 'whatsapp'; } }
+const waBizOn = () => WA_ANDROID && waApp() === 'business';
+const WA_RE = /^https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send|(?:web\.)?whatsapp\.com\/send)\/?(\d*)\/?(?:\?(.*))?$/i;
+const isWaUrl = u => WA_RE.test(String(u || ''));
+// wa.me link → link that opens WhatsApp Business directly (Android), or the same link
+function waUrl(u) {
+  const m = String(u || '').match(WA_RE);
+  if (!m || !waBizOn()) return u;
+  const p = new URLSearchParams(m[2] || '');
+  const phone = m[1] || (p.get('phone') || '').replace(/\D/g, ''), text = p.get('text') || '';
+  const q = [phone ? 'phone=' + phone : '', text ? 'text=' + encodeURIComponent(text) : ''].filter(Boolean).join('&');
+  return `intent://send${q ? '?' + q : ''}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(u)};end`;
+}
+// open a WhatsApp link in the chosen app
+function waGo(u) { if (!u) return; if (waBizOn()) location.href = waUrl(u); else window.open(u, '_blank', 'noopener') || (location.href = u); }
+
+// every WhatsApp button and link in the app follows the choice
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || !waBizOn() || !isWaUrl(a.href)) return;
+  e.preventDefault(); e.stopPropagation();
+  location.href = waUrl(a.href);
+}, true);
+(() => {
+  const open = window.open.bind(window);
+  window.open = function (u, ...rest) {
+    if (typeof u === 'string' && waBizOn() && isWaUrl(u)) { location.href = waUrl(u); return null; }
+    return open(u, ...rest);
+  };
+})();
+
+function openWaChoice() {
+  window.closeMenu?.();
+  const cur = waApp();
+  const body = openModal({ title: 'WhatsApp on this phone', body: `
+    <p class="muted">Choose which WhatsApp opens when you tap a WhatsApp button in the app (receipts, reminders, tasks, members).</p>
+    <div class="wa-pick">
+      <label class="wa-opt"><input type="radio" name="wa-app" value="whatsapp" ${cur !== 'business' ? 'checked' : ''}>
+        <span class="wa-ico wa-ico-p">W</span><span><b>WhatsApp</b><small>Your normal WhatsApp</small></span></label>
+      <label class="wa-opt"><input type="radio" name="wa-app" value="business" ${cur === 'business' ? 'checked' : ''}>
+        <span class="wa-ico wa-ico-b">B</span><span><b>WhatsApp Business</b><small>The gym's business number</small></span></label>
+    </div>
+    <p class="small muted wa-where">${WA_ANDROID ? 'Saved on this phone only. Other staff phones keep their own choice.'
+      : WA_IOS ? 'On iPhone the app cannot choose: iPhone opens the WhatsApp it uses for links. If both are installed and the wrong one opens, delete and reinstall the other one, or use the gym\'s Android phone for messages.'
+      : 'On a computer, WhatsApp opens in the WhatsApp you are logged in to (app or web). This choice is for Android phones.'}</p>
+    <div class="btn-row end"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="wa-save">Save</button></div>` });
+  body.querySelector('#wa-save').addEventListener('click', () => {
+    const v = body.querySelector('input[name="wa-app"]:checked')?.value || 'whatsapp';
+    try { localStorage.setItem(WA_APP_KEY, v); } catch (_) {}
+    closeModal(); toast(v === 'business' ? 'WhatsApp buttons now open WhatsApp Business' : 'WhatsApp buttons now open WhatsApp', 'good');
+    document.querySelectorAll('[data-wa-app]').forEach(el => { el.textContent = v === 'business' ? 'Business' : 'WhatsApp'; });
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('#wa-app-btn, [data-wa-choice]')) { e.preventDefault(); openWaChoice(); } });
