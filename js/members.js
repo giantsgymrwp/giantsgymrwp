@@ -977,6 +977,9 @@ async function saveCustomEnd(memberId, form, result) {
   if (!error) result.end_date = end;
 }
 
+// Renewing: receptionists and trainers must type the paper receipt no., unless the administrator switched it off
+const paperMust = () => !isBossRole(ME.role) && ME.gymRow?.renew_paper_required !== false;
+
 // Gym's own paper receipt number: its own column (021) or, before that is run, in the notes
 // Old paper receipt typed in later: date its payment on the receipt date (024_receipt_dates.sql)
 async function moveToReceiptDate(memberId, date) {
@@ -1327,9 +1330,9 @@ async function openRenewal(mem, s) {
       </div>
       <h3 class="sub-h">Payment</h3>
       ${paymentHTML({ discount: true })}
-      <h3 class="sub-h">Paper receipt <span class="muted small">(optional)</span></h3>
+      <h3 class="sub-h">Paper receipt ${paperMust() ? '<span class="req-tag">Required</span>' : '<span class="muted small">(optional)</span>'}</h3>
       <div class="grid2 ren-paper">
-        <label>Gym receipt no. <span class="muted small">(on the paper receipt)</span><input name="paper_no" inputmode="numeric" maxlength="20" placeholder="e.g. 1234"></label>
+        <label>Gym receipt no. <span class="muted small">(on the paper receipt)</span><input name="paper_no" inputmode="numeric" maxlength="20" placeholder="e.g. 1234" ${paperMust() ? 'required aria-required="true"' : ''}></label>
         <div class="ren-photo">
           <span class="lbl">Photo of the paper receipt</span>
           <div class="ren-photo-row">
@@ -1351,6 +1354,7 @@ async function openRenewal(mem, s) {
   // paper receipt photo: preview, change or remove
   let paperFile = null;
   const prev = body.querySelector('.ren-photo-prev'), pbtn = body.querySelector('.ren-photo-btn span');
+  form.paper_no?.addEventListener('input', () => form.paper_no.classList.remove('invalid'));
   form.paper_photo?.addEventListener('change', () => {
     const f = form.paper_photo.files?.[0]; if (!f) return;
     if (!/^image\//.test(f.type)) { toast('Choose a photo', 'bad'); form.paper_photo.value = ''; return; }
@@ -1365,6 +1369,10 @@ async function openRenewal(mem, s) {
     const pl = (MEM.plans || []).find(p => p.id === plan);
     const price = Number(form.price?.value || pl?.price || 0), total = price - Math.min(formDiscount(form), price);
     if (Number(form.amount.value || 0) > total) { err.textContent = 'The amount received is more than the fee.'; err.hidden = false; return; }
+    if (paperMust() && form.paper_no && !form.paper_no.value.trim()) {
+      err.textContent = 'Enter the gym receipt no. from the paper receipt.'; err.hidden = false;
+      form.paper_no.focus(); form.paper_no.classList.add('invalid'); return;
+    }
     await busy(body.querySelector('#ren-save'), 'Saving…', async () => {
       const { data, error } = await rpcFees('renew_member', {
         p_member: mem.id, p_plan: plan, p_start: form.start.value || null,

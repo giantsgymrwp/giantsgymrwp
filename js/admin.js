@@ -340,6 +340,12 @@ VIEWS.settings = {
               <span class="muted small">When off, the gents receptionist sees only Gents plans and the ladies receptionist only Ladies plans (plus plans for both sections).</span></span></label>
           </div>` : ''}
           <div class="panel">
+            <h2>Renewals</h2>
+            <label class="switch"><input type="checkbox" name="renew_paper_required" ${g.renew_paper_required !== false ? 'checked' : ''} ${owner ? '' : 'disabled'}>
+              <span class="track"></span><span><strong>Receptionists must enter the paper receipt number</strong><br>
+              <span class="muted small">When on, a renewal can’t be saved without the gym receipt no. from the paper receipt. You and managers can still leave it blank.${'renew_paper_required' in g ? '' : ' <b class="warn-text">Run 053_renew_paper_required.sql in Supabase to be able to switch it off.</b>'}</span></span></label>
+          </div>
+          <div class="panel">
             <h2>New registrations</h2>
             <label class="switch"><input type="checkbox" name="require_approval" ${g.require_approval ? 'checked' : ''} ${owner ? '' : 'disabled'}>
               <span class="track"></span><span><strong>I approve every new registration</strong><br>
@@ -393,6 +399,7 @@ VIEWS.settings = {
           upd.whatsapp_community_url = link || null;
         }
         if (f.desk_sees_all_plans) upd.desk_sees_all_plans = f.desk_sees_all_plans.checked;
+        if (f.renew_paper_required && 'renew_paper_required' in g) upd.renew_paper_required = f.renew_paper_required.checked;
         Object.assign(upd, { require_approval: f.require_approval.checked,
           name: f.name.value.trim() || g.name, phone: f.phone.value.trim() || null, address: f.address.value.trim() || null });
         const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
