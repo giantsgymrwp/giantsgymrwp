@@ -57,7 +57,7 @@ VIEWS.members = {
       <div id="scan-hint"></div>
       <div class="mem-tools">
         <div class="mem-search-row">
-          <input type="search" id="mem-q" placeholder="Search name, phone, member or receipt no." value="${esc(MEM.q)}" aria-label="Search members">
+          <input type="search" id="mem-q" placeholder="Search anything: name, phone, plan, receipt, finger ID…" value="${esc(MEM.q)}" aria-label="Search members">
           <button class="btn btn-ghost" id="mf-toggle" aria-expanded="${MEM.showFilters}">Filters <span class="seg-n" id="mf-count"></span></button>
         </div>
         <div class="mem-recent" id="mem-recent"></div>
@@ -134,11 +134,13 @@ async function loadMembers() {
   // gym receipt no. / date for the filters (once 021 is run)
   MEM.extra = {};
   const [ex, fp] = await Promise.all([
-    sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id').eq('section', MEM.section)
+    sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id, emergency_contact_name, emergency_contact_phone, notes, pt_trainer').eq('section', MEM.section)
+      .then(r => r.error ? sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id, emergency_contact_name, emergency_contact_phone, notes').eq('section', MEM.section) : r)
       .then(r => r.error ? sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section) : r),
     sb.rpc('bio_fp_status').then(r => r, () => ({}))]);
   if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
-  MEM.fp = fp?.data || null;   // what the fingerprint machine last reported
+  MEM.fp = fp?.data || null;
+  if (!MEM.staffNames) sb.from('staff').select('id, full_name').then(({ data }) => { MEM.staffNames = Object.fromEntries((data || []).map(x => [x.id, x.full_name])); });   // what the fingerprint machine last reported
   // latest app receipt for each member in this list
   MEM.lastRc = {};
   const ids = MEM.rows.map(r => r.member_id);
@@ -270,16 +272,46 @@ async function findReceipt(quiet) {
   if (!quiet) drawList();
 }
 
+// ---------- Search: everything shown about a member ----------
+const STATUS_WORDS = { active: 'active', expiring_soon: 'ending soon expiring', expired: 'expired', pending: 'pending awaiting approval', no_plan: 'no plan', removed: 'removed', rejected: 'rejected' };
+const digitsOf = v => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('0092')) d = d.slice(2); if (d.startsWith('92') && d.length === 12) d = '0' + d.slice(2); return d; };
+function searchText(r) {
+  const x = MEM.extra?.[r.member_id] || {};
+  return [r.full_name, r.member_code, r.plan_name, STATUS_WORDS[r.status], owedOf(r) > 0 ? 'fee due owes balance' : '',
+    r.details_pending ? 'needs details' : '', x.emergency_contact_name, x.notes, x.pt_trainer ? 'pt personal training trainer ' + (MEM.staffNames?.[x.pt_trainer] || '') : '',
+    r.gender].filter(Boolean).join(' ').toLowerCase();
+}
+// one word or number of the search: does this member match it?
+function wordMatch(r, w, hay) {
+  if (!/^\d+$/.test(w)) return hay.includes(w);
+  {
+    const x = MEM.extra?.[r.member_id] || {}, n = Number(w);
+    if (Number((r.member_code || '').replace(/\D/g, '')) === n) return true;      // member no.
+    if (x.bio_id != null && Number(x.bio_id) === n) return true;                    // finger ID
+    if (rcMatch(r, w)) return true;                                                 // gym / app receipt
+    const d = digitsOf(w);
+    if (d.length >= 3 && (digitsOf(r.phone).includes(d) || digitsOf(x.emergency_contact_phone).includes(d))) return true;
+  }
+  return false;
+}
+function searchMatch(r, q) {
+  if (!q) return true;
+  if (rcMatch(r, q)) return true;                                                   // "R.No 2818", "App No 101"…
+  const fm = q.match(/^(?:finger|fp|bio|machine)\s*(?:id|no\.?)?\s*[:#-]?\s*(\d+)$/i);
+  if (fm) { const b = MEM.extra?.[r.member_id]?.bio_id; return b != null && Number(b) === Number(fm[1]); }
+  const qd = digitsOf(q);
+  if (/^[\d\s+()-]+$/.test(q) && qd.length >= 7) return digitsOf(r.phone).includes(qd) || digitsOf(MEM.extra?.[r.member_id]?.emergency_contact_phone).includes(qd);
+  const hay = searchText(r);
+  if (/\D/.test(q.replace(/\s/g, '')) && hay.includes(q)) return true;
+  return q.split(/\s+/).filter(Boolean).every(w => wordMatch(r, w, hay));
+}
+
 function filteredMembers() {
   const fn = (FILTERS.find(f => f[0] === MEM.filter) || FILTERS[0])[2];
   const q = MEM.q.trim().toLowerCase(), qd = q.replace(/\D/g, ''), F = MEM.f;
   const code = F.code.toLowerCase().replace(/\s/g, ''), codeNum = code.replace(/\D/g, '');
   const dateOf = r => ({ join: r.join_date || (r.created_at || '').slice(0, 10), start: r.start_date, end: r.end_date, receipt: MEM.extra[r.member_id]?.paper_receipt_date }[F.dateKind] || '');
-  const rows = MEM.rows.filter(fn).filter(r => (!q
-      || r.full_name.toLowerCase().includes(q)
-      || (r.member_code || '').toLowerCase().includes(q)
-      || (qd.length >= 3 && (r.phone || '').includes(qd))
-      || rcMatch(r, q))
+  const rows = MEM.rows.filter(fn).filter(r => searchMatch(r, q)
     && (!F.plan || r.plan_name === F.plan)
     && (!code || (r.member_code || '').toLowerCase() === code || (codeNum && Number((r.member_code || '').replace(/\D/g, '')) === Number(codeNum)))
     && (!MEM.receiptIds || MEM.receiptIds.has(r.member_id))
