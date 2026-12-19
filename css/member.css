@@ -199,3 +199,58 @@
   .pass-qr { width: 120px; }
   .mb-acts button { width: 76px; }
 }
+
+/* ---------- Food tab ---------- */
+.nu-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.nu-head .mb-h { margin-bottom: .6rem; }
+.nu-day { display: flex; align-items: center; gap: .2rem; background: var(--mb-plate); border-radius: 99px; padding: .2rem; margin-bottom: .6rem; }
+.nu-day .icon-btn { width: 34px; height: 34px; border-radius: 50%; }
+.nu-day .icon-btn svg { width: 18px; height: 18px; }
+.nu-day .icon-btn:disabled { opacity: .3; }
+.nu-day-lbl { background: none; border: 0; color: var(--mb-chalk); font: inherit; font-weight: 800; min-width: 6.5rem; cursor: pointer; padding: .3rem .2rem; }
+.mb-body .nu-sum { background: var(--mb-plate); border: 0; border-radius: 22px; padding: 1.15rem 1.2rem; }
+.mb-body .nu-left b { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 4.4rem; line-height: .85; color: var(--mb-yellow); }
+.mb-body .nu-sum.over .nu-left b { color: var(--mb-red); }
+.mb-body .nu-left span { font-size: .95rem; max-width: 7ch; line-height: 1.1; color: #c9c9cf; }
+.mb-body .nu-meal { margin-bottom: .8rem; }
+.mb-body .nu-add { border-radius: 99px; }
+.nu-glasses { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
+.nu-glass { width: 36px; height: 40px; border-radius: 10px; border: 1px solid var(--mb-steel); background: none; color: #6b6d75; display: grid; place-items: center; cursor: pointer; padding: 0; transition: background .15s, color .15s, transform .15s; }
+.nu-glass svg { width: 20px; height: 20px; }
+.nu-glass.on { background: rgba(94, 200, 255, .15); border-color: #5ec8ff; color: #5ec8ff; }
+.nu-glass:active { transform: scale(.92); }
+.nu-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .4rem 0 .6rem; }
+.nu-tools .btn { display: grid; justify-items: center; gap: .25rem; padding: .7rem .3rem; font-size: .8rem; border-radius: 16px; }
+.nu-tools svg { width: 20px; height: 20px; }
+.nu-note { text-align: center; }
+.nu-perks { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; color: #c9c9cf; }
+/* add-food sheet */
+.nu-search { position: sticky; top: -1px; background: inherit; z-index: 2; padding-bottom: .4rem; }
+.nu-search input[type=search] { font-size: 1rem; }
+.nu-tabs { display: flex; gap: .3rem; margin: .6rem 0 .4rem; }
+.nu-tabs button { flex: 1; border: 1px solid var(--mb-steel); background: none; color: #c9c9cf; border-radius: 99px; padding: .4rem .5rem; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.nu-tabs button[aria-selected="true"] { background: var(--mb-yellow); border-color: var(--mb-yellow); color: #000; }
+.nu-cats { display: flex; gap: .35rem; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: none; }
+.nu-cats button { flex: none; border: 0; background: var(--mb-steel); color: #c9c9cf; border-radius: 99px; padding: .3rem .7rem; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.nu-cats button.on { background: var(--mb-chalk); color: #000; }
+.nu-foods { list-style: none; margin: 0; padding: 0; min-height: 40vh; }
+.nu-foods li + li { border-top: 1px solid rgba(255, 255, 255, .06); }
+.nu-empty { padding: 1.4rem .2rem; color: #a5a5ad; text-align: center; }
+.nu-sheet-foot { position: sticky; bottom: -1px; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding-top: .6rem; background: inherit; }
+.nu-modal .modal-body, .nu-modal { background: var(--mb-plate, #17171a); }
+/* amount sheet */
+.nu-amt-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.nu-mode { flex-basis: 100%; }
+.nu-step { display: flex; align-items: center; gap: .3rem; }
+.nu-step input { width: 5.2rem; text-align: center; font-size: 1.2rem; font-weight: 800; }
+.nu-step .icon-btn { width: 40px; height: 40px; border-radius: 12px; font-size: 1.3rem; font-weight: 700; background: var(--mb-steel); }
+.nu-unit { color: #c9c9cf; font-size: .88rem; }
+.nu-big { display: flex; align-items: baseline; gap: .4rem; margin: .4rem 0 .5rem; }
+.nu-big b { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 3rem; line-height: .9; color: var(--mb-yellow); }
+.nu-mgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.nu-mgrid span { background: var(--mb-steel); border-radius: 12px; padding: .5rem .6rem; font-size: .76rem; color: #c9c9cf; display: grid; border-top: 3px solid; }
+.nu-mgrid b { color: var(--mb-chalk); font-size: 1rem; }
+.nu-mgrid .p { border-color: #ffe600; } .nu-mgrid .c { border-color: #5ec8ff; } .nu-mgrid .f { border-color: #ff9f43; }
+.nu-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .6rem 0 .4rem; }
+.nu-more div { font-size: .76rem; color: #a5a5ad; } .nu-more dt { margin: 0; } .nu-more dd { margin: 0; color: var(--mb-chalk); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .nu-kbar i, .nu-bar i, .nu-glass { transition: none; } }

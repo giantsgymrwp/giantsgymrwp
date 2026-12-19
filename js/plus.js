@@ -4,6 +4,7 @@ const PLUS_BENEFITS = [
   ['videos', 'Exercise videos', 'The Training tab’s exercise videos (English & اردو)'],
   ['workout', 'Workout plan in the app', 'Their workout plan from the trainer (members on personal training always keep theirs)'],
   ['consult', 'Clinic consultation', 'Ask the clinic for nutrition and training advice from the app'],
+  ['nutrition', 'Food diary & nutrition', 'Log meals from the Pakistani food list, calories, protein and water against daily goals'],
 ];
 const PLUS_MONTHS = [1, 3, 6, 12];
 const plusName = g => (g?.plus?.name || 'Giants Plus');
@@ -61,7 +62,7 @@ async function memberPlusBlock(mem, body) {
   if (!mem.active || ME.role === 'trainer') return;
   const { data: s, error } = await sb.rpc('plus_state', { p_member: mem.id });
   if (error || !s || !body.isConnected) return;
-  const any = s.videos || s.workout || s.consult;
+  const any = s.videos || s.workout || s.consult || s.nutrition;
   if (!any) return;
   const box = document.createElement('div');
   box.className = 'mapp-box plus-mem';

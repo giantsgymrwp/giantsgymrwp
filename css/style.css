@@ -2021,3 +2021,68 @@ label.check.inline { display: inline-flex; }
 /* Renew: paper receipt number required */
 .req-tag { font-size: .7rem; font-weight: 700; color: #111; background: var(--brand, #ffe600); border-radius: 6px; padding: .1rem .4rem; vertical-align: middle; margin-left: .3rem; }
 input.invalid { border-color: #f87171 !important; box-shadow: 0 0 0 2px rgba(248, 113, 113, .25); }
+
+/* ===== Nutrition (shared: member Food tab + staff food diary) ===== */
+.nu-sum { background: var(--panel, #17171a); border: 1px solid var(--border, #26262c); border-radius: 18px; padding: 1rem 1.1rem; margin: 0 0 1rem; }
+.nu-left { display: flex; align-items: baseline; gap: .5rem; }
+.nu-left b { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--brand, #ffe600); }
+.nu-left span { font-weight: 700; color: var(--muted, #a1a1aa); }
+.nu-sum.over .nu-left b { color: #ff5d4f; }
+.nu-eq { display: flex; align-items: center; gap: .45rem; margin: .7rem 0 .5rem; font-size: .75rem; color: var(--muted, #a1a1aa); }
+.nu-eq span { display: grid; text-align: center; }
+.nu-eq b { font-size: 1rem; color: var(--text, #f4f4f5); font-variant-numeric: tabular-nums; }
+.nu-eq i { font-style: normal; font-weight: 700; opacity: .6; }
+.nu-kbar, .nu-bar { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.nu-kbar i, .nu-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand, #ffe600); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.nu-sum.over .nu-kbar i { background: #ff5d4f; }
+.nu-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-top: .9rem; }
+.nu-macro-top { display: flex; justify-content: space-between; align-items: baseline; gap: .3rem; font-size: .76rem; color: var(--muted, #a1a1aa); margin-bottom: .3rem; }
+.nu-macro-top b { color: var(--text, #f4f4f5); font-size: .9rem; white-space: nowrap; }
+.nu-macro-top small { color: var(--muted, #a1a1aa); font-weight: 600; font-size: .7rem; }
+.nu-macro.p .nu-bar i { background: #ffe600; } .nu-macro.c .nu-bar i { background: #5ec8ff; } .nu-macro.f .nu-bar i { background: #ff9f43; }
+.nu-macro.over .nu-bar i { background: #ff5d4f; }
+.nu-by { margin: .8rem 0 0; font-size: .8rem; color: var(--muted, #a1a1aa); }
+.nu-start p { margin: .5rem 0 .8rem; color: var(--muted, #a1a1aa); }
+.nu-meal-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.nu-meal-head h2 { margin: 0 !important; }
+.nu-meal-k { font-weight: 800; font-variant-numeric: tabular-nums; }
+.nu-items { list-style: none; margin: .6rem 0 0; padding: 0; }
+.nu-items li + li { border-top: 1px solid rgba(255, 255, 255, .06); }
+.nu-item, .nu-food { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nu-item-n { display: grid; min-width: 0; }
+.nu-item-n b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nu-item-n small { color: var(--muted, #a1a1aa); font-size: .76rem; }
+.nu-item-k { font-weight: 800; font-variant-numeric: tabular-nums; display: grid; justify-items: end; }
+.nu-item-k small { font-size: .65rem; color: var(--muted, #a1a1aa); font-weight: 600; }
+.nu-meal-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .6rem; }
+.nu-chart { width: 100%; height: auto; display: block; margin: .2rem 0 .6rem; }
+.nu-chart rect.ok { fill: var(--brand, #ffe600); } .nu-chart rect.over { fill: #ff5d4f; } .nu-chart rect.none { fill: rgba(255, 255, 255, .08); }
+.nu-chart text { fill: var(--muted, #a1a1aa); font-size: 10px; font-family: inherit; }
+.nu-chart text.v { fill: var(--text, #f4f4f5); font-size: 9px; font-weight: 700; }
+.nu-chart line.goal { stroke: #46e08a; stroke-dasharray: 4 3; stroke-width: 1.3; }
+.nu-chart text.g { fill: #46e08a; font-size: 9px; }
+.nu-wstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.nu-wstats span { background: rgba(255, 255, 255, .05); border-radius: 12px; padding: .55rem .7rem; font-size: .78rem; color: var(--muted, #a1a1aa); display: grid; }
+.nu-wstats b { font-size: 1.15rem; color: var(--text, #f4f4f5); }
+.nu-ntable td small { font-size: .72rem; }
+.nu-calc { border: 1px solid var(--border, #26262c); border-radius: 14px; padding: .4rem .9rem .8rem; margin: 0 0 .5rem; }
+.nu-calc legend { font-weight: 700; font-size: .85rem; padding: 0 .3rem; }
+.nu-calc .grid3, #fd-qa .grid3, #fd-cf .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 .5rem; }
+.nu-sex { margin: .3rem 0 .6rem; }
+/* staff nutrition pages */
+.nu-bar-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .8rem 0 .5rem; }
+.nu-bar-row input[type=search] { flex: 1 1 14rem; }
+.nu-bar-row select { width: auto; flex: 0 1 12rem; }
+.nu-otable tbody tr { cursor: pointer; }
+.nu-otable tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+.nf-off td { opacity: .5; }
+.nu-sday { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+.nu-sday b { min-width: 7rem; text-align: center; }
+.nu-smeal { padding: .5rem 0; border-top: 1px solid var(--border, #26262c); }
+.nu-smeal h3 { margin: 0; font-size: 1rem; }
+@media (max-width: 640px) {
+  .nu-otable th, .nu-otable td, .nu-ftable th, .nu-ftable td { display: table-cell !important; }
+  .nu-otable th:nth-child(5), .nu-otable td:nth-child(5), .nu-otable th:nth-child(6), .nu-otable td:nth-child(6) { display: none !important; }
+  .nu-ftable th:nth-child(4), .nu-ftable td:nth-child(4), .nu-ftable th:nth-child(5), .nu-ftable td:nth-child(5) { display: none !important; }
+  .nu-otable td, .nu-otable th, .nu-ftable td, .nu-ftable th { padding-left: .4rem; padding-right: .4rem; }
+}

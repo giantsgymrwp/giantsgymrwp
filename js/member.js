@@ -19,6 +19,7 @@ const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); r
 const first = n => String(n || '').split(' ')[0];
 const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/>'],
   ['training', 'Training', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
+  ['food', 'Food', '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>'],
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['receipts', 'Receipts', '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
@@ -146,11 +147,11 @@ function go(tab, focusId) {
   if (focusId) setTimeout(() => { const el = $(focusId); el?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); el?.focus({ preventScroll: true }); }, 250);
 }
 function draw(dir) {
-  const D = MB.data, page = { home: homeHTML, training: trainingHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
+  const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = `
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div></header>
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
-  ({ home: wireHome, training: wireTraining, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
+  ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
 }
 
@@ -211,6 +212,7 @@ const ACT_IC = {
   weight: '<path d="M5 21h14l-1.5-12h-11z"/><circle cx="12" cy="6" r="2.5"/><path d="m12 13 2-2"/>',
   clinic: '<path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v1a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="11" r="1.6"/>',
   receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>',
+  food: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>',
 };
 function actionsHTML(D) {
   const waitingRenew = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new');
@@ -218,6 +220,7 @@ function actionsHTML(D) {
     !waitingRenew && ['renew', D.membership.plan ? 'Renew' : 'Choose plan'],
     (D.workout || []).length && ['workout', "Today's workout"],
     D.plus?.videos !== false && ['videos', 'Exercise videos'],
+    D.plus?.nutrition !== false && ['food', 'Food diary'],
     ['weight', 'Log weight'],
     D.plus?.consult && ['clinic', 'Ask the clinic'],
     ['receipts', 'Receipts'],
@@ -277,7 +280,7 @@ function wireHome(D) {
     const k = b.dataset.act;
     if (k === 'renew') return renewSheet(D);
     if (k === 'clinic') return consultSheet(D);
-    MB.tab = { workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts' }[k];
+    MB.tab = { workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k];
     if (k === 'workout') MB.sub = 'plan';
     if (k === 'videos') MB.sub = 'videos';
     go(MB.tab, k === 'weight' ? 'mb-weight' : null);
@@ -288,7 +291,7 @@ function wireHome(D) {
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
-const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, in English & اردو'], workout: ['📋', 'Workout plan', 'Your plan from the trainer, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice from our clinic'] };
+const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, in English & اردو'], workout: ['📋', 'Workout plan', 'Your plan from the trainer, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice from our clinic'], nutrition: ['🍽️', 'Food diary', 'Log your meals, calories & protein (Pakistani foods)'] };
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
 const plusWaiting = D => (D.requests || []).some(r => r.kind === 'plus' && r.status === 'new');
@@ -315,6 +318,7 @@ function wirePlus(D) {
   root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.plusGo;
     if (k === 'consult') return consultSheet(D);
+    if (k === 'nutrition') return go('food');
     MB.sub = k === 'videos' ? 'videos' : 'plan'; go('training');
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
