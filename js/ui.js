@@ -159,12 +159,12 @@ function receiptQR() {
 }
 function receiptHTML(r) {
   const total = Number(r.price || 0) + Number(r.admission_fee || 0);
-  const now = new Date();
+  const now = r.issued_at ? new Date(r.issued_at) : new Date();
   return `
   <div class="receipt print-area" id="receipt">
     <div class="rc-head">
       <img src="assets/giants-gym-logo.jpg" alt="">
-      <div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>${r.kind === 'renew' ? 'Renewal' : 'Registration'} receipt</span></div>
+      <div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>${r.kind === 'payment' ? 'Payment' : r.kind === 'renew' ? 'Renewal' : 'Registration'} receipt</span></div>
       <div class="rc-no">${r.receipt_no ? `No. ${esc(r.receipt_no)}` : ''}<span>${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>
     </div>
     <dl class="rc-rows">
@@ -178,8 +178,11 @@ function receiptHTML(r) {
       ${Number(r.admission_fee) ? `<div><dt>Admission fee${r.waiver === 'requested' ? ' <span class="muted">(switch-off asked)</span>' : ''}</dt><dd>${money(r.admission_fee)}</dd></div>` : r.waiver === 'approved' ? '<div><dt>Admission fee</dt><dd>Off</dd></div>' : ''}
       <div class="rc-total"><dt>Total</dt><dd>${money(total)}</dd></div>
       <div><dt>Paid${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}</dt><dd>${money(r.paid)}</dd></div>
-      ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${fmtDay(r.due_by)})` : ''}${r.waiver === 'requested' ? ` <span class="muted">(incl. admission fee waiting for the administrator’s OK)</span>` : ''}</dt><dd>${money(r.balance)}</dd></div>` : ''}` : ''}
+      ${Number(r.paid_before) > 0 ? `<div><dt>Paid before</dt><dd>${money(r.paid_before)}</dd></div>` : ''}
+      ${Number(r.balance) > 0 ? `<div class="rc-due"><dt>Balance due${r.due_by ? ` (by ${fmtDay(r.due_by)})` : ''}${r.waiver === 'requested' ? ` <span class="muted">(incl. admission fee waiting for the administrator’s OK)</span>` : ''}</dt><dd>${money(r.balance)}</dd></div>` : ''}`
+      : r.paid != null ? `<div class="rc-total"><dt>Paid${r.method ? ` (${METHOD_LABEL[r.method] || r.method})` : ''}</dt><dd>${money(r.paid)}</dd></div>` : ''}
     </dl>
+    ${r.edited ? '<p class="rc-note">Corrected receipt: replaces the earlier one with the same number.</p>' : ''}
     ${r.registration_status === 'pending' ? '<p class="rc-note">Awaiting the administrator\'s approval.</p>' : ''}
     ${receiptQR()}
     <p class="rc-foot">Received by ${esc(r.received_by_name || ME.name || '')} · Thank you for training with us</p>

@@ -2129,3 +2129,4 @@ body.so-on { padding-top: 2.4rem; }
 .bio-now-who { margin: -.2rem 0 .5rem; }
 .bio-now-who p { margin: .2rem 0; }
 @media (max-width: 640px) { .bio-off-list li { grid-template-columns: 1fr; } }
+.pay-unlinked { color: #f5a524; font-weight: 600; }

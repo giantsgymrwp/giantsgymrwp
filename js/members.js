@@ -586,10 +586,10 @@ async function openMember(id) {
       : '<p class="muted">No plans yet.</p>'}
 
     <h3 class="sub-h">Payments</h3>
-    ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => `
-      <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span><br>
+    ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => { const ps = (subs.data || []).find(x => x.id === p.subscription_id); return `
+      <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span>${ps ? ` <span class="muted small">· ${esc(ps.plans?.name || 'Plan')}</span>` : (subs.data || []).length && !p.subscription_id ? ` <span class="pay-unlinked small">Not counted towards a plan${ME.role === 'owner' ? ': tap Edit' : ''}</span>` : ''}<br>
           <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', p.time_unknown ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
-          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`).join('')}</ul>`
+          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span><button class="btn btn-ghost sm" data-payrc="${p.id}" title="See or print this receipt as it is now">Receipt</button>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`; }).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
 
@@ -600,7 +600,8 @@ async function openMember(id) {
     sendReceiptWA({ full_name: mem.full_name, member_code: mem.member_code, receipt_no: p.receipt_no, amount: p.amount, method: p.method,
       plan_name: sub?.plans?.name, start_date: sub?.start_date, end_date: sub?.end_date }, mem.phone);
   }));
-  body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit))));
+  body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit), subs.data || [])));
+  body.querySelectorAll('[data-payrc]').forEach(b => b.addEventListener('click', () => paymentReceipt(mem, (pays.data || []).find(x => x.id === b.dataset.payrc), subs.data || [], pays.data || [])));
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   if (typeof memberBioBlock === 'function') memberBioBlock(mem, body).catch(() => {});
   if (typeof memberPlusBlock === 'function') memberPlusBlock(mem, body).catch(() => {});
@@ -682,8 +683,13 @@ function changeDates(mem, sub) {
 }
 
 // Administrator: correct a payment's amount or method (the change is written into the receipt's note)
-function editPayment(mem, p) {
+function editPayment(mem, p, subs = []) {
   if (!p) return;
+  // which plan this payment counts towards: a payment taken before the plan was added has none
+  const guess = !p.subscription_id && subs.length ? (subs.find(x => x.start_date <= new Date(p.paid_at).toLocaleDateString('en-CA') && x.end_date >= new Date(p.paid_at).toLocaleDateString('en-CA')) || subs[0]) : null;
+  const subSel = subs.length ? `<label>Counts towards plan
+        <select name="sub"><option value="">No plan</option>${subs.map(x => `<option value="${x.id}" ${x.id === (p.subscription_id || guess?.id) ? 'selected' : ''}>${esc(x.plans?.name || 'Plan')} · ${fmtDay(x.start_date)} – ${fmtDay(x.end_date)} · ${money(Number(x.price) + Number(x.admission_fee || 0))}</option>`).join('')}</select></label>
+      ${guess ? `<p class="small warn-text" style="margin-top:-.3rem">This payment isn’t counted towards any plan yet, so the plan still shows it as owed. Saving counts it towards <b>${esc(guess.plans?.name || 'the plan')}</b>.</p>` : ''}` : '';
   const methods = ['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'];
   const body = setModal(`Edit payment · receipt ${esc(p.receipt_no)}`, `
     <form id="pe-form" class="form" novalidate>
@@ -692,6 +698,7 @@ function editPayment(mem, p) {
         <label>Amount (Rs)<input type="number" name="amount" min="1" step="1" value="${Number(p.amount)}" inputmode="numeric"></label>
         <div><span class="lbl">Mode of payment</span><div class="chips tight">${methods.map(m => `<label class="chip"><input type="radio" name="method" value="${m}" ${m === p.method ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
       </div>
+      ${subSel}
       <label>Date paid<input type="date" name="paid_on" value="${new Date(p.paid_at).toLocaleDateString('en-CA')}" max="${todayISO()}"></label>
       ${recvByHTML().replace('<select name="recv_by" class="recv-select">', `<select name="recv_by" class="recv-select" data-current="${p.received_by || ''}">`)}
       <label>Reason <span class="muted small">(kept with the receipt)</span><input name="why" maxlength="120" placeholder="e.g. Typed 5000 instead of 500"></label>
@@ -709,21 +716,43 @@ function editPayment(mem, p) {
     const recv = f.recv_by?.value || p.received_by;
     const day0 = new Date(p.paid_at).toLocaleDateString('en-CA'), day = f.paid_on.value || day0;
     if (day > todayISO()) { err.textContent = 'The date can’t be in the future.'; err.hidden = false; return; }
-    if (amt === Number(p.amount) && method === p.method && recv === p.received_by && day === day0) return openMember(mem.id);
+    const sub = f.sub ? (f.sub.value || null) : (p.subscription_id || null), subTo = subs.find(x => x.id === sub);
+    if (amt === Number(p.amount) && method === p.method && recv === p.received_by && day === day0 && sub === (p.subscription_id || null)) return openMember(mem.id);
     const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : '',
       recv !== p.received_by ? `received by ${f.recv_by.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}` : '',
-      day !== day0 ? `date ${fmtDay(day0)} → ${fmtDay(day)}` : ''].filter(Boolean).join(', ');
+      day !== day0 ? `date ${fmtDay(day0)} → ${fmtDay(day)}` : '',
+      sub !== (p.subscription_id || null) ? (subTo ? `counted towards ${subTo.plans?.name || 'plan'}` : 'no plan') : ''].filter(Boolean).join(', ');
     const note = [p.note, `Edited ${new Date().toLocaleDateString('en-GB')}: ${what}${f.why.value.trim() ? ` (${f.why.value.trim()})` : ''}`].filter(Boolean).join(' · ');
     await busy(body.querySelector('#pe-save'), 'Saving…', async () => {
-      const upd = { amount: amt, method, note, received_by: recv };
+      const upd = { amount: amt, method, note, received_by: recv, subscription_id: sub };
       if (method !== p.method && method !== 'cash') { upd.verified_at = null; }
       if (day !== day0) { upd.paid_at = new Date(`${day}T12:00:00`).toISOString(); upd.time_unknown = true; }
       let { error } = await sb.from('payments').update(upd).eq('id', p.id);
       if (error && /verified_at|time_unknown/i.test(error.message)) { delete upd.verified_at; delete upd.time_unknown; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      toast(`Payment updated: ${what}`, 'good'); openMember(mem.id);
+      toast(`Payment updated: ${what}`, 'good');
+      paymentReceipt(mem, Object.assign({}, p, upd), subs, null);   // show the corrected receipt straight away
     });
   });
+}
+
+// The receipt for one payment as it is now (after any edit): plan, fee, what was paid up to then, balance
+async function paymentReceipt(mem, p, subs, pays) {
+  if (!p) return;
+  if (!pays) pays = (await sb.from('payments').select('*').eq('member_id', mem.id)).data || [];
+  pays = pays.map(x => x.id === p.id ? p : x);
+  const sub = subs.find(x => x.id === p.subscription_id);
+  let paidTotal = Number(p.amount), balance = 0;
+  if (sub) {
+    paidTotal = pays.filter(x => x.subscription_id === sub.id && new Date(x.paid_at) <= new Date(p.paid_at)).reduce((t, x) => t + Number(x.amount), 0);
+    balance = Math.max(0, Number(sub.price) + Number(sub.admission_fee || 0) - paidTotal);
+  }
+  const recvName = p.received_by ? ((await sb.from('staff').select('full_name').eq('id', p.received_by).maybeSingle()).data?.full_name) : '';
+  const r = { kind: 'payment', edited: /Edited \d/.test(p.note || ''), paid_before: sub ? paidTotal - Number(p.amount) : 0, receipt_no: p.receipt_no, issued_at: p.paid_at, member_id: mem.id, full_name: mem.full_name, member_code: mem.member_code, section: mem.section,
+    plan_name: sub?.plans?.name || (sub ? 'Plan' : ''), start_date: sub?.start_date, end_date: sub?.end_date,
+    price: sub?.price, discount: sub?.discount, admission_fee: sub?.admission_fee, paper_no: p.paper_receipt_no,
+    method: p.method, amount: p.amount, paid: p.amount, balance, due_by: balance > 0 ? sub?.balance_due_date : null, received_by_name: recvName, note: p.note };
+  showReceipt(r, 'Receipt', mem.phone);
 }
 
 // Administrator: delete a member and all their records for good
