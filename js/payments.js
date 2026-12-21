@@ -89,20 +89,31 @@ async function payToday(body) {
   const boss = isBossRole(ME.role), t = todayISO();
   await staffNames().catch(() => {});
   const { rows, expenses } = await payLoad(dayStart(t), dayEnd(t));
-  const mine = boss ? rows : rows.filter(r => r.by === ME.user.id || (r.section && r.section === ME.section));
-  const exp = boss ? expenses : expenses.filter(e => e.created_by === ME.user.id);
+  const allMine = boss ? rows : rows.filter(r => r.by === ME.user.id || (r.section && r.section === ME.section));
+  const allExp = boss ? expenses : expenses.filter(e => e.created_by === ME.user.id);
+  // administrator / manager: Gents and Ladies apart (PAY.sec is shared with the Receipts filter)
+  const sec = boss ? PAY.sec : '';
+  const mine = sec ? allMine.filter(r => r.section === sec) : allMine;
+  const exp = sec ? allExp.filter(e => e.section === sec) : allExp;
+  const secName = sec ? ` · ${SECTION_LABEL[sec]}` : '';
+  const bySec = sumBy(allMine, r => r.section || 'none');
   const total = mine.reduce((s, r) => s + r.amount, 0), cash = mine.filter(r => r.method === 'cash').reduce((s, r) => s + r.amount, 0);
   const other = mine.filter(r => r.t === 'sale').reduce((s, r) => s + r.amount, 0), out = exp.reduce((s, e) => s + Number(e.amount), 0);
   const byMethod = sumBy(mine, 'method'), byStaff = sumBy(mine, r => r.by);
-  PAY_DRILL = { all: { title: 'Collected today', rows: mine }, cash: { title: 'Cash today', rows: mine.filter(r => r.method === 'cash') },
-    online: { title: 'Online today', rows: mine.filter(r => r.method !== 'cash') }, exp: { title: 'Expenses today', exps: exp } };
-  Object.keys(byMethod).forEach(k => { PAY_DRILL['m:' + k] = { title: `${METHOD_LABEL[k] || k} today`, rows: mine.filter(r => r.method === k) }; });
-  Object.keys(byStaff).forEach(k => { PAY_DRILL['s:' + k] = { title: `Taken by ${nameOf(k)} today`, rows: mine.filter(r => r.by === k) }; });
+  PAY_DRILL = { all: { title: `Collected today${secName}`, rows: mine }, cash: { title: `Cash today${secName}`, rows: mine.filter(r => r.method === 'cash') },
+    online: { title: `Online today${secName}`, rows: mine.filter(r => r.method !== 'cash') }, exp: { title: `Expenses today${secName}`, exps: exp } };
+  Object.keys(bySec).forEach(k => { PAY_DRILL['sec:' + k] = { title: `${SECTION_LABEL[k] || 'No section (other income)'} today`, rows: allMine.filter(r => (r.section || 'none') === k) }; });
+  Object.keys(byMethod).forEach(k => { PAY_DRILL['m:' + k] = { title: `${METHOD_LABEL[k] || k} today${secName}`, rows: mine.filter(r => r.method === k) }; });
+  Object.keys(byStaff).forEach(k => { PAY_DRILL['s:' + k] = { title: `Taken by ${nameOf(k)} today${secName}`, rows: mine.filter(r => r.by === k) }; });
   body.innerHTML = `
     ${PAY.setupNeeded ? PAY_SETUP : ''}
-    <div class="pay-quick">${dayPassBtn()}<span class="muted small" id="dp-today"></span></div>
+    <div class="pay-quick">${dayPassBtn()}<span class="muted small" id="dp-today"></span>
+      ${boss ? `<div class="seg pay-sec" role="radiogroup" aria-label="Section">${[['', 'Both'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([k, l]) => `<button type="button" data-psec="${k}" aria-selected="${sec === k}">${l}${k ? ` <small>${money(bySec[k] || 0)}</small>` : ''}</button>`).join('')}</div>` : ''}</div>
+    ${boss && !sec && allMine.length ? `<div class="sec-split">${['gents', 'ladies'].map(k => { const l = allMine.filter(r => r.section === k), c = l.filter(r => r.method === 'cash').reduce((t, r) => t + r.amount, 0), t = l.reduce((a, r) => a + r.amount, 0);
+      return `<button type="button" class="sec-card sec-${k}" data-drill="sec:${k}"><span class="sec-card-h"><span class="sec-dot sec-${k}"></span>${SECTION_LABEL[k]}</span><b>${money(t)}</b><span class="muted small">${l.length} receipt${l.length === 1 ? '' : 's'} · cash ${money(c)} · online ${money(t - c)}</span></button>`; }).join('')}
+      ${bySec.none ? `<button type="button" class="sec-card" data-drill="sec:none"><span class="sec-card-h">No section</span><b>${money(bySec.none)}</b><span class="muted small">other income not tied to Gents or Ladies</span></button>` : ''}</div>` : ''}
     <div class="stats pay-stats">
-      ${payStat('Collected today', money(total), `${mine.length} receipt${mine.length === 1 ? '' : 's'}`, 'tone-yellow', 'all')}
+      ${payStat(`Collected today${secName}`, money(total), `${mine.length} receipt${mine.length === 1 ? '' : 's'}`, 'tone-yellow', 'all')}
       ${payStat('Cash', money(cash), 'should be in the drawer', '', 'cash')}
       ${payStat('Online', money(total - cash), 'JazzCash · Easypaisa · bank · card', '', 'online')}
       ${payStat('Expenses', money(out), `${exp.length} today`, out ? 'tone-red' : '', 'exp')}
@@ -110,19 +121,20 @@ async function payToday(body) {
     <div class="pay-grid">
       <section class="panel" id="close-box"><h2>Close my day</h2><p class="muted">Loading…</p></section>
       <section class="panel">
-        <h2>Today by method</h2>
+        <h2>Today by method${secName}</h2>
         ${Object.keys(byMethod).length ? hbarsPay(Object.entries(byMethod).map(([k, v]) => [METHOD_LABEL[k] || k, v, 'm:' + k]), total) : '<p class="empty">Nothing collected yet today.</p>'}
         ${boss && Object.keys(byStaff).length ? `<h3 class="sub-h">By staff</h3>${hbarsPay(Object.entries(byStaff).map(([k, v]) => [nameOf(k), v, 's:' + k]), total)}` : ''}
         ${other ? `<p class="muted small">Includes ${money(other)} other income.</p>` : ''}
       </section>
     </div>
     <section class="panel">
-      <div class="panel-head"><h2>Today’s receipts</h2><button class="btn btn-ghost sm" data-goto="receipts">All receipts</button></div>
+      <div class="panel-head"><h2>Today’s receipts${secName}</h2><button class="btn btn-ghost sm" data-goto="receipts">All receipts</button></div>
       ${mine.length ? receiptTable(mine.slice(0, 12), { compact: true }) : '<p class="empty">No receipts yet today.</p>'}
     </section>
     <section class="panel" id="closings-box"><h2>${boss ? 'Day closings' : 'My day closings'}</h2><p class="muted">Loading…</p></section>`;
   body.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { PAY.tab = b.dataset.goto; PAY.period = 'today'; route(true); }));
   wireReceiptRows(body); wireDrills(body); refreshDayPassCount();
+  body.querySelectorAll('[data-psec]').forEach(b => b.addEventListener('click', () => { PAY.sec = b.dataset.psec; route(true); }));
   drawCloseBox($('close-box'));
   drawClosings($('closings-box'));
 }

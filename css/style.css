@@ -2140,3 +2140,14 @@ body.so-on { padding-top: 2.4rem; }
 .pb-btn:hover .pb-l, .pb-btn:focus-visible .pb-l { color: var(--brand-text); text-decoration: underline; text-underline-offset: 3px; }
 .pb-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 3px; }
 .drill-sum { margin: 0 0 .8rem; font-size: 1.05rem; }
+/* Payments > Today: Gents / Ladies apart */
+.pay-quick .pay-sec { margin-left: auto; }
+.pay-sec small { color: var(--muted); font-weight: 500; margin-left: .25rem; }
+.sec-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .7rem; margin: 0 0 1rem; }
+.sec-card { font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; gap: .2rem; padding: .9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); border-left-width: 4px; }
+.sec-card.sec-gents { border-left-color: var(--gents); }
+.sec-card.sec-ladies { border-left-color: var(--ladies); }
+.sec-card b { font: 800 1.5rem 'Montserrat', sans-serif; }
+.sec-card-h { display: flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 600; }
+.sec-card:hover, .sec-card:focus-visible { background: var(--surface-2, rgba(255, 255, 255, .04)); }
+.sec-card:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
