@@ -94,21 +94,25 @@ async function payToday(body) {
   const total = mine.reduce((s, r) => s + r.amount, 0), cash = mine.filter(r => r.method === 'cash').reduce((s, r) => s + r.amount, 0);
   const other = mine.filter(r => r.t === 'sale').reduce((s, r) => s + r.amount, 0), out = exp.reduce((s, e) => s + Number(e.amount), 0);
   const byMethod = sumBy(mine, 'method'), byStaff = sumBy(mine, r => r.by);
+  PAY_DRILL = { all: { title: 'Collected today', rows: mine }, cash: { title: 'Cash today', rows: mine.filter(r => r.method === 'cash') },
+    online: { title: 'Online today', rows: mine.filter(r => r.method !== 'cash') }, exp: { title: 'Expenses today', exps: exp } };
+  Object.keys(byMethod).forEach(k => { PAY_DRILL['m:' + k] = { title: `${METHOD_LABEL[k] || k} today`, rows: mine.filter(r => r.method === k) }; });
+  Object.keys(byStaff).forEach(k => { PAY_DRILL['s:' + k] = { title: `Taken by ${nameOf(k)} today`, rows: mine.filter(r => r.by === k) }; });
   body.innerHTML = `
     ${PAY.setupNeeded ? PAY_SETUP : ''}
     <div class="pay-quick">${dayPassBtn()}<span class="muted small" id="dp-today"></span></div>
     <div class="stats pay-stats">
-      ${payStat('Collected today', money(total), `${mine.length} receipt${mine.length === 1 ? '' : 's'}`, 'tone-yellow')}
-      ${payStat('Cash', money(cash), 'should be in the drawer')}
-      ${payStat('Online', money(total - cash), 'JazzCash · Easypaisa · bank · card')}
-      ${payStat('Expenses', money(out), `${exp.length} today`, out ? 'tone-red' : '')}
+      ${payStat('Collected today', money(total), `${mine.length} receipt${mine.length === 1 ? '' : 's'}`, 'tone-yellow', 'all')}
+      ${payStat('Cash', money(cash), 'should be in the drawer', '', 'cash')}
+      ${payStat('Online', money(total - cash), 'JazzCash · Easypaisa · bank · card', '', 'online')}
+      ${payStat('Expenses', money(out), `${exp.length} today`, out ? 'tone-red' : '', 'exp')}
     </div>
     <div class="pay-grid">
       <section class="panel" id="close-box"><h2>Close my day</h2><p class="muted">Loading…</p></section>
       <section class="panel">
         <h2>Today by method</h2>
-        ${Object.keys(byMethod).length ? hbarsPay(Object.entries(byMethod).map(([k, v]) => [METHOD_LABEL[k] || k, v]), total) : '<p class="empty">Nothing collected yet today.</p>'}
-        ${boss && Object.keys(byStaff).length ? `<h3 class="sub-h">By staff</h3>${hbarsPay(Object.entries(byStaff).map(([k, v]) => [nameOf(k), v]), total)}` : ''}
+        ${Object.keys(byMethod).length ? hbarsPay(Object.entries(byMethod).map(([k, v]) => [METHOD_LABEL[k] || k, v, 'm:' + k]), total) : '<p class="empty">Nothing collected yet today.</p>'}
+        ${boss && Object.keys(byStaff).length ? `<h3 class="sub-h">By staff</h3>${hbarsPay(Object.entries(byStaff).map(([k, v]) => [nameOf(k), v, 's:' + k]), total)}` : ''}
         ${other ? `<p class="muted small">Includes ${money(other)} other income.</p>` : ''}
       </section>
     </div>
@@ -118,14 +122,36 @@ async function payToday(body) {
     </section>
     <section class="panel" id="closings-box"><h2>${boss ? 'Day closings' : 'My day closings'}</h2><p class="muted">Loading…</p></section>`;
   body.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { PAY.tab = b.dataset.goto; PAY.period = 'today'; route(true); }));
-  wireReceiptRows(body); refreshDayPassCount();
+  wireReceiptRows(body); wireDrills(body); refreshDayPassCount();
   drawCloseBox($('close-box'));
   drawClosings($('closings-box'));
 }
-const payStat = (label, value, sub, tone = '') => `<div class="stat ${tone}"><span class="stat-label">${label}</span><span class="stat-value">${value}</span><span class="stat-sub">${sub}</span></div>`;
+// A tile or bar can carry a "drill" key: tapping it lists the receipts / expenses that make up the figure
+let PAY_DRILL = {};
+const payStat = (label, value, sub, tone = '', drill = '') => drill
+  ? `<button type="button" class="stat stat-btn ${tone}" data-drill="${drill}" title="See what this is made of"><span class="stat-label">${label}</span><span class="stat-value">${value}</span><span class="stat-sub">${sub}</span><span class="stat-go" aria-hidden="true">See list</span></button>`
+  : `<div class="stat ${tone}"><span class="stat-label">${label}</span><span class="stat-value">${value}</span><span class="stat-sub">${sub}</span></div>`;
 function hbarsPay(items, total) {
   const max = Math.max(...items.map(i => i[1]), 1);
-  return `<div class="pb">${items.sort((a, b) => b[1] - a[1]).map(([l, v]) => `<div class="pb-row"><span class="pb-l">${esc(l)}</span><span class="pb-bar"><i style="width:${Math.max(3, v / max * 100)}%"></i></span><b>${money(v)}</b></div>`).join('')}</div>`;
+  return `<div class="pb">${items.sort((a, b) => b[1] - a[1]).map(([l, v, drill]) => drill
+    ? `<button type="button" class="pb-row pb-btn" data-drill="${drill}" title="See what this is made of"><span class="pb-l">${esc(l)}</span><span class="pb-bar"><i style="width:${Math.max(3, v / max * 100)}%"></i></span><b>${money(v)}</b></button>`
+    : `<div class="pb-row"><span class="pb-l">${esc(l)}</span><span class="pb-bar"><i style="width:${Math.max(3, v / max * 100)}%"></i></span><b>${money(v)}</b></div>`).join('')}</div>`;
+}
+function wireDrills(box) {
+  box.querySelectorAll('[data-drill]').forEach(b => b.addEventListener('click', () => { const d = PAY_DRILL[b.dataset.drill]; if (d) payDrill(d); }));
+}
+function payDrill({ title, rows, exps }) {
+  const list = rows || [], ex = exps || [];
+  const total = list.reduce((t, r) => t + r.amount, 0) + ex.reduce((t, x) => t + Number(x.amount), 0);
+  const body = openModal({ title, wide: true, body: `
+    <p class="drill-sum"><b>${money(total)}</b> <span class="muted">from ${list.length + ex.length} ${ex.length && !list.length ? `expense${ex.length === 1 ? '' : 's'}` : `receipt${list.length + ex.length === 1 ? '' : 's'}`}</span></p>
+    ${list.length ? receiptTable(list) : ''}
+    ${ex.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Paid from</th><th>Added by</th><th class="num">Amount</th></tr></thead><tbody>
+      ${ex.map(x => `<tr><td>${fmtDay(x.spent_on)}</td><td>${EXP_CATS[x.category] || x.category}</td><td>${esc(x.note || '')}</td><td>${x.from_drawer ? 'Desk cash' : 'Owner / bank'}</td><td>${esc(nameOf(x.created_by))}</td><td class="num"><b>${money(x.amount)}</b></td></tr>`).join('')}
+    </tbody></table></div>` : ''}
+    ${!list.length && !ex.length ? '<p class="empty">Nothing here.</p>' : ''}
+    <div class="btn-row end"><button class="btn btn-primary" data-close>Done</button></div>` });
+  wireReceiptRows(body);
 }
 
 async function drawCloseBox(box) {
@@ -461,13 +487,17 @@ async function payIncome(body) {
       <section class="panel">
         <h2>This month</h2>
         <p class="big-num">${money(total)}</p>
-        ${Object.keys(byK).length ? hbarsPay(Object.entries(byK).map(([k, v]) => [SALE_KINDS[k], v]), total) : '<p class="empty">Nothing yet this month.</p>'}
+        ${Object.keys(byK).length ? hbarsPay(Object.entries(byK).map(([k, v]) => [SALE_KINDS[k], v, 'k:' + k]), total) : '<p class="empty">Nothing yet this month.</p>'}
       </section>
     </div>
     <section class="panel"><h2>Recent</h2>
       ${data.length ? receiptTable(data.slice(0, 40).map(s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
         who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, raw: s }))) : '<p class="empty">No other income recorded this month.</p>'}
     </section>`;
+  const saleRow = s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
+    who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, raw: s });
+  PAY_DRILL = {}; Object.keys(byK).forEach(k => { PAY_DRILL['k:' + k] = { title: `${SALE_KINDS[k]} this month`, rows: data.filter(x => x.kind === k).map(saleRow) }; });
+  wireDrills(body);
   const f = $('inc-form');
   f.querySelectorAll('[name=method]').forEach(r => r.addEventListener('change', () => { f.querySelector('.inc-ref').hidden = f.method.value === 'cash'; }));
   wireReceiptRows(body);
@@ -518,7 +548,7 @@ async function payExpenses(body) {
       <section class="panel">
         <h2>${boss ? 'This month' : 'My expenses this month'}</h2>
         <p class="big-num due">${money(total)}</p>
-        ${Object.keys(byC).length ? hbarsPay(Object.entries(byC).map(([k, v]) => [EXP_CATS[k] || k, v]), total) : '<p class="empty">No expenses yet this month.</p>'}
+        ${Object.keys(byC).length ? hbarsPay(Object.entries(byC).map(([k, v]) => [EXP_CATS[k] || k, v, 'c:' + k]), total) : '<p class="empty">No expenses yet this month.</p>'}
       </section>
     </div>
     <section class="panel"><h2>${boss ? 'Recent expenses' : 'Expenses I added'}</h2>
@@ -528,6 +558,8 @@ async function payExpenses(body) {
           <td>${ME.role === 'owner' || (x.created_by === ME.user.id && Date.now() - new Date(x.created_at) < 12 * 36e5) ? `<button class="btn btn-ghost sm danger" data-del="${x.id}">Delete</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty">Nothing yet.</p>'}
     </section>`;
+  PAY_DRILL = {}; Object.keys(byC).forEach(k => { PAY_DRILL['c:' + k] = { title: `${EXP_CATS[k] || k} this month`, exps: month.filter(x => x.category === k) }; });
+  wireDrills(body);
   const f = $('exp-form'); let drawer = true;
   f.querySelectorAll('[data-from]').forEach(b => b.addEventListener('click', () => { drawer = b.dataset.from === 'drawer'; f.querySelectorAll('[data-from]').forEach(x => x.setAttribute('aria-selected', x === b)); }));
   body.querySelectorAll('[data-bill]').forEach(b => b.addEventListener('click', async () => {

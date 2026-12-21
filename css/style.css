@@ -2130,3 +2130,13 @@ body.so-on { padding-top: 2.4rem; }
 .bio-now-who p { margin: .2rem 0; }
 @media (max-width: 640px) { .bio-off-list li { grid-template-columns: 1fr; } }
 .pay-unlinked { color: #f5a524; font-weight: 600; }
+/* tappable totals in Payments */
+.stat-btn { font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; transition: border-color .15s, background .15s; }
+.stat-btn:hover, .stat-btn:focus-visible { border-color: var(--brand-text); background: var(--surface-2, rgba(255, 255, 255, .04)); }
+.stat-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.stat-go { font-size: .72rem; color: var(--muted); margin-top: .25rem; }
+.stat-btn:hover .stat-go, .stat-btn:focus-visible .stat-go { color: var(--brand-text); }
+.pb-btn { width: 100%; font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; border-radius: 8px; }
+.pb-btn:hover .pb-l, .pb-btn:focus-visible .pb-l { color: var(--brand-text); text-decoration: underline; text-underline-offset: 3px; }
+.pb-btn:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 3px; }
+.drill-sum { margin: 0 0 .8rem; font-size: 1.05rem; }
