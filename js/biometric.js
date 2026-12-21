@@ -27,7 +27,7 @@ function bioNowText(devs) {
   const r = d.sync_result || {};
   if (r.ok === false) return `<span class="warn-text">Last Sync now ${bioAgo(d.sync_done)}: the laptop couldn’t read the machine (${esc(r.error || 'no reason given')}). Check the machine is on and its cable is in.</span>`;
   const bits = [`${r.new || 0} new punch${r.new === 1 ? '' : 'es'}`, r.users != null ? `${r.users} people on the machine` : '', r.records != null ? `${r.records} records stored on it` : ''].filter(Boolean);
-  const ch = r.roster_changes || {}, L = { added: 'added', renamed: 'renamed', removed: 'removed', switched_off: 'switched off', switched_on: 'switched on', made_admin: 'made super admin', made_user: 'made normal user' };
+  const ch = r.roster_changes || {}, L = { added: 'added', renamed: 'renamed', removed: 'removed', switched_off: 'switched off', switched_on: 'switched on', made_admin: 'made super admin', made_user: 'made normal user', fingers_off: 'fingerprints taken off (kept on the laptop)', fingers_back: 'fingerprints put back' };
   const chText = Object.entries(L).map(([k, l]) => (ch[k] || []).length ? `${ch[k].length} ${l}` : '').filter(Boolean).join(', ');
   return `Last Sync now ${bioAgo(d.sync_done)}: ${bits.join(' · ')}${chText ? ` · on the machine: ${chText}` : ''}${r.roster_error ? ` · <span class="warn-text">staff list not written: ${esc(r.roster_error)}</span>` : ''}.`;
 }
@@ -144,9 +144,11 @@ async function drawBioPanel(box) {
         <ul>${memNeed.slice(0, 300).map(u => { const m = memById.get(u.id); return `<li><span>${esc(m.full_name)} <span class="muted small">${esc(m.member_code || '')}</span></span><span class="pill">ID ${u.id}</span></li>`; }).join('')}</ul>
         <p class="muted small">At the machine: M/OK → User Mgt. → All Users → their name → Edit → Fingerprint → same finger 3 times.</p></details>` : ''}
     </div>` : `<div class="panel"><h2>Members on the machine</h2><p class="hint">Run <b>044_member_biometric.sql</b> in Supabase to put members on the machine and turn their punches into check-ins.</p></div>`}
+    <div id="bio-off-box"></div>
     ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : p.member_id && memList.find(m => m.id === p.member_id) ? `${esc(memList.find(m => m.id === p.member_id).full_name)} <span class="muted small">member</span>` : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
 
   box.querySelector('#bio-add').addEventListener('click', () => bioConnect(box));
+  if (isBossRole(ME.role)) bioOffPanel(box.querySelector('#bio-off-box'), box);
   box.querySelectorAll('[data-bio-role]').forEach(sel => sel.addEventListener('change', async () => {
     const st = people.find(x => x.id === sel.dataset.bioRole), admin = sel.value === 'admin', before = wantAdmin(st);
     // keep at least one super admin on the machine, or anyone could open its menu
@@ -311,5 +313,48 @@ function bioConnect(box) {
       });
       drawBioPanel(box);
     });
+  });
+}
+
+/* ---------- expired members: is their fingerprint really off? (061_bio_fingerprint_park.sql) ---------- */
+const BIO_OFF_METHODS = {
+  auto: ['Automatic (recommended)', 'Switch the fingerprint off. If the machine is found to ignore that, take the fingerprint off the machine instead.'],
+  mark: ['Switch off only', 'The fingerprint stays on the machine, switched off. Some machines ignore this and let the member in.'],
+  remove: ['Take the fingerprint off', 'The laptop takes it off the machine and keeps a copy on the laptop only. It is put back when they renew: no new scan.'],
+};
+async function bioOffPanel(el, box) {
+  if (!el) return;
+  const { data: c, error } = await sb.rpc('bio_off_check');
+  if (error) {
+    el.innerHTML = /bio_off_check|schema cache|function/i.test(error.message) ? `<div class="panel"><h2>Expired members</h2><p class="hint">Run <b>061_bio_fingerprint_park.sql</b> in Supabase so expired members can't get in on machines that ignore “switched off”.</p></div>` : '';
+    return;
+  }
+  if (!c) return;
+  const exp = c.expired || [], on = exp.filter(x => x.state === 'on'), miss = exp.filter(x => x.state === 'missing');
+  const vn = v => Number(String(v || '0').split('.').map((x, i) => i ? x.padStart(3, '0') : x).join('.')) || 0;
+  const old = c.laptop_version && vn(c.laptop_version) < vn('1.7');
+  el.innerHTML = `<div class="panel bio-off">
+    <h2>Expired members on the machine</h2>
+    <p class="muted small">When a plan ends${ME.gym?.bio_grace_days ? ` (plus ${ME.gym.bio_grace_days} grace day${ME.gym.bio_grace_days === 1 ? '' : 's'})` : ''}, the member’s fingerprint must stop working. This checks what the machine reported at the last sync${c.synced_at ? ` (${bioAgo(c.synced_at)})` : ''}.</p>
+    ${c.switch_off_setting === false ? '<p class="warn-text small"><b>Switching off is turned off on the laptop.</b> In the GiantsGymSync folder, open settings.ini and set <b>switch_off_expired = yes</b>, then restart the automatic sync.</p>' : ''}
+    ${c.ignored_at && c.method === 'auto' ? `<p class="small"><b>This machine ignores “switched off”</b> (noticed ${bioAgo(c.ignored_at)}), so expired members’ fingerprints are now taken off the machine and kept on the laptop.</p>` : ''}
+    ${old && c.method_now === 'remove' ? '<p class="warn-text small"><b>Copy the new sync.py (version 1.7) onto the laptop</b>: the old one can only switch fingerprints off, which this machine ignores.</p>' : ''}
+    <div class="bio-off-sum">
+      <div><b>${exp.length}</b><small>expired, still on the machine’s list</small></div>
+      <div class="${on.length ? 'bad' : 'ok'}"><b>${on.length}</b><small>fingerprint still working</small></div>
+      <div><b>${exp.length - on.length - miss.length}</b><small>switched off or taken off</small></div>
+    </div>
+    ${on.length ? `<p class="small warn-text">Still working: ${on.slice(0, 8).map(x => `${esc(x.name)} <span class="muted">(${x.id})</span>`).join(', ')}${on.length > 8 ? ` and ${on.length - 8} more` : ''}. Tap <b>Sync now</b> above; if they stay here, choose <b>Take the fingerprint off</b> below.</p>` : exp.length ? '<p class="small ok-text">All expired members are blocked on the machine.</p>' : ''}
+    <label class="bio-method">When a plan ends
+      <select id="bio-method">${Object.entries(BIO_OFF_METHODS).map(([k, [l]]) => `<option value="${k}" ${k === c.method ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <p class="muted small" id="bio-method-help">${BIO_OFF_METHODS[c.method]?.[1] || ''}${c.method === 'auto' ? ` Right now: <b>${c.method_now === 'remove' ? 'taking fingerprints off' : 'switching off'}</b>.` : ''}</p>
+  </div>`;
+  el.querySelector('#bio-method').addEventListener('change', async e => {
+    const v = e.target.value; e.target.disabled = true;
+    const { error: err } = await sb.rpc('bio_set_off_method', { p_method: v });
+    e.target.disabled = false;
+    if (err) return toast(errText(err), 'bad');
+    toast('Saved. The laptop uses it from the next sync (tap Sync now to do it straight away).', 'good');
+    bioOffPanel(el, box);
   });
 }

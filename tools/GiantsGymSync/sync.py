@@ -11,13 +11,14 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
   py sync.py          keep running: send new punches every few minutes (what Windows starts)
   py sync.py --stop   ask the running copy to stop
 """
-import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
+import base64, configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.6'
+VERSION = '1.7'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
 STOP_FLAG = os.path.join(HERE, 'stop.flag')
+FP_BACKUP = os.path.join(HERE, 'fingerprints.json')   # fingerprints taken off the machine, kept here to put back on renewal
 LOCK_PORT = 47031          # stops two copies running at once
 
 log = logging.getLogger('sync')
@@ -181,7 +182,82 @@ def apply_roster(conn, roster, switch_off=True):
     return changes, conn.get_users() or []
 
 
-def read_machine(cfg, roster=None):
+def load_fp_backup():
+    try:
+        with open(FP_BACKUP, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_fp_backup(d):
+    tmp = FP_BACKUP + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f)
+    os.replace(tmp, FP_BACKUP)
+
+
+def park_fingers(conn, roster, switch_off=True):
+    """For machines that keep letting a switched-off member in: take an expired member's fingerprints off
+    the machine (a copy is kept in fingerprints.json on this laptop, never sent anywhere) and put them back
+    when they renew. Staff and machine admins are never touched. Returns {'parked': [...], 'restored': [...]}."""
+    out = {'parked': [], 'restored': []}
+    method = roster.get('off_method') or 'mark'
+    bak = load_fp_backup()
+    if (method != 'remove' or not switch_off) and not bak:
+        return out
+    try:
+        from zk.finger import Finger
+    except ImportError:
+        return out
+    wanted = {}
+    for r in roster.get('users') or []:
+        if str(r.get('id', '')).isdigit() and not r.get('staff') and int(r['id']) > 10:
+            wanted[str(int(r['id']))] = (bool(r.get('on', True)) or not switch_off, (r.get('name') or '').strip())
+    users = conn.get_users() or []
+    by_id = {str(u.user_id).strip(): u for u in users}
+    temps = {}
+    for f in conn.get_templates() or []:
+        temps.setdefault(f.uid, []).append(f)
+    todo = []
+    for uid_s, (on, name) in wanted.items():
+        u = by_id.get(uid_s)
+        if u is None or not is_plain(u):
+            continue
+        has = temps.get(u.uid, [])
+        if not on and method == 'remove' and switch_off and has:
+            todo.append(('park', uid_s, u, has, name))
+        elif on and not has and uid_s in bak:
+            todo.append(('restore', uid_s, u, None, name))
+        elif has and uid_s in bak:
+            del bak[uid_s]                       # scanned again on the machine: the old copy isn't needed
+    if not todo:
+        save_fp_backup(bak) if os.path.exists(FP_BACKUP) else None
+        return out
+    conn.disable_device()
+    try:
+        for kind, uid_s, u, has, name in todo:
+            if kind == 'park':
+                bak[uid_s] = [{'fid': f.fid, 'valid': f.valid, 't': base64.b64encode(f.template).decode('ascii')} for f in has]
+                save_fp_backup(bak)              # the copy is safely on the laptop before anything is deleted
+                for f in has:
+                    conn.delete_user_template(uid=u.uid, temp_id=f.fid)
+                out['parked'].append('%s (%s)' % (name, uid_s))
+            else:
+                fingers = [Finger(u.uid, x['fid'], x['valid'], base64.b64decode(x['t'])) for x in bak[uid_s]]
+                conn.save_user_template(u, fingers)
+                del bak[uid_s]
+                save_fp_backup(bak)
+                out['restored'].append('%s (%s)' % (name, uid_s))
+    finally:
+        try:
+            conn.enable_device()
+        except Exception:
+            pass
+    return out
+
+
+def read_machine(cfg, roster=None, force_fp=False):
     """Connect to the machine, update its staff list (if roster given) and return (punches, info).
     Punches are (user_id, naive local datetime, status)."""
     try:
@@ -211,16 +287,34 @@ def read_machine(cfg, roster=None):
             users = None
             if roster is not None:
                 changes, users = apply_roster(conn, roster, cfg.get('switch_off', True))
+                # did the machine keep the switch-off? (some firmware quietly drops it)
+                now_users = {str(u.user_id).strip(): u for u in users}
+                ignored = [c.rsplit('(', 1)[-1].rstrip(')') for c in changes['switched_off']]
+                ignored = [i for i in ignored if i in now_users and not ((now_users[i].privilege or 0) & DISABLED)]
+                if ignored:
+                    info['off_ignored'] = ignored
+                    log.info('The machine did not keep the switch-off for %d member(s); the app will take their fingerprints off instead.', len(ignored))
+                try:
+                    pk = park_fingers(conn, roster, cfg.get('switch_off', True))
+                    changes['fingers_off'], changes['fingers_back'] = pk['parked'], pk['restored']
+                    if pk['parked'] or pk['restored']:
+                        users = conn.get_users() or []
+                except Exception as e:
+                    info['park_error'] = str(e)[:200]
+                    log.info('Could not take fingerprints off / put them back: %s', e)
                 info['roster_changes'] = changes
+                info['off_method'] = roster.get('off_method') or 'mark'
                 for k, label in (('added', 'Added to machine'), ('renamed', 'Renamed on machine'), ('removed', 'Removed from machine'),
                                  ('switched_off', 'Switched off (membership ended)'), ('switched_on', 'Switched on again (renewed)'),
-                                 ('made_admin', 'Made super admin'), ('made_user', 'Made normal user')):
-                    if changes[k]:
+                                 ('made_admin', 'Made super admin'), ('made_user', 'Made normal user'),
+                                 ('fingers_off', 'Fingerprint taken off, copy kept on this laptop (membership ended)'),
+                                 ('fingers_back', 'Fingerprint put back (renewed)')):
+                    if changes.get(k):
                         log.info('%s (%d): %s', label, len(changes[k]), ', '.join(changes[k][:40]) + (' ...' if len(changes[k]) > 40 else ''))
             if users is None:
                 users = conn.get_users() or []
             changed = roster is not None and any(info.get('roster_changes', {}).values())
-            if changed or _fp_cache['map'] is None or time.time() - _fp_cache['at'] > FP_EVERY or _fp_cache['n_users'] != len(users):
+            if force_fp or changed or _fp_cache['map'] is None or time.time() - _fp_cache['at'] > FP_EVERY or _fp_cache['n_users'] != len(users):
                 fp = {}
                 try:
                     for f in conn.get_templates() or []:
@@ -230,10 +324,14 @@ def read_machine(cfg, roster=None):
                     fp = None
             else:
                 fp = _fp_cache['map']
+            kept = load_fp_backup()
             info['users'] = [{'id': int(str(u.user_id).strip()), 'name': (u.name or '').strip(),
                               'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': not is_plain(u),
-                              'off': bool((u.privilege or 0) & DISABLED) and is_plain(u)}
+                              'off': bool((u.privilege or 0) & DISABLED) and is_plain(u),
+                              'kept': str(u.user_id).strip() in kept}
                              for u in users if str(u.user_id).strip().isdigit()][:1000]
+            info['switch_off_setting'] = bool(cfg.get('switch_off', True))
+            info['fingers_kept'] = len(kept)
         except Exception as e:
             info['roster_error'] = str(e)[:200]
             log.info('Could not update the staff list on the machine: %s', e)
@@ -309,9 +407,9 @@ def get_roster(cfg):
         return None
 
 
-def sync_once(cfg, state, test=False):
+def sync_once(cfg, state, test=False, force_fp=False):
     tz = tzinfo(cfg['tz'])
-    punches, info = read_machine(cfg, get_roster(cfg))
+    punches, info = read_machine(cfg, get_roster(cfg), force_fp=force_fp)
     last = state.get('last')
     if last:
         since = dt.datetime.fromisoformat(last) - dt.timedelta(minutes=10)   # small overlap; the app ignores repeats
@@ -412,7 +510,7 @@ def run_forever(cfg):
         if asked:
             log.info('Sync now was tapped in the app.')
         try:
-            punches, new, total, info = sync_once(cfg, state)
+            punches, new, total, info = sync_once(cfg, state, force_fp=asked)
             if total['new'] or fails or asked:
                 log.info('Sent %d new punch(es) (%d staff, %d member check-ins)%s.', total['new'], total['matched'], total['checkins'],
                          ('; not linked: IDs ' + ', '.join(map(str, sorted(total['unknown_ids'])))) if total['unknown_ids'] else '')

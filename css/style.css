@@ -2109,3 +2109,13 @@ body.so-on { padding-top: 2.4rem; }
 .dp-typebox { margin-bottom: .2rem; }
 .dp-type-chips .dp-tchip b { margin-left: .25rem; }
 @media (max-width: 520px) { .dp-type { grid-template-columns: minmax(0, 1fr) 84px auto; } .dp-type select { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Settings > Biometric: expired members on the machine */
+.bio-off-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .7rem 0; }
+.bio-off-sum > div { background: var(--surface-2, rgba(255, 255, 255, .03)); border: 1px solid var(--border); border-radius: 12px; padding: .6rem .7rem; display: grid; gap: .1rem; }
+.bio-off-sum b { font-size: 1.5rem; line-height: 1.1; }
+.bio-off-sum small { color: var(--muted, #a1a1aa); font-size: .76rem; }
+.bio-off-sum .bad b { color: #ff5a5a; }
+.bio-off-sum .ok b { color: #3ddc84; }
+.ok-text { color: #3ddc84; }
+.bio-method { display: grid; gap: .3rem; max-width: 360px; margin-top: .6rem; }

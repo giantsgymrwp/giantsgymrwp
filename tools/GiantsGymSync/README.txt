@@ -54,6 +54,12 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    every 15 seconds whether you tapped it, then reads the machine straight away (new punches
    in; staff names, roles and switched-off fingerprints out) and the app shows the result.
    The app also shows when the program last checked in, so you can see it is running.
+8. Machines that ignore "switched off" (version 1.7): some machines keep letting a switched-off
+   member in. The app notices this by itself and the program then TAKES THE FINGERPRINT OFF the
+   machine when a plan ends, keeping a copy in fingerprints.json in this folder (on this laptop
+   only; it is never sent to the app). When the member renews, the fingerprint is put back: no
+   new scan. Do not delete fingerprints.json. You can choose the method in the app:
+   Settings > Biometric > Expired members on the machine.
 Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

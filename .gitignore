@@ -2,3 +2,4 @@ tools/GiantsGymSync/state.json
 tools/GiantsGymSync/sync.log*
 tools/GiantsGymSync/stop.flag
 __pycache__/
+tools/GiantsGymSync/fingerprints.json*
