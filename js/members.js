@@ -556,7 +556,7 @@ async function openMember(id) {
       ${owedOf(s) > 0 ? `<button class="btn btn-ghost" id="m-pay">Collect ${money(owedOf(s))}</button>` : ''}
       ${memberWaHref(s, mem) ? `<a class="btn btn-ghost wa" href="${esc(memberWaHref(s, mem))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
-      ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : canFix(mem) ? '<button class="btn btn-ghost" id="m-edit">Fix details</button>' : ''}
+      ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : canFix(mem) ? '<button class="btn btn-ghost" id="m-edit">Fix name / details</button>' : ''}
       ${ME.role === 'owner' && 'pt_active' in mem ? `<button class="btn btn-ghost ${mem.pt_active ? 'pt-on' : ''}" id="m-pt">${mem.pt_active ? '✓ Personal training' : 'Personal training'}</button>` : ''}
     </div>` : ''}
     ${ME.role === 'trainer' && mem.pt_active ? '<div class="btn-row"><button class="btn btn-primary" id="m-wk">Workout plan</button></div>' : ''}
@@ -1475,13 +1475,14 @@ const FIX_FIELDS = [
 function fixableOf(mem) {
   return { name: singleName(mem.full_name), fields: FIX_FIELDS.filter(([k]) => !String(mem[k] || '').trim()) };
 }
-function canFix(mem) { const f = fixableOf(mem); return canWrite() && ME.role !== 'owner' && (f.name || f.fields.length > 0); }
+function canFix(mem) { return canWrite() && ME.role !== 'owner'; }   // the name can always be corrected (060); empty details filled in (025)
 function openFixDetails(mem) {
   const fx = fixableOf(mem);
   const body = setModal(`Fix details · ${esc(mem.full_name)}`, `
     <form id="fx-form" class="form" novalidate autocomplete="off">
-      <p class="muted small" style="margin-top:0">You can add what’s missing. Anything already filled in can be changed only by the administrator.</p>
-      ${fx.name ? `<label>Full name * <span class="muted small">(first and last name)</span><input name="full_name" value="${esc(mem.full_name)}" required></label>` : ''}
+      <label>Full name * <span class="muted small">(correct the spelling if needed${fx.name ? ': first and last name' : ''})</span><input name="full_name" value="${esc(mem.full_name)}" required maxlength="80" autocapitalize="words"></label>
+      <p class="muted small" style="margin-top:-.3rem">The administrator is told when a name is changed.</p>
+      ${fx.fields.length ? '<p class="muted small" style="margin:.6rem 0 0">You can also add what’s missing. Anything already filled in can be changed only by the administrator.</p>' : '<p class="muted small" style="margin:.6rem 0 0">Other details are filled in; only the administrator can change them.</p>'}
       ${fx.fields.length ? `<div class="grid2">${fx.fields.map(([k, l, t]) => `<label>${l}<input name="${k}" type="${t}" ${t === 'date' ? `max="${todayISO()}"` : ''} ${k === 'cnic' ? 'inputmode="numeric" placeholder="xxxxx-xxxxxxx-x"' : ''}></label>`).join('')}</div>` : ''}
       <p class="error" id="fx-err" role="alert" hidden></p>
       <div class="btn-row end">
@@ -1495,17 +1496,24 @@ function openFixDetails(mem) {
     e.preventDefault();
     const err = body.querySelector('#fx-err'); err.hidden = true;
     const f = form.elements, upd = {};
-    if (fx.name) {
-      const n = titleCase(f.full_name.value.trim().replace(/\s+/g, ' '));
-      if (n !== mem.full_name) {
-        if (singleName(n)) { err.textContent = 'Write the full name: first and last name.'; err.hidden = false; return; }
-        upd.full_name = n;
-      }
+    const n = titleCase(f.full_name.value.trim().replace(/\s+/g, ' '));
+    let newName = null;
+    if (n !== mem.full_name) {
+      if (n.length < 3) { err.textContent = 'Write the member’s name.'; err.hidden = false; f.full_name.focus(); return; }
+      if (fx.name && singleName(n)) { err.textContent = 'Write the full name: first and last name.'; err.hidden = false; return; }
+      newName = n;
     }
     fx.fields.forEach(([k]) => { const v = f[k].value.trim(); if (v) upd[k] = ['father_name', 'emergency_contact_name'].includes(k) ? titleCase(v) : v; });
-    if (!Object.keys(upd).length) return openMember(mem.id);
+    if (!Object.keys(upd).length && !newName) return openMember(mem.id);
     await busy(body.querySelector('#fx-save'), 'Saving…', async () => {
-      const { error } = await sb.from('members').update(upd).eq('id', mem.id);
+      if (newName) {
+        let { error: ne } = await sb.rpc('member_fix_name', { p_member: mem.id, p_name: newName });
+        if (ne && /member_fix_name|schema cache|function/i.test(ne.message)) {
+          if (fx.name) upd.full_name = newName;   // a one-word name can still be completed without 060
+          else { err.textContent = 'To correct names, ask the administrator to run 060_desk_name_fix.sql in Supabase.'; err.hidden = false; return; }
+        } else if (ne) { err.textContent = errText(ne); err.hidden = false; return; }
+      }
+      const { error } = Object.keys(upd).length ? await sb.from('members').update(upd).eq('id', mem.id) : {};
       if (error) {
         err.textContent = /administrator/i.test(error.message) ? 'Not saved. Ask the administrator to run 025_desk_fix_details.sql in Supabase.' : errText(error);
         err.hidden = false; return;
