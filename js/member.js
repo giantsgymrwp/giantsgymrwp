@@ -321,13 +321,14 @@ function wireHome(D) {
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
-const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'] };
+const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'] };
 // line icons for the benefits (the emoji above stay for plain-text places)
 const PLUS_IC = {
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   consult: '<path d="M7 4v5a5 5 0 0 0 10 0V4"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14"/><circle cx="21" cy="12" r="1.6"/>',
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
+  lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
 };
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
@@ -376,7 +377,7 @@ function wirePlus(D) {
     const k = b.dataset.plusGo;
     if (k === 'consult') return consultSheet(D);
     if (k === 'nutrition') return go('food');
-    MB.sub = k === 'videos' ? 'videos' : 'plan'; go('training');
+    MB.sub = k === 'videos' ? 'lib' : k === 'lifts' ? 'log' : 'plan'; go('training');
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
@@ -565,6 +566,7 @@ function planHTML(D) {
       ${W.precautions ? `<p class="mb-note"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       ${workoutHTML(D, W)}
+      ${!plusLocked(D, 'lifts') ? '<button class="btn btn-ghost btn-block lf-from-plan" id="lf-plan2">Log weights for this day</button>' : ''}
       ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
       <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p>
     </section>`;
@@ -639,6 +641,7 @@ function wirePlan() {
     $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); restStop(); draw(); });
   }
   $('mb-pt')?.addEventListener('click', () => ptSheet());
+  $('lf-plan2')?.addEventListener('click', async () => { if (!LF.data) await lfLoad(); LF.day = lfToday(); lfStartPlan(); });
 }
 
 /* ---------------- training: my plan + exercise videos ---------------- */
@@ -671,10 +674,11 @@ async function loadVideos() {
 }
 function trainingHTML(D) {
   const hasPlan = (D.workout || []).length || (D.diet || []).length;
-  if (!MB.sub) MB.sub = hasPlan ? 'plan' : 'videos';
+  if (!MB.sub || MB.sub === 'videos') MB.sub = MB.sub === 'videos' ? 'lib' : hasPlan ? 'plan' : 'lib';
+  const subs = [['plan', 'My plan'], ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
   return `<h1 class="mb-h">Training</h1>
-    <div class="seg mb-sub" role="tablist">${[['plan', 'My plan'], ['videos', 'Exercise videos']].map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
-    ${MB.sub === 'plan' ? planHTML(D) : videosHTML()}`;
+    <div class="seg mb-sub mb-sub4" role="tablist">${subs.map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
+    ${MB.sub === 'plan' ? planHTML(D) : MB.sub === 'log' ? lfLogHTML(D) : MB.sub === 'bests' ? lfBestsHTML(D) : lfLibHTML(D)}`;
 }
 function videosHTML() {
   if (plusLocked(MB.data, 'videos')) return lockedHTML(MB.data, 'videos');
@@ -708,7 +712,7 @@ async function playVideo(id) {
 function wireTraining(D) {
   wirePlus(D);
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
-  if (MB.sub === 'plan') wirePlan(D);
+  if (MB.sub === 'plan') wirePlan(D); else lfWire(D);
   root().querySelectorAll('[data-vlang]').forEach(b => b.addEventListener('click', () => { MB.vlang = b.dataset.vlang; try { localStorage.setItem('gg-m-vlang', MB.vlang); } catch (_) {} draw(); }));
   root().querySelectorAll('[data-vcat]').forEach(b => b.addEventListener('click', () => { MB.vcat = b.dataset.vcat; draw(); }));
   root().querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => playVideo(b.dataset.vplay)));

@@ -5,6 +5,7 @@ const PLUS_BENEFITS = [
   ['workout', 'Workout plan in the app', 'Their workout plan from the trainer (members on personal training always keep theirs)'],
   ['consult', 'Clinic consultation', 'Ask the clinic for nutrition and training advice from the app'],
   ['nutrition', 'Food diary & nutrition', 'Log meals from the Pakistani food list, calories, protein and water against daily goals'],
+  ['lifts', 'Workout log & best lifts', 'Members log their sets (kilos, or the plate number on machines) and see their best lifts grow'],
 ];
 const PLUS_MONTHS = [1, 3, 6, 12];
 const plusName = g => (g?.plus?.name || 'Giants Plus');

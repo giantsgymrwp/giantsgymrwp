@@ -711,9 +711,21 @@ function sharePlanWa(p) {
 }
 
 /* ---------------- exercises ---------------- */
+const EX_LOAD = { kg: 'Kilos', plate: 'Plate number', body: 'Reps only', time: 'Minutes' };
+const exDefaultLoad = x => (x.category || '').toLowerCase() === 'cardio' ? 'time' : ['machine', 'cable'].includes((x.equipment || '').toLowerCase()) ? 'plate'
+  : ['bodyweight', 'band', 'bench', 'ropes'].includes((x.equipment || '').toLowerCase()) ? 'body' : 'kg';
 async function drawExercises(body) {
   let ex;
   try { WK.ex = null; ex = await loadExercises(); } catch (e) { body.innerHTML = isWkSetupErr(e) ? WK_SETUP : `<p class="error">${esc(errText(e))}</p>`; return; }
+  // key points and how it's logged in the member app (055_workout_log.sql)
+  const [ec, en] = await Promise.all([sb.from('exercises').select('id, cues, load_type'), sb.from('exercise_notes').select('exercise_id, cues, load_type')]);
+  const has055 = !ec.error && !en.error, notes = {};
+  if (has055) {
+    (ec.data || []).forEach(r => { notes[r.id] = { cues: r.cues || [], load: r.load_type }; });
+    (en.data || []).forEach(r => { notes[r.exercise_id] = { cues: r.cues || [], load: r.load_type, own: true }; });
+  }
+  const canEdit = has055 && ['owner', 'manager'].includes(ME.role);
+  const loadOf = x => notes[x.id]?.load || exDefaultLoad(x);
   const groups = [...new Set(ex.map(x => x.muscle_group || 'Other'))];
   body.innerHTML = `
     <div class="wk-filters"><input type="search" id="ex-q" placeholder="Search exercises"><button class="btn btn-ghost" id="ex-add">+ Add exercise</button></div>
@@ -724,10 +736,32 @@ async function drawExercises(body) {
     $('ex-list').innerHTML = groups.map(g => {
       const list = ex.filter(x => (x.muscle_group || 'Other') === g && (!q || x.name.toLowerCase().includes(q) || (x.equipment || '').toLowerCase().includes(q)));
       return list.length ? `<section class="panel ex-group"><h3>${esc(g)} <span class="muted small">${list.length}</span></h3>${list.map(x => `
-        <div class="ex-row"><b>${esc(x.name)}</b><span class="muted small">${esc(x.equipment || '')}${x.category ? ' · ' + esc(x.category) : ''}${x.level ? ' · ' + esc(x.level) : ''}${x.gym_id ? ' · added here' : ''}</span></div>`).join('')}</section>` : '';
+        <${canEdit ? `button type="button" data-exn="${x.id}"` : 'div'} class="ex-row ${canEdit ? 'ex-edit' : ''}"><b>${esc(x.name)}</b><span class="muted small">${esc(x.equipment || '')}${x.category ? ' · ' + esc(x.category) : ''}${x.level ? ' · ' + esc(x.level) : ''}${x.gym_id ? ' · added here' : ''}${has055 ? ` · logged by ${EX_LOAD[loadOf(x)].toLowerCase()}` : ''}</span>
+          ${has055 && notes[x.id]?.cues?.length ? `<span class="small ex-cues">${notes[x.id].cues.map(esc).join(' · ')}</span>` : ''}</${canEdit ? 'button' : 'div'}>`).join('')}</section>` : '';
     }).join('') || '<p class="empty">No exercises match.</p>';
   };
   $('ex-q').addEventListener('input', debounce(draw, 150)); draw();
+  if (canEdit) $('ex-list').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-exn]'); if (!b) return;
+    const x = ex.find(e => e.id === b.dataset.exn), n = notes[x.id] || { cues: [] }, cur = loadOf(x);
+    const m = openModal({ title: esc(x.name), body: `
+      <form id="exn" class="form" novalidate>
+        <p class="muted small">Members see these in the app's exercise library, under the video.</p>
+        ${[0, 1, 2].map(i => `<label>Key point ${i + 1}<input name="c${i}" maxlength="80" value="${esc(n.cues[i] || '')}" placeholder="${['e.g. Feet flat, hips down', 'e.g. Elbows about 45°', 'e.g. Lower slowly'][i]}"></label>`).join('')}
+        <label>Members log it by<select name="load">${Object.entries(EX_LOAD).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}${k === exDefaultLoad(x) ? ' (usual for this equipment)' : ''}</option>`).join('')}</select></label>
+        <p class="muted small">Plate number is for machines with a pin in the weight stack.</p>
+        <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="exn-save">Save</button></div>
+      </form>` });
+    m.querySelector('#exn').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target.elements, cues = [0, 1, 2].map(i => f['c' + i].value.trim()).filter(Boolean);
+      await busy($('exn-save'), 'Saving…', async () => {
+        const { error } = await sb.rpc('exercise_note_save', { p_exercise: x.id, p_cues: cues, p_load: f.load.value });
+        if (error) return toast(errText(error), 'bad');
+        closeModal(); toast('Saved. Members see it straight away.', 'good'); drawExercises(body);
+      });
+    });
+  });
   $('ex-add').addEventListener('click', () => {
     const b = openModal({ title: 'Add an exercise', body: `
       <form id="exf" class="form" novalidate>
@@ -751,5 +785,42 @@ async function drawExercises(body) {
         closeModal(); toast('Exercise added', 'good'); WK.ex = null; drawExercises(body);
       });
     });
+  });
+}
+
+/* ---------- on the member card: their workout log from the member app (055) ---------- */
+const lgLoad = { kg: 'kg', plate: 'plate', body: 'body', time: 'time' };
+const lgSet = (ld, l) => ld === 'time' ? `${Number(l.minutes)} min` : ld === 'body' ? `${l.reps} reps` : ld === 'plate' ? `Plate ${l.plate} × ${l.reps}` : `${Number(l.weight_kg)} kg × ${l.reps}`;
+const lgLd = l => l.plate != null ? 'plate' : l.minutes != null ? 'time' : l.weight_kg != null ? 'kg' : 'body';
+async function memberLiftsBlock(mem, body) {
+  if (!['owner', 'manager', 'trainer'].includes(ME.role) || !mem.active) return;
+  const since = addDaysISO(todayISO(), -90);
+  const { data, error } = await sb.from('workout_logs').select('logged_on, set_number, reps, weight_kg, plate, minutes, exercise_id, exercises(name)')
+    .eq('member_id', mem.id).gte('logged_on', since).order('logged_on', { ascending: false }).order('set_number').limit(2000);
+  if (error || !body.isConnected || !(data || []).length) return;
+  const days = [...new Set(data.map(l => l.logged_on))];
+  const d30 = days.filter(d => d >= addDaysISO(todayISO(), -30)).length;
+  const box = document.createElement('div');
+  box.className = 'mapp-box lf-mem';
+  box.innerHTML = `<span><strong>Workout log</strong><br><span class="muted small">${d30} workout${d30 === 1 ? '' : 's'} in the last 30 days · last on ${fmtDay(days[0])}</span></span>
+    <span class="btn-row"><button class="btn btn-ghost sm" id="lf-open">Open log</button></span>`;
+  const anchor = body.querySelector('.nu-mem') || body.querySelector('.plus-mem') || body.querySelector('.bio-mem') || body.querySelector('dl.facts');
+  anchor ? anchor.before(box) : body.append(box);
+  box.querySelector('#lf-open').addEventListener('click', () => {
+    const byEx = {};
+    data.forEach(l => { const k = l.exercise_id; (byEx[k] = byEx[k] || { name: l.exercises?.name || 'Exercise', ld: lgLd(l), rows: [] }).rows.push(l); });
+    const val = (ld, l) => ld === 'plate' ? l.plate : ld === 'kg' ? Number(l.weight_kg) : ld === 'time' ? Number(l.minutes) : l.reps;
+    const bests = Object.values(byEx).map(x => { const b = x.rows.reduce((a, l) => val(x.ld, l) > val(x.ld, a) ? l : a, x.rows[0]); return { name: x.name, ld: x.ld, b }; })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    openModal({ title: `${esc(mem.full_name)} · workout log`, wide: true, body: `
+      <h3>Best lifts <span class="muted small">last 90 days</span></h3>
+      <div class="table-wrap"><table class="table compact"><thead><tr><th>Exercise</th><th>Best</th><th>On</th></tr></thead><tbody>
+        ${bests.map(x => `<tr><td>${esc(x.name)}</td><td><b>${esc(lgSet(x.ld, x.b))}</b></td><td>${fmtDay(x.b.logged_on)}</td></tr>`).join('')}</tbody></table></div>
+      <h3 style="margin-top:1rem">Sessions</h3>
+      ${days.slice(0, 30).map(d => {
+        const ls = data.filter(l => l.logged_on === d), ex = [...new Set(ls.map(l => l.exercise_id))];
+        return `<div class="lf-sess"><b>${fmtDay(d)}</b>${ex.map(id => { const r = ls.filter(l => l.exercise_id === id), ld = lgLd(r[0]);
+          return `<div class="small"><span>${esc(r[0].exercises?.name || '')}</span> <span class="muted">${r.map(l => esc(lgSet(ld, l))).join(' · ')}</span></div>`; }).join('')}</div>`;
+      }).join('')}` });
   });
 }

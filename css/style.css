@@ -2086,3 +2086,11 @@ input.invalid { border-color: #f87171 !important; box-shadow: 0 0 0 2px rgba(248
   .nu-ftable th:nth-child(4), .nu-ftable td:nth-child(4), .nu-ftable th:nth-child(5), .nu-ftable td:nth-child(5) { display: none !important; }
   .nu-otable td, .nu-otable th, .nu-ftable td, .nu-ftable th { padding-left: .4rem; padding-right: .4rem; }
 }
+
+/* exercise key points (Workout Plans → Exercises) and a member's workout log */
+button.ex-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); text-align: left; color: var(--text); font: inherit; cursor: pointer; border-radius: 0; }
+button.ex-row:hover { background: var(--surface-2, rgba(255, 255, 255, .03)); }
+button.ex-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ex-cues { color: var(--brand-text, var(--brand)); margin-top: .1rem; }
+.lf-sess { padding: .55rem 0; border-bottom: 1px solid var(--border); display: grid; gap: .2rem; }
+.lf-sess:last-child { border-bottom: 0; }
