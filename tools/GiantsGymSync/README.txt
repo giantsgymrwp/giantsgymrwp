@@ -50,6 +50,10 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    on the machine at the next sync. A super admin can open the machine's menu; a normal user
    can only punch. Staff with no role chosen in the app keep the role they have on the machine.
    The app will not let you remove the last super admin.
+7. Sync now (version 1.6): in the app, Settings > Biometric > Sync now. The program checks
+   every 15 seconds whether you tapped it, then reads the machine straight away (new punches
+   in; staff names, roles and switched-off fingerprints out) and the app shows the result.
+   The app also shows when the program last checked in, so you can see it is running.
 Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.5'
+VERSION = '1.6'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -275,6 +275,29 @@ def post(cfg, punches, info):
     return rpc(cfg, 'bio_upload', {'p_key': cfg['key'], 'p_punches': punches, 'p_info': info})
 
 
+POLL = {'ok': True}
+
+
+def poll(cfg):
+    """Ask the app whether someone tapped Sync now (Settings > Biometric). False if not, or if the app can't do it yet."""
+    if not POLL['ok']:
+        return False
+    try:
+        return bool(rpc(cfg, 'bio_poll', {'p_key': cfg['key']}).get('sync'))
+    except Exception as e:
+        if 'bio_poll' in str(e) or 'not ready' in str(e):
+            POLL['ok'] = False          # the app doesn't have 059 yet: stop asking
+            log.info('Sync now from the app is not switched on yet (run 059_bio_sync_now.sql in Supabase).')
+        return False
+
+
+def report_done(cfg, result):
+    try:
+        rpc(cfg, 'bio_sync_done', {'p_key': cfg['key'], 'p_result': result})
+    except Exception as e:
+        log.info('Could not tell the app the sync is done: %s', e)
+
+
 def get_roster(cfg):
     """Staff list from the app, or None if switched off / not available (punches still sync)."""
     if not cfg['push_users']:
@@ -384,27 +407,40 @@ def run_forever(cfg):
     if os.path.exists(STOP_FLAG):
         os.remove(STOP_FLAG)
     log.info('Started (version %s). Checking the machine every %d min.', VERSION, cfg['every'])
-    state, fails = load_state(), 0
+    state, fails, asked = load_state(), 0, poll(cfg)
     while True:
+        if asked:
+            log.info('Sync now was tapped in the app.')
         try:
             punches, new, total, info = sync_once(cfg, state)
-            if total['new'] or fails:
+            if total['new'] or fails or asked:
                 log.info('Sent %d new punch(es) (%d staff, %d member check-ins)%s.', total['new'], total['matched'], total['checkins'],
                          ('; not linked: IDs ' + ', '.join(map(str, sorted(total['unknown_ids'])))) if total['unknown_ids'] else '')
+            if asked:
+                report_done(cfg, {'ok': True, 'new': total['new'], 'staff': total['matched'], 'checkins': total['checkins'],
+                                  'users': len(info.get('users') or []), 'records': info.get('records_on_machine'),
+                                  'roster_changes': info.get('roster_changes'), 'roster_error': info.get('roster_error'),
+                                  'version': VERSION, 'laptop': info.get('laptop')})
             fails = 0
         except SystemExit as e:
             log.info('Stopped: %s', e)
             return
         except Exception as e:
             fails += 1
+            if asked:
+                report_done(cfg, {'ok': False, 'error': str(e)[:300], 'version': VERSION})
             if fails in (1, 5) or fails % 30 == 0:
                 log.info('Could not sync (try %d): %s. Punches stay on the machine and go later.', fails, e)
+        asked = False
         wait = cfg['every'] * 60 * (1 if fails < 5 else 2)
-        for _ in range(wait):
+        for i in range(wait):
             if os.path.exists(STOP_FLAG):
                 os.remove(STOP_FLAG)
                 log.info('Stopped by 4-Stop automatic sync.')
                 return
+            if i % 15 == 14 and poll(cfg):     # every 15 seconds: did someone tap Sync now?
+                asked = True
+                break
             time.sleep(1)
 
 
