@@ -793,8 +793,9 @@ function paymentHTML({ discount = false, kind = true, method = true } = {}) {
     ${discount ? `<div class="disc-row"><span class="lbl">Discount</span>
       <div class="chips tight" role="radiogroup" aria-label="Discount">${[0, 100, 200, 300].map(d => `
         <label class="chip"><input type="radio" name="disc" value="${d}" ${d === 0 ? 'checked' : ''}>${d ? 'Rs ' + d : 'None'}</label>`).join('')}
-        ${boss ? `<label class="chip"><input type="radio" name="disc" value="other">Other</label>` : ''}</div>
-      ${boss ? `<input name="disc_other" type="number" min="0" step="50" placeholder="Discount in Rs" class="disc-other" hidden>` : ''}
+        <label class="chip"><input type="radio" name="disc" value="other">Other</label></div>
+      <input name="disc_other" type="number" min="0" step="1" inputmode="numeric" placeholder="Discount in Rs" class="disc-other" hidden>
+      ${isBossRole(ME.role) ? '' : '<p class="muted small disc-note" hidden>The administrator and the manager are told about any other amount.</p>'}
     </div>` : ''}
     ${kind ? `<div class="pay-kind"><span class="lbl">Paying</span>
       <div class="seg" role="radiogroup" aria-label="Paying"><button type="button" data-paykind="full" aria-selected="true">Full amount</button><button type="button" data-paykind="part" aria-selected="false">Part now, rest later</button></div>
@@ -875,6 +876,7 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
   });
   form.querySelectorAll('[name=disc]').forEach(r => r.addEventListener('change', () => {
     const o = get('disc_other'); if (o) { o.hidden = r.value !== 'other' || !r.checked; if (!o.hidden) o.focus(); }
+    const dn = form.querySelector('.disc-note'); if (dn && o) dn.hidden = o.hidden;
   }));
 
   function update() {
@@ -1047,6 +1049,7 @@ async function sendWaiverReason(memberId, reason) {
 // Call register / renew; works before 014_part_payment_discount.sql is run (without discount and pay-by date)
 async function rpcFees(name, args) {
   let r = await sb.rpc(name, args);
+  if (r.error && /100, 200 or 300/.test(r.error.message)) return { error: { message: 'Other discounts aren’t switched on yet: the administrator needs to run 058_other_discount.sql in Supabase. Until then, choose Rs 100, 200 or 300.' } };
   if (r.error && /function|p_waive|schema cache/i.test(r.error.message) && args.p_waive_admission) {
     return { error: { message: 'To switch off the admission fee, run 020_admission_waiver.sql in Supabase first.' } };
   }
