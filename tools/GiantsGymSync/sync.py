@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import base64, configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.7'
+VERSION = '1.8'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -201,7 +201,7 @@ def park_fingers(conn, roster, switch_off=True):
     """For machines that keep letting a switched-off member in: take an expired member's fingerprints off
     the machine (a copy is kept in fingerprints.json on this laptop, never sent anywhere) and put them back
     when they renew. Staff and machine admins are never touched. Returns {'parked': [...], 'restored': [...]}."""
-    out = {'parked': [], 'restored': []}
+    out = {'parked': [], 'restored': [], 'failed': {}, 'skipped': {}}
     method = roster.get('off_method') or 'mark'
     bak = load_fp_backup()
     if (method != 'remove' or not switch_off) and not bak:
@@ -222,7 +222,11 @@ def park_fingers(conn, roster, switch_off=True):
     todo = []
     for uid_s, (on, name) in wanted.items():
         u = by_id.get(uid_s)
-        if u is None or not is_plain(u):
+        if u is None:
+            continue
+        if not is_plain(u):
+            if not on and switch_off:
+                out['skipped'][uid_s] = 'admin'      # admins on the machine are never changed by this program
             continue
         has = temps.get(u.uid, [])
         if not on and method == 'remove' and switch_off and has:
@@ -241,7 +245,10 @@ def park_fingers(conn, roster, switch_off=True):
                 bak[uid_s] = [{'fid': f.fid, 'valid': f.valid, 't': base64.b64encode(f.template).decode('ascii')} for f in has]
                 save_fp_backup(bak)              # the copy is safely on the laptop before anything is deleted
                 for f in has:
-                    conn.delete_user_template(uid=u.uid, temp_id=f.fid)
+                    try:
+                        conn.delete_user_template(uid=u.uid, temp_id=f.fid)
+                    except Exception as e:
+                        out['failed'][uid_s] = 'delete: %s' % str(e)[:80]
                 out['parked'].append('%s (%s)' % (name, uid_s))
             else:
                 fingers = [Finger(u.uid, x['fid'], x['valid'], base64.b64decode(x['t'])) for x in bak[uid_s]]
@@ -249,6 +256,27 @@ def park_fingers(conn, roster, switch_off=True):
                 del bak[uid_s]
                 save_fp_backup(bak)
                 out['restored'].append('%s (%s)' % (name, uid_s))
+        # check the machine really let go of the fingerprints; some firmware ignores "delete fingerprint"
+        parked = [t for t in todo if t[0] == 'park']
+        if parked:
+            left = {f.uid for f in (conn.get_templates() or [])}
+            for kind, uid_s, u, has, name in parked:
+                if u.uid not in left:
+                    out['failed'].pop(uid_s, None)
+                    continue
+                try:                             # second way: delete the user (takes the fingers with it) and add them back, same ID and name
+                    conn.delete_user(uid=u.uid)
+                    conn.set_user(uid=u.uid, name=u.name or '', privilege=u.privilege or 0, password=u.password or '',
+                                  group_id=u.group_id or '', user_id=str(u.user_id), card=u.card or 0)
+                except Exception as e:
+                    out['failed'][uid_s] = 'refused: %s' % str(e)[:80]
+            left = {f.uid for f in (conn.get_templates() or [])}
+            for kind, uid_s, u, has, name in parked:
+                if u.uid in left:
+                    out['failed'].setdefault(uid_s, 'machine kept the fingerprint')
+                    out['parked'].remove('%s (%s)' % (name, uid_s))
+                else:
+                    out['failed'].pop(uid_s, None)
     finally:
         try:
             conn.enable_device()
@@ -297,6 +325,10 @@ def read_machine(cfg, roster=None, force_fp=False):
                 try:
                     pk = park_fingers(conn, roster, cfg.get('switch_off', True))
                     changes['fingers_off'], changes['fingers_back'] = pk['parked'], pk['restored']
+                    info['park_failed'], info['park_skipped'] = pk['failed'], pk['skipped']
+                    if pk['failed']:
+                        log.info('Could not take the fingerprint off for %d member(s): %s', len(pk['failed']),
+                                 ', '.join('%s (%s)' % (k, v) for k, v in list(pk['failed'].items())[:20]))
                     if pk['parked'] or pk['restored']:
                         users = conn.get_users() or []
                 except Exception as e:
@@ -328,7 +360,7 @@ def read_machine(cfg, roster=None, force_fp=False):
             info['users'] = [{'id': int(str(u.user_id).strip()), 'name': (u.name or '').strip(),
                               'fp': (fp.get(u.uid, 0) if fp is not None else None), 'admin': not is_plain(u),
                               'off': bool((u.privilege or 0) & DISABLED) and is_plain(u),
-                              'kept': str(u.user_id).strip() in kept}
+                              'kept': str(u.user_id).strip() in kept and (fp is None or fp.get(u.uid, 0) == 0)}
                              for u in users if str(u.user_id).strip().isdigit()][:1000]
             info['switch_off_setting'] = bool(cfg.get('switch_off', True))
             info['fingers_kept'] = len(kept)

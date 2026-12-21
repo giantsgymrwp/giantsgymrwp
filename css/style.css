@@ -2119,3 +2119,13 @@ body.so-on { padding-top: 2.4rem; }
 .bio-off-sum .ok b { color: #3ddc84; }
 .ok-text { color: #3ddc84; }
 .bio-method { display: grid; gap: .3rem; max-width: 360px; margin-top: .6rem; }
+.bio-off-h { font-size: .9rem; margin: .9rem 0 .3rem; }
+.bio-off-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .35rem; }
+.bio-off-list li { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: .3rem 1rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: 10px; }
+.bio-off-list li > span:last-child { color: var(--muted, #a1a1aa); }
+.bio-off-list li > span:last-child b { color: var(--text, #f4f4f5); }
+.bio-off-done { margin: .3rem 0 .8rem; }
+.bio-off-done summary, .bio-now-who summary { cursor: pointer; font-size: .85rem; font-weight: 600; padding: .3rem 0; }
+.bio-now-who { margin: -.2rem 0 .5rem; }
+.bio-now-who p { margin: .2rem 0; }
+@media (max-width: 640px) { .bio-off-list li { grid-template-columns: 1fr; } }

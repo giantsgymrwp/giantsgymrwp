@@ -60,6 +60,10 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    only; it is never sent to the app). When the member renews, the fingerprint is put back: no
    new scan. Do not delete fingerprints.json. You can choose the method in the app:
    Settings > Biometric > Expired members on the machine.
+   Version 1.8 checks each fingerprint was really deleted. If the machine keeps it, it tries a
+   second way, and if that fails too the app shows "The machine refused to delete the fingerprint"
+   next to that member. Machine admins are never changed; the app tells you which expired members
+   are admins on the machine.
 Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

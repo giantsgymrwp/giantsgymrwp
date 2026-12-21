@@ -31,6 +31,15 @@ function bioNowText(devs) {
   const chText = Object.entries(L).map(([k, l]) => (ch[k] || []).length ? `${ch[k].length} ${l}` : '').filter(Boolean).join(', ');
   return `Last Sync now ${bioAgo(d.sync_done)}: ${bits.join(' · ')}${chText ? ` · on the machine: ${chText}` : ''}${r.roster_error ? ` · <span class="warn-text">staff list not written: ${esc(r.roster_error)}</span>` : ''}.`;
 }
+// names behind the counts of the last Sync now ("Adnan (52)" as the laptop reports them)
+function bioNowWho(devs) {
+  const d = devs.filter(x => x.sync_done).sort((a, b) => new Date(b.sync_done) - new Date(a.sync_done))[0];
+  const ch = d?.sync_result?.roster_changes || {};
+  const L = { fingers_off: 'Fingerprint taken off', fingers_back: 'Fingerprint put back', switched_off: 'Switched off', switched_on: 'Switched on', added: 'Added', removed: 'Removed', renamed: 'Renamed' };
+  const rows = Object.entries(L).filter(([k]) => (ch[k] || []).length);
+  if (!rows.length) return '';
+  return `<details class="bio-now-who"><summary>Who changed</summary>${rows.map(([k, l]) => `<p class="small"><b>${l} (${ch[k].length}):</b> ${ch[k].map(esc).join(', ')}</p>`).join('')}</details>`;
+}
 async function drawBioPanel(box) {
   box.innerHTML = '<div class="panel"><p class="muted">Loading…</p></div>';
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -107,6 +116,7 @@ async function drawBioPanel(box) {
           <span class="small ${online(d) ? '' : 'warn-text'}">${d.last_seen ? `Last sync ${bioAgo(d.last_seen)}` : 'Waiting for the laptop'}${d.last_poll ? `<br><span class="muted">Laptop program checked in ${bioAgo(d.last_poll)}</span>` : ''}</span>
           <button class="btn btn-ghost sm danger" data-bio-del="${d.id}">Disconnect</button></li>`).join('')}</ul>
         <p class="small bio-now-line" id="bio-now-line" aria-live="polite" aria-atomic="true">${devs.length && 'sync_req' in devs[0] ? bioNowText(devs) : ''}</p>
+        ${devs.length && 'sync_req' in devs[0] ? bioNowWho(devs) : ''}
         ${devs.length && 'sync_req' in devs[0] && !devs.some(d => d.last_poll) ? '<p class="small muted">For <b>Sync now</b>, copy the new <b>sync.py</b> (version 1.6) into the GiantsGymSync folder on the laptop.</p>' : ''}
         ${devs.some(d => d.last_seen && !online(d)) ? '<p class="small warn-text">No sync for over 15 minutes. Check that the laptop is on, awake and on the gym Wi-Fi. Punches are kept on the machine and arrive when it is back.</p>' : ''}`
       : '<p class="hint">No machine connected yet. Tap <b>Connect a machine</b> to get the sync key for the laptop program.</p>'}
@@ -339,21 +349,43 @@ async function bioOffPanel(el, box) {
     return;
   }
   if (!c) return;
-  const exp = c.expired || [], on = exp.filter(x => x.state === 'on'), miss = exp.filter(x => x.state === 'missing');
   const vn = v => Number(String(v || '0').split('.').map((x, i) => i ? x.padStart(3, '0') : x).join('.')) || 0;
   const old = c.laptop_version && vn(c.laptop_version) < vn('1.7');
+  const remove = c.method_now === 'remove';
+  // [blocked?, reason] for one expired member, from what the machine reported at the last sync
+  const why = x => {
+    if (!('on_machine' in x)) return x.state === 'on' ? [false, 'Fingerprint still works'] : [true, x.state === 'missing' ? 'Not on the machine' : 'Switched off or taken off'];
+    if (!x.on_machine) return [true, 'Not on the machine'];
+    if (x.kept && x.fp === 0) return [true, 'Fingerprint taken off (copy kept on the laptop)'];
+    if (x.fp === 0) return [true, 'No fingerprint scanned, so nothing to take off'];
+    if (x.off && !remove) return [true, 'Switched off on the machine'];
+    if (x.admin) return [false, '<b>Admin on the machine.</b> The laptop never changes machine admins. On the machine: M/OK → User Mgt. → All Users → their name → Edit → User Role → <b>Normal User</b>. The next sync then takes the fingerprint off.'];
+    if (c.switch_off_setting === false) return [false, 'Switching off is turned off on the laptop (settings.ini: <b>switch_off_expired = yes</b>).'];
+    if (x.fail) return [false, `<b>The machine refused to delete the fingerprint</b> (${esc(x.fail)}). Delete it by hand on the machine: M/OK → User Mgt. → All Users → their name → Edit → Fingerprint → delete. The laptop already has a copy, so it goes back when they renew.`];
+    if (x.kept && x.fp > 0) return [false, '<b>The machine kept the fingerprint</b> after the laptop deleted it. Copy sync.py 1.8 onto the laptop: it tries a second way and reports the reason.'];
+    if (c.park_error) return [false, `The laptop hit an error taking fingerprints off: ${esc(c.park_error)}`];
+    if (!remove) return [false, x.off ? 'Switched off, but this machine still lets switched-off members in. Choose <b>Take the fingerprint off</b> below.' : 'Gets switched off at the next sync (tap Sync now).'];
+    if (old) return [false, `The laptop has the old sync.py (${esc(c.laptop_version)}), which can't take fingerprints off. Copy version 1.8 onto it.`];
+    if (x.fp == null) return [false, 'The laptop hasn’t counted fingerprints yet. Tap Sync now.'];
+    return [false, 'Will be taken off at the next sync (tap Sync now).'];
+  };
+  const exp = (c.expired || []).map(x => { const [b, r] = why(x); return Object.assign({}, x, { blocked: b, why: r }); });
+  const on = exp.filter(x => !x.blocked), blk = exp.filter(x => x.blocked);
+  const row = x => `<li><span><b>${esc(x.name)}</b> <span class="muted small">${esc(x.code || '')} · ID ${x.id}${x.end ? ` · ended ${esc(fmtDate(x.end))}` : ''}</span></span><span class="small">${x.why}</span></li>`;
   el.innerHTML = `<div class="panel bio-off">
     <h2>Expired members on the machine</h2>
     <p class="muted small">When a plan ends${ME.gym?.bio_grace_days ? ` (plus ${ME.gym.bio_grace_days} grace day${ME.gym.bio_grace_days === 1 ? '' : 's'})` : ''}, the member’s fingerprint must stop working. This checks what the machine reported at the last sync${c.synced_at ? ` (${bioAgo(c.synced_at)})` : ''}.</p>
     ${c.switch_off_setting === false ? '<p class="warn-text small"><b>Switching off is turned off on the laptop.</b> In the GiantsGymSync folder, open settings.ini and set <b>switch_off_expired = yes</b>, then restart the automatic sync.</p>' : ''}
     ${c.ignored_at && c.method === 'auto' ? `<p class="small"><b>This machine ignores “switched off”</b> (noticed ${bioAgo(c.ignored_at)}), so expired members’ fingerprints are now taken off the machine and kept on the laptop.</p>` : ''}
-    ${old && c.method_now === 'remove' ? '<p class="warn-text small"><b>Copy the new sync.py (version 1.7) onto the laptop</b>: the old one can only switch fingerprints off, which this machine ignores.</p>' : ''}
+    ${old && remove ? '<p class="warn-text small"><b>Copy the new sync.py (version 1.8) onto the laptop</b>: the old one can only switch fingerprints off, which this machine ignores.</p>' : ''}
+    ${c.v && c.laptop_version && !old && vn(c.laptop_version) < vn('1.8') && on.length ? '<p class="warn-text small">Copy <b>sync.py 1.8</b> onto the laptop: it double-checks each fingerprint was really deleted and tells you why when it can’t be.</p>' : ''}
     <div class="bio-off-sum">
       <div><b>${exp.length}</b><small>expired, still on the machine’s list</small></div>
       <div class="${on.length ? 'bad' : 'ok'}"><b>${on.length}</b><small>fingerprint still working</small></div>
-      <div><b>${exp.length - on.length - miss.length}</b><small>switched off or taken off</small></div>
+      <div><b>${blk.length}</b><small>blocked</small></div>
     </div>
-    ${on.length ? `<p class="small warn-text">Still working: ${on.slice(0, 8).map(x => `${esc(x.name)} <span class="muted">(${x.id})</span>`).join(', ')}${on.length > 8 ? ` and ${on.length - 8} more` : ''}. Tap <b>Sync now</b> above; if they stay here, choose <b>Take the fingerprint off</b> below.</p>` : exp.length ? '<p class="small ok-text">All expired members are blocked on the machine.</p>' : ''}
+    ${on.length ? `<h3 class="bio-off-h">Fingerprint still working, and why</h3><ul class="bio-off-list">${on.map(row).join('')}</ul>` : exp.length ? '<p class="small ok-text">All expired members are blocked on the machine.</p>' : ''}
+    ${blk.length ? `<details class="bio-off-done"><summary>Blocked (${blk.length}): who and how</summary><ul class="bio-off-list">${blk.map(row).join('')}</ul></details>` : ''}
     <label class="bio-method">When a plan ends
       <select id="bio-method">${Object.entries(BIO_OFF_METHODS).map(([k, [l]]) => `<option value="${k}" ${k === c.method ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <p class="muted small" id="bio-method-help">${BIO_OFF_METHODS[c.method]?.[1] || ''}${c.method === 'auto' ? ` Right now: <b>${c.method_now === 'remove' ? 'taking fingerprints off' : 'switching off'}</b>.` : ''}</p>
