@@ -1004,12 +1004,19 @@ async function keepPaperReceipt(mem, file, info = {}) {
   if (error) { await sb.storage.from('paper-forms').remove([path]).catch(() => {}); throw error; }
 }
 
-async function savePaperNo(memberId, no, notes, date) {
+async function savePaperNo(memberId, no, notes, date, appReceipt) {
   if (date && date < todayISO()) await moveToReceiptDate(memberId, date);
+  // the gym receipt no. from a renewal / payment (057): allowed for whoever takes the payment
+  if (no) {
+    const { error: e1 } = await sb.rpc('set_paper_receipt', { p_member: memberId, p_no: no, p_date: date || null, p_app_receipt: appReceipt || null });
+    if (!e1) return;
+    if (!/set_paper_receipt|schema cache|function/i.test(e1.message)) { toast(`The gym receipt no. wasn’t saved: ${errText(e1)}`, 'bad'); return; }
+  }
   const upd = { ...(no ? { paper_receipt_no: no } : {}), ...(date && date !== todayISO() ? { paper_receipt_date: date } : {}) };
   if (!Object.keys(upd).length) return;
   let { error } = await sb.from('members').update(upd).eq('id', memberId);
   if (error && /paper_receipt_date/i.test(error.message) && no) ({ error } = await sb.from('members').update({ paper_receipt_no: no }).eq('id', memberId));
+  if (error && /Only the administrator/i.test(error.message)) { toast('The new gym receipt no. wasn’t saved. Ask the administrator to run 057_renewal_receipt_no.sql in Supabase.', 'bad'); return; }
   if (error && /column|schema cache/i.test(error.message)) {
     const extra = [no ? `Gym receipt no. ${no}` : '', date && date !== todayISO() ? `receipt date ${fmtDay(date)}` : ''].filter(Boolean).join(', ');
     if (extra) await sb.from('members').update({ notes: [notes, extra].filter(Boolean).join(' · ') }).eq('id', memberId);
@@ -1234,7 +1241,7 @@ async function openRegistration() {
       await saveCustomEnd(data.member_id, form, data);
       await applyRecv(form, data.receipt_no);
       const paperNo = f.paper_no.value.trim();
-      if (paperNo || f.receipt_date?.value) await savePaperNo(data.member_id, paperNo, args.p_notes, f.receipt_date?.value);
+      if (paperNo || f.receipt_date?.value) await savePaperNo(data.member_id, paperNo, args.p_notes, f.receipt_date?.value, data.receipt_no);
       showReceipt({ ...data, kind: 'register', paper_no: paperNo || null, receipt_date: f.receipt_date?.value || null, received_by_name: recvName(form) }, 'Member registered', args.p_phone);
     });
   });
@@ -1299,6 +1306,7 @@ function showReceipt(r, title, phone) {
     waBtn.addEventListener('click', () => { waBtn.classList.add('done'); waBtn.lastChild.textContent = ' Receipt sent on WhatsApp ✓'; });
   }
   toast(`${r.full_name} · ${r.member_code}`, 'good');
+  if ($('mem-list')) loadMembers();   // the list shows the new receipt numbers straight away
 }
 
 // =====================================================================
@@ -1385,11 +1393,11 @@ async function openRenewal(mem, s) {
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       await applyRecv(form, data.receipt_no);
       const paperNo = form.paper_no?.value.trim();
-      if (paperNo) await savePaperNo(mem.id, paperNo, mem.notes, null);
+      if (paperNo) await savePaperNo(mem.id, paperNo, mem.notes, null, data.receipt_no);
       if (paperFile) await keepPaperReceipt(mem, paperFile, { paperNo, appNo: data.receipt_no, plan: pl?.name, start: data.start_date || form.start.value, end: data.end_date })
         .catch(e2 => toast(`Renewed, but the receipt photo wasn’t saved: ${errText(e2)}`, 'bad'));
       await maybeComplete(mem.id);
-      showReceipt({ ...data, kind: 'renew', received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
+      showReceipt({ ...data, kind: 'renew', paper_no: paperNo || null, received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
     });
   });
 }

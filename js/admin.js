@@ -47,6 +47,12 @@ VIEWS.plans = {
             <label><span class="dp-lbl"><span class="sec-dot sec-gents"></span> Gents</span><input name="fee" type="number" min="0" step="50" value="${Number(gym.day_pass_price || 0)}" aria-label="Gents day pass price"></label>
             ${'day_pass_price_ladies' in gym ? `<label><span class="dp-lbl"><span class="sec-dot sec-ladies"></span> Ladies</span><input name="fee_l" type="number" min="0" step="50" value="${Number(gym.day_pass_price_ladies ?? gym.day_pass_price ?? 0)}" aria-label="Ladies day pass price"></label>`
               : '<p class="hint small">Run <b>026_day_pass_sections.sql</b> in Supabase to set a separate Ladies price.</p>'}
+            ${'day_pass_types' in gym ? `<div class="dp-types">
+              <h3>Other day pass prices</h3>
+              <p class="muted small">For example Student, With trainer, Family. The receptionist picks one in the Day pass window; the prices above are the Regular day pass.</p>
+              <div id="dp-type-rows">${(gym.day_pass_types || []).map(dpTypeRow).join('')}</div>
+              <button type="button" class="btn btn-ghost sm" id="dp-type-add">＋ Add a day pass price</button></div>`
+              : '<p class="hint small">Run <b>056_day_pass_types.sql</b> in Supabase to add more day pass prices (Student, With trainer …).</p>'}
             <button class="btn btn-primary sm" id="dp-price-save">Save</button>
           </form>` : '<p class="hint small">Run <b>016_day_pass.sql</b> in Supabase to set the price here.</p>'}
         </div>
@@ -68,13 +74,39 @@ VIEWS.plans = {
       await busy(el.querySelector('#dp-price-save'), 'Saving…', async () => {
         const upd = { day_pass_price: Number(e.target.fee.value || 0) };
         if (e.target.fee_l) upd.day_pass_price_ladies = Number(e.target.fee_l.value || 0);
+        if ($('dp-type-rows')) {
+          const types = [];
+          for (const r of $('dp-type-rows').querySelectorAll('.dp-type')) {
+            const name = r.querySelector('[data-k=name]').value.trim(), price = r.querySelector('[data-k=price]').value;
+            if (!name && !price) continue;
+            if (!name) { r.querySelector('[data-k=name]').focus(); return toast('Give each day pass price a name, e.g. Student', 'bad'); }
+            if (price === '' || Number(price) <= 0) { r.querySelector('[data-k=price]').focus(); return toast(`Enter the price for “${name}”`, 'bad'); }
+            types.push({ id: r.dataset.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + types.length)), name: titleCase(name).slice(0, 40), price: Math.round(Number(price)), section: r.querySelector('[data-k=section]').value });
+          }
+          upd.day_pass_types = types;
+        }
         const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
         if (error) return toast(errText(error), 'bad');
         Object.assign(ME.gymRow, upd); toast('Day pass prices saved', 'good');
+        if (typeof redrawDayPassBtns === 'function') redrawDayPassBtns();
       });
     });
+    $('dp-type-add')?.addEventListener('click', () => {
+      $('dp-type-rows').insertAdjacentHTML('beforeend', dpTypeRow({ name: '', price: '', section: 'both' }));
+      $('dp-type-rows').lastElementChild.querySelector('[data-k=name]').focus();
+    });
+    $('dp-type-rows')?.addEventListener('click', e => { const b = e.target.closest('[data-dp-del]'); if (b) b.closest('.dp-type').remove(); });
   },
 };
+
+// one row of "Other day pass prices" (056_day_pass_types.sql)
+function dpTypeRow(t) {
+  return `<div class="dp-type" data-id="${esc(t.id || '')}">
+    <input data-k="name" maxlength="40" placeholder="e.g. Student" value="${esc(t.name || '')}" aria-label="Name">
+    <select data-k="section" aria-label="Section">${[['both', 'Both sections'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([k, l]) => `<option value="${k}" ${t.section === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <input data-k="price" type="number" min="1" step="1" placeholder="Rs" value="${t.price ?? ''}" aria-label="Price">
+    <button type="button" class="btn btn-ghost sm" data-dp-del aria-label="Remove">✕</button></div>`;
+}
 
 function planForm(p, hasSec = true) {
   const unit = !p || p.duration_months ? 'months' : 'days';

@@ -2100,3 +2100,12 @@ button.ex-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -
 .so-bar.bad { background: #3a0d0d; color: #ffb4b4; border-bottom-color: #ff5a5a; }
 body.so-on { padding-top: 2.4rem; }
 #login-error.info { color: var(--text); background: rgba(255, 230, 0, .1); border: 1px solid rgba(255, 230, 0, .4); border-radius: 10px; padding: .6rem .8rem; }
+
+/* day pass: other prices (Plans & Fees) and picking one (Day pass window) */
+.dp-types { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.dp-types h3 { font-size: .95rem; margin: 0 0 .2rem; }
+.dp-type { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px auto; gap: .4rem; margin: .45rem 0; align-items: center; }
+.dp-type input, .dp-type select { min-width: 0; }
+.dp-typebox { margin-bottom: .2rem; }
+.dp-type-chips .dp-tchip b { margin-left: .25rem; }
+@media (max-width: 520px) { .dp-type { grid-template-columns: minmax(0, 1fr) 84px auto; } .dp-type select { grid-column: 1 / -1; grid-row: 2; } }

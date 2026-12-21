@@ -638,6 +638,11 @@ function dayPassPrice(sec = dayPassSec()) {
   const v = sec === 'ladies' && g.day_pass_price_ladies != null ? g.day_pass_price_ladies : g.day_pass_price;
   return Number(v || 0);
 }
+// the day pass prices for a section: Regular first, then the other prices set in Plans & Fees
+function dayPassTypes(sec = dayPassSec()) {
+  const reg = dayPassPrice(sec), more = (ME.gymRow?.day_pass_types || []).filter(t => t && t.price > 0 && (t.section === 'both' || t.section === sec));
+  return [...(reg || !more.length ? [{ id: 'regular', name: 'Regular', price: reg }] : []), ...more];
+}
 function dayPassSec() {
   if (!isBossRole(ME.role)) return ME.section === 'ladies' ? 'ladies' : 'gents';
   // On the Members page it follows the Gents / Ladies tab
@@ -661,14 +666,18 @@ function redrawDayPassBtns() {
 document.addEventListener('click', async e => {
   if (!e.target.closest('[data-daypass]')) return;
   // fetch the current prices first, so a price changed on another login shows straight away
-  const { data } = await sb.from('gyms').select('day_pass_price, day_pass_price_ladies').eq('id', ME.gym.id).maybeSingle().then(r => r, () => ({}));
-  if (data) { const changed = data.day_pass_price !== ME.gymRow?.day_pass_price || data.day_pass_price_ladies !== ME.gymRow?.day_pass_price_ladies; Object.assign(ME.gymRow, data); if (changed) redrawDayPassBtns(); }
+  const { data } = await sb.from('gyms').select('*').eq('id', ME.gym.id).maybeSingle().then(r => r, () => ({}));
+  if (data) {
+    const changed = data.day_pass_price !== ME.gymRow?.day_pass_price || data.day_pass_price_ladies !== ME.gymRow?.day_pass_price_ladies;
+    ['day_pass_price', 'day_pass_price_ladies', 'day_pass_types'].forEach(k => { if (k in data) ME.gymRow[k] = data[k]; });
+    if (changed) redrawDayPassBtns();
+  }
   openDayPass();
 });
 
 function openDayPass() {
   const boss = isBossRole(ME.role);
-  let sec = dayPassSec(), price = dayPassPrice(sec);
+  let sec = dayPassSec(), types = dayPassTypes(sec), type = types[0], price = type.price;
   const body = openModal({ title: 'Day pass', body: `
     <form id="dp-form" class="form daypass-form" novalidate autocomplete="off">
       <div class="dp-head">
@@ -677,6 +686,7 @@ function openDayPass() {
       </div>
       ${boss ? `<div class="seg dp-seg" role="radiogroup" aria-label="Section">${['gents', 'ladies'].map(s2 => `<label><input type="radio" name="sec" value="${s2}" ${s2 === sec ? 'checked' : ''}><span>${SECTION_LABEL[s2]} <small>${dayPassPrice(s2) ? money(dayPassPrice(s2)) : 'no price'}</small></span></label>`).join('')}</div>`
         : `<input type="hidden" name="sec" value="${sec}">`}
+      <div class="dp-typebox"${types.length > 1 ? '' : ' hidden'}><span class="lbl">Day pass</span><div class="chips tight dp-type-chips" role="radiogroup" aria-label="Day pass price">${dpTypeChips(types, type.id)}</div></div>
       <div class="grid2">
         <label>Visitor’s name<input name="name" maxlength="80" placeholder="e.g. Ali Raza"></label>
         <label>Phone <span class="muted small">(for a WhatsApp receipt)</span><input name="phone" type="tel" maxlength="20" placeholder="0300 1234567"></label>
@@ -686,7 +696,7 @@ function openDayPass() {
         <div><span class="lbl">How many people</span><div class="qty"><button type="button" data-q="-1" aria-label="Fewer">−</button><input name="qty" type="number" min="1" max="20" value="1" inputmode="numeric"><button type="button" data-q="1" aria-label="More">+</button></div></div>
       </div>
       <label>Amount *<input name="amount" type="number" min="1" step="1" inputmode="numeric" value="${price || ''}" ${!boss && price ? 'readonly' : ''}>
-        ${!boss && price ? `<span class="muted small">${money(price)} per person (set by the administrator)</span>` : ''}</label>
+        <span class="muted small dp-per" ${!boss && price ? '' : 'hidden'}>${money(price)} per person (set by the administrator)</span></label>
       <div><span class="lbl">Method</span><div class="chips tight">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, i) => `<label class="chip"><input type="radio" name="method" value="${m}" ${i === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
       <label class="dp-ref" hidden>Transaction ID<input name="ref" maxlength="60"></label>
       ${recvByHTML()}
@@ -694,11 +704,24 @@ function openDayPass() {
     </form>` });
   const f = body.querySelector('#dp-form');
   const setQty = q => { q = Math.max(1, Math.min(20, q || 1)); f.qty.value = q; if (price) f.amount.value = price * q; };
+  // a day pass type is picked: its price fills in (fixed for receptionists)
+  const pickType = id => {
+    type = types.find(t => t.id === id) || types[0]; price = type.price;
+    f.querySelectorAll('.dp-type-chips input').forEach(i => { i.checked = i.value === type.id; });
+    f.amount.readOnly = !boss && !!price;
+    const per = f.querySelector('.dp-per'); per.hidden = boss || !price; per.textContent = `${money(price)} per person (set by the administrator)`;
+    if (price) setQty(Number(f.qty.value)); else f.amount.value = '';
+    const tb = f.querySelector('.dp-ticket b'); if (tb && price) tb.textContent = money(price);
+  };
+  const wireTypes = () => f.querySelectorAll('.dp-type-chips input').forEach(i => i.addEventListener('change', () => pickType(i.value)));
+  wireTypes();
   // Administrator / manager: switch between Gents and Ladies
   f.querySelectorAll('.dp-seg input').forEach(r => r.addEventListener('change', () => {
-    sec = r.value; price = dayPassPrice(sec); setDayPassSec(sec);
+    sec = r.value; setDayPassSec(sec); types = dayPassTypes(sec);
     f.querySelector('.dp-ticket').innerHTML = dayPassBtn('static', sec).replace('data-daypass', '');
-    if (price) setQty(Number(f.qty.value)); else f.amount.value = '';
+    f.querySelector('.dp-typebox').hidden = types.length < 2;
+    f.querySelector('.dp-type-chips').innerHTML = dpTypeChips(types, types[0].id); wireTypes();
+    pickType(types[0].id);
     redrawDayPassBtns();
   }));
   body.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => setQty(Number(f.qty.value) + Number(b.dataset.q))));
@@ -711,7 +734,7 @@ function openDayPass() {
     const amt = Number(f.amount.value || 0), qty = Number(f.qty.value || 1), name = f.name.value.trim(), phone = f.phone.value.trim();
     if (amt <= 0) return toast('Enter the amount', 'bad');
     await busy($('dp-save'), 'Saving…', async () => {
-      const row = { kind: 'day_pass', description: `Day pass${qty > 1 ? ' ×' + qty : ''}${name ? ' · ' + name : ''}`, amount: amt, method: f.method.value,
+      const row = { kind: 'day_pass', description: `Day pass${type && type.id !== 'regular' ? ` (${type.name})` : ''}${qty > 1 ? ' ×' + qty : ''}${name ? ' · ' + name : ''}`, amount: amt, method: f.method.value,
         section: sec, txn_ref: f.ref.value.trim() || null, received_by: ME.user.id, visitor_name: name || null, visitor_phone: phone || null };
       let { data: s, error } = await sb.from('sales').insert(row).select().single();
       if (error && /visitor_/i.test(error.message)) { delete row.visitor_name; delete row.visitor_phone; ({ data: s, error } = await sb.from('sales').insert(row).select().single()); }
@@ -723,6 +746,10 @@ function openDayPass() {
       refreshDayPassCount();
     });
   });
+}
+
+function dpTypeChips(types, on) {
+  return types.map(t => `<label class="chip dp-tchip"><input type="radio" name="dptype" value="${esc(t.id)}" ${t.id === on ? 'checked' : ''}>${esc(t.name)}${t.price ? ` <b>${money(t.price)}</b>` : ''}</label>`).join('');
 }
 
 // "3 sold today" under the dashboard button
