@@ -658,7 +658,13 @@ function redrawDayPassBtns() {
     b.outerHTML = dayPassBtn(extra);
   });
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-daypass]')) openDayPass(); });
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-daypass]')) return;
+  // fetch the current prices first, so a price changed on another login shows straight away
+  const { data } = await sb.from('gyms').select('day_pass_price, day_pass_price_ladies').eq('id', ME.gym.id).maybeSingle().then(r => r, () => ({}));
+  if (data) { const changed = data.day_pass_price !== ME.gymRow?.day_pass_price || data.day_pass_price_ladies !== ME.gymRow?.day_pass_price_ladies; Object.assign(ME.gymRow, data); if (changed) redrawDayPassBtns(); }
+  openDayPass();
+});
 
 function openDayPass() {
   const boss = isBossRole(ME.role);
