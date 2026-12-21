@@ -37,7 +37,7 @@ async function drawBioPanel(box) {
   const [dev, recent, unk, staff, mems] = await Promise.all([
     sb.from('bio_devices').select('*').order('created_at'),
     sb.from('bio_punches').select('*').order('punched_at', { ascending: false }).limit(12),
-    sb.from('bio_punches').select('bio_id, punched_at').is('staff_id', null).gte('punched_at', since).order('punched_at', { ascending: false }).limit(500),
+    sb.from('bio_punches').select('bio_id, punched_at').is('staff_id', null).is('member_id', null).gte('punched_at', since).order('punched_at', { ascending: false }).limit(500),
     sb.from('staff').select('*').eq('active', true).order('full_name'),
     sb.from('members').select('id, full_name, member_code, bio_id, section').eq('active', true).neq('registration_status', 'rejected').order('member_code').limit(5000).then(r => r, e => ({ error: e })),
   ]);
@@ -48,14 +48,13 @@ async function drawBioPanel(box) {
   const people = (staff.data || []).filter(s => s.role !== 'owner' || ME.role === 'owner');
   const nameOfStaff = id => people.find(s => s.id === id)?.full_name || 'Unknown';
   const devs = dev.data || [];
-  const unknown = [...(unk.data || []).reduce((m, p) => m.set(p.bio_id, { n: (m.get(p.bio_id)?.n || 0) + 1, last: m.get(p.bio_id)?.last || p.punched_at }), new Map())];
+  let unknown = [...(unk.data || []).reduce((m, p) => m.set(p.bio_id, { n: (m.get(p.bio_id)?.n || 0) + 1, last: m.get(p.bio_id)?.last || p.punched_at }), new Map())];
   const unlinked = people.filter(s => s.bio_id == null);
   const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < 15 * 60000;
   // who is on the machine (reported by the laptop after each sync)
   const rep = devs.filter(d => Array.isArray(d.last_info?.users)).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))[0];
   const onMachine = new Map((rep?.last_info.users || []).map(u => [u.id, u]));
   const linkedIds = new Set(people.map(s => s.bio_id).filter(v => v != null));
-  const extras = (rep?.last_info.users || []).filter(u => !linkedIds.has(u.id));
   const machineState = s => {
     if (s.bio_id == null) return '<span class="muted small">Needs a Machine ID</span>';
     if (!rep) return `<span class="muted small">${devs.length ? 'Waiting for the laptop' : 'No machine connected'}</span>`;
@@ -84,6 +83,16 @@ async function drawBioPanel(box) {
   const memList = memOk ? mems.data : [];
   const memById = new Map(memList.filter(m => m.bio_id != null).map(m => [m.bio_id, m]));
   const memNoId = memList.filter(m => m.bio_id == null).length;
+  // punches made before the person got their Machine ID: link them now (fills in check-ins) and drop them from the list
+  const staffById = new Map(people.filter(s => s.bio_id != null).map(s => [s.bio_id, s]));
+  const stale = unknown.filter(([id]) => staffById.has(id) || memById.has(id));
+  if (stale.length) {
+    unknown = unknown.filter(([id]) => !staffById.has(id) && !memById.has(id));
+    Promise.all(stale.map(([id]) => staffById.has(id)
+      ? (isBossRole(ME.role) ? sb.rpc('bio_link', { p_staff: staffById.get(id).id, p_bio: id }) : null)
+      : sb.rpc('bio_link_member', { p_member: memById.get(id).id, p_bio: id }))).catch(() => {});
+  }
+  const extras = (rep?.last_info.users || []).filter(u => !linkedIds.has(u.id) && !memById.has(u.id));
   const memOnM = (rep?.last_info.users || []).filter(u => u.id > 10 && memById.has(u.id));
   const memFp = memOnM.filter(u => u.fp > 0).length, memNeed = memOnM.filter(u => u.fp === 0), memOff = memOnM.filter(u => u.off);
   const grace = ME.gym?.bio_grace_days ?? 0;
@@ -123,7 +132,7 @@ async function drawBioPanel(box) {
         ${people.map(s => `<tr><td>${esc(s.full_name)} <span class="muted small">${esc(s.job_title || ROLE_LABELS[s.role] || s.role)}</span>${s.bio_id != null ? `<br><span class="muted small"><span class="bio-id-in">ID ${s.bio_id} · </span>On the machine as <b>${esc(bioMachineName(s.full_name, s.bio_id <= 10))}</b></span>` : ''}<span class="bio-st-in"><br>${machineState(s)}</span></td>
           <td>${s.bio_id ?? '<span class="muted">—</span>'}</td><td class="bio-role-td">${roleCell(s)}</td><td>${machineState(s)}</td><td class="num"><button class="btn btn-ghost sm" data-bio-set="${s.id}">${s.bio_id == null ? 'Set' : 'Change'}</button></td></tr>`).join('')}
       </tbody></table>
-      ${extras.length ? `<p class="muted small" style="margin-top:.8rem">Also on the machine, not linked to staff here: ${extras.map(u => `${esc(u.name || 'No name')} (ID ${u.id}${u.admin ? ', machine admin' : ''})`).join(', ')}. ${unknown.length ? '' : 'Set one of these numbers as a staff member\'s Machine ID to link them.'}</p>` : ''}
+      ${extras.length ? `<p class="muted small" style="margin-top:.8rem">On the machine but not linked to anyone in the app: ${extras.map(u => `${esc(u.name || 'No name')} (ID ${u.id}${u.admin ? ', machine admin' : ''})`).join(', ')}. ${unknown.length ? '' : 'Set one of these numbers as a staff member\'s Machine ID to link them.'}</p>` : ''}
     </div>
     ${memOk ? `<div class="panel">
       <div class="panel-head"><h2>Members on the machine <span class="muted small">IDs 11 and up</span></h2>${memNoId && isBossRole(ME.role) ? `<button class="btn btn-primary sm" id="bio-mauto">Give Machine IDs to ${memNoId} member${memNoId === 1 ? '' : 's'}</button>` : ''}</div>
@@ -145,7 +154,7 @@ async function drawBioPanel(box) {
         <p class="muted small">At the machine: M/OK → User Mgt. → All Users → their name → Edit → Fingerprint → same finger 3 times.</p></details>` : ''}
     </div>` : `<div class="panel"><h2>Members on the machine</h2><p class="hint">Run <b>044_member_biometric.sql</b> in Supabase to put members on the machine and turn their punches into check-ins.</p></div>`}
     <div id="bio-off-box"></div>
-    ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : p.member_id && memList.find(m => m.id === p.member_id) ? `${esc(memList.find(m => m.id === p.member_id).full_name)} <span class="muted small">member</span>` : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
+    ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : p.member_id && memList.find(m => m.id === p.member_id) ? `${esc(memList.find(m => m.id === p.member_id).full_name)} <span class="muted small">member</span>` : p.member_id ? `Member <span class="muted small">ID ${p.bio_id} · not active</span>` : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
 
   box.querySelector('#bio-add').addEventListener('click', () => bioConnect(box));
   if (isBossRole(ME.role)) bioOffPanel(box.querySelector('#bio-off-box'), box);
