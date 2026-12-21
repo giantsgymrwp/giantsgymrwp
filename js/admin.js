@@ -340,6 +340,12 @@ VIEWS.settings = {
               <span class="muted small">When off, the gents receptionist sees only Gents plans and the ladies receptionist only Ladies plans (plus plans for both sections).</span></span></label>
           </div>` : ''}
           <div class="panel">
+            <h2>This computer</h2>
+            <label class="switch"><input type="checkbox" id="shared-laptop" ${typeof isSharedLaptop === 'function' && isSharedLaptop() ? 'checked' : ''}>
+              <span class="track"></span><span><strong>This is the reception laptop</strong><br>
+              <span class="muted small">On this computer only, a receptionist is logged out when her shift ends (from her roster, or her section’s timing if she has no roster). She sees a warning 10 minutes before. Phones and other computers aren’t affected. Turn this on while you’re logged in on the reception laptop.</span></span></label>
+          </div>
+          <div class="panel">
             <h2>Renewals</h2>
             <label class="switch"><input type="checkbox" name="renew_paper_required" ${g.renew_paper_required !== false ? 'checked' : ''} ${owner ? '' : 'disabled'}>
               <span class="track"></span><span><strong>Receptionists must enter the paper receipt number</strong><br>
@@ -387,6 +393,10 @@ VIEWS.settings = {
     wireTimings(g); wireSupervisor(g); wirePublic(g);
     if ($('notif-settings')) drawNotifSettings($('notif-settings'));
     const form = el.querySelector('#set-form');
+    el.querySelector('#shared-laptop')?.addEventListener('change', e => {
+      setSharedLaptop(e.target.checked);
+      toast(e.target.checked ? 'This computer is now the reception laptop' : 'This computer is no longer the reception laptop', 'good');
+    });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (!owner) return;

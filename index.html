@@ -113,6 +113,8 @@
     const form = document.getElementById('login-form');
     const errBox = document.getElementById('login-error');
     const btn = document.getElementById('login-btn');
+    // logged out by the reception laptop at the end of a shift: say why
+    try { const why = localStorage.getItem('gg-out-msg'); if (why) { localStorage.removeItem('gg-out-msg'); errBox.textContent = why; errBox.classList.add('info'); errBox.hidden = false; } } catch (_) {}
 
     document.getElementById('toggle-pw').addEventListener('click', e => {
       const pw = document.getElementById('password');

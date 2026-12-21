@@ -2094,3 +2094,9 @@ button.ex-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -
 .ex-cues { color: var(--brand-text, var(--brand)); margin-top: .1rem; }
 .lf-sess { padding: .55rem 0; border-bottom: 1px solid var(--border); display: grid; gap: .2rem; }
 .lf-sess:last-child { border-bottom: 0; }
+
+/* reception laptop: end-of-shift warning bar */
+.so-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 9000; padding: .55rem 1rem; text-align: center; font-size: .92rem; background: #3a3000; color: #ffe600; border-bottom: 2px solid #ffe600; }
+.so-bar.bad { background: #3a0d0d; color: #ffb4b4; border-bottom-color: #ff5a5a; }
+body.so-on { padding-top: 2.4rem; }
+#login-error.info { color: var(--text); background: rgba(255, 230, 0, .1); border: 1px solid rgba(255, 230, 0, .4); border-radius: 10px; padding: .6rem .8rem; }

@@ -484,7 +484,7 @@ async function fillME(me) {
   ]);
   ME.gymRow = g.data || {};
   if (!st.error && st.data) { ME.section = st.data.section; ME.closed = st.data.open === false; ME.desk = st.data; }
-  if (me.staff.role === 'front_desk') deskWatch();
+  if (me.staff.role === 'front_desk') { deskWatch(); if (typeof shiftOutWatch === 'function') shiftOutWatch(); }
 }
 
 // Receptionists: re-check every minute whether their section is open (hours, or training access switched on/off)
