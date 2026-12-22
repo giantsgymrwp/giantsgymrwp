@@ -914,6 +914,34 @@ function wireMore() {
   });
 }
 
+/* ---------------- swipe left / right to change tab (phones) ---------------- */
+(function swipeTabs() {
+  let sx = 0, sy = 0, st = 0, ok = false;
+  // things that need their own sideways touch: fields, sliders, rows that scroll sideways, maps
+  const blocked = el => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (n.matches?.('input, textarea, select, [contenteditable], [data-noswipe], .mb-splash')) return true;
+      const cs = n.nodeType === 1 ? getComputedStyle(n) : null;
+      if (cs && /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 4) return true;
+    }
+    return false;
+  };
+  addEventListener('touchstart', e => {
+    ok = e.touches.length === 1 && !!MB.data && !$('modal') && !$('mb-tabs')?.hidden && !blocked(e.target);
+    if (!ok) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  addEventListener('touchend', e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - st > 800) return;
+    if (window.getSelection && String(window.getSelection()).length) return;
+    const order = TABS.map(x => x[0]), i = order.indexOf(MB.tab), j = i + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= order.length) return;
+    buzz(6); go(order[j]);
+  }, { passive: true });
+})();
+
 /* ---------------- start ---------------- */
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && MB.data) { MB.data = null; drawLogin(); } });
 load();
