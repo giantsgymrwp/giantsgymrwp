@@ -512,3 +512,21 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
 .lf-hist li.on { box-shadow: inset 3px 0 0 var(--mb-yellow); }
 @media (prefers-reduced-motion: reduce) { .lf-card.flash, .lf-pr { animation: none; } }
 .px-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* gym shop (066) */
+.mb-links .btn.shop::before { content: ""; width: 1.05em; height: 1.05em; flex: none; background: currentColor;
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>') center / contain no-repeat;
+          mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>') center / contain no-repeat; }
+.mb-shop-cat { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #a1a1aa); margin: .9rem 0 .35rem; }
+.mb-shop-cat:first-child { margin-top: 0; }
+.mb-shop { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.mb-shop li { display: flex; justify-content: space-between; gap: .8rem; padding: .7rem .8rem; border: 1px solid var(--border, #2a2a31); border-radius: 12px; }
+.mb-shop li.is-out { opacity: .55; }
+.mb-shop-main { display: grid; gap: .15rem; min-width: 0; }
+.mb-shop-main small { color: var(--muted, #a1a1aa); font-size: .78rem; }
+.mb-shop-offer { justify-self: start; font-size: .72rem; font-weight: 800; color: #111; background: var(--mb-yellow, #ffe600); padding: .1rem .45rem; border-radius: 6px; }
+.mb-shop-side { display: grid; justify-items: end; align-content: start; gap: .15rem; text-align: right; white-space: nowrap; }
+.mb-shop-price { font-size: 1.05rem; color: var(--mb-yellow, #ffe600); }
+.mb-shop-side s { font-size: .75rem; color: var(--muted, #a1a1aa); }
+.mb-shop-st { font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; border: 1px solid currentColor; }
+.mb-shop-st.ok { color: #3ddc84; } .mb-shop-st.few { color: #ff8a3d; } .mb-shop-st.out { color: var(--muted, #a1a1aa); }
+.mb-shop-foot { margin: .8rem 0 0; }

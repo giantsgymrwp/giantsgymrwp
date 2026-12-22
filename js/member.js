@@ -283,12 +283,14 @@ function homeHTML(D) {
     </section>
     ${plusCardHTML(D)}
     <div class="mb-links">
+      <button type="button" class="btn btn-ghost btn-block shop" id="mb-shop-open">Gym shop</button>
       ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}
       <a class="btn btn-ghost btn-block web" href="gym.html" target="_blank" rel="noopener">Visit our web page</a>
     </div>`;
 }
 function wireHome(D) {
   wirePlus(D);
+  $('mb-shop-open')?.addEventListener('click', openShop);
   const pass = $('mb-pass');
   if (pass) {
     const flip = () => { MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
@@ -818,9 +820,43 @@ function wireReceipts(D) {
 }
 
 /* ---------------- more ---------------- */
+/* ---------------- gym shop: what's for sale and whether it's in (066) ---------------- */
+const SHOP_CAT = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
+async function shopItems() {
+  if (MB.shop && Date.now() - MB.shop.at < 120000) return MB.shop.items;
+  const { data, error } = await sb.rpc('member_shop');
+  if (error) return null;
+  MB.shop = { at: Date.now(), items: data || [] };
+  return MB.shop.items;
+}
+function shopListHTML(items) {
+  if (!items) return '<p class="muted small">The shop isn’t open in the app yet.</p>';
+  if (!items.length) return '<p class="muted small">Nothing for sale right now. Ask at reception.</p>';
+  const ST = { in: ['Available', 'ok'], few: ['Only a few left', 'few'], out: ['Sold out', 'out'] };
+  const cats = [...new Set(items.map(i => i.category))];
+  return cats.map(c => `<h3 class="mb-shop-cat">${SHOP_CAT[c] || 'Other'}</h3><ul class="mb-shop">${items.filter(i => i.category === c).map(i => {
+    const [sl, sc] = ST[i.state] || ST.in, off = Number(i.now) < Number(i.price);
+    return `<li class="${i.state === 'out' ? 'is-out' : ''}">
+      <span class="mb-shop-main"><b>${esc(i.name)}</b>${i.note ? `<small>${esc(i.note)}</small>` : ''}
+        ${off ? `<span class="mb-shop-offer">${i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `Rs ${Number(i.offer_value).toLocaleString('en-PK')} off`}${i.offer_until ? ` till ${dayFmt(i.offer_until)}` : ''}</span>` : ''}</span>
+      <span class="mb-shop-side"><b class="mb-shop-price">Rs ${Number(i.now).toLocaleString('en-PK')}</b>${off ? `<s>Rs ${Number(i.price).toLocaleString('en-PK')}</s>` : ''}<span class="mb-shop-st ${sc}">${sl}</span></span>
+    </li>`; }).join('')}</ul>`).join('') + '<p class="muted small mb-shop-foot">Buy at reception. Prices and stock can change.</p>';
+}
+async function openShop() {
+  const body = openModal({ title: 'Gym shop', body: '<p class="muted small">Loading…</p>' });
+  body.innerHTML = shopListHTML(await shopItems());
+}
+async function fillShopCard() {
+  const box = $('mb-shop-card'); if (!box) return;
+  const items = await shopItems();
+  if (!items) { box.closest('section')?.remove(); return; }
+  box.innerHTML = shopListHTML(items);
+}
+
 function moreHTML(D) {
   const m = D.member, g = D.gym || {}, slots = (g.slots || {})[m.section] || [];
   return `<h1 class="mb-h">More</h1>
+    <section class="mb-card"><h2>Gym shop</h2><div id="mb-shop-card"><p class="muted small">Loading…</p></div></section>
     <section class="mb-card"><h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p></section>
@@ -845,6 +881,7 @@ function moreHTML(D) {
 }
 function wireMore() {
   clinicLogoWatch();
+  fillShopCard();
   wirePlus(MB.data);
   $('mb-out').addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; drawLogin(); });
   $('mb-fb').addEventListener('submit', async e => {
