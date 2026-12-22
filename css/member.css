@@ -530,3 +530,5 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
 .mb-shop-st { font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; border: 1px solid currentColor; }
 .mb-shop-st.ok { color: #3ddc84; } .mb-shop-st.few { color: #ff8a3d; } .mb-shop-st.out { color: var(--muted, #a1a1aa); }
 .mb-shop-foot { margin: .8rem 0 0; }
+/* bigger tap targets on phones (launch check) */
+.mb-card .btn.sm { min-height: 44px; padding-left: .9rem; padding-right: .9rem; }
