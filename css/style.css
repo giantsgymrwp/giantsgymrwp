@@ -2242,3 +2242,6 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
 .test-bar.on { border: 1px solid #a78bfa; background: rgba(167, 139, 250, .08); }
 .test-bar.on strong { color: #a78bfa; }
 .test-note { margin: 0 0 .6rem; }
+/* member app logins for everyone (068) */
+.mapp-bulk { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; margin-bottom: 1rem; border: 1px dashed var(--border); border-radius: var(--radius); }
+.mapp-pin-inline { font: 800 1.1rem 'Montserrat', sans-serif; letter-spacing: .12em; color: var(--brand-text); }

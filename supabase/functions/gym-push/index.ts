@@ -95,17 +95,19 @@ Deno.serve(async (req) => {
 
     // everything else: only the database may call (it sends the secret)
     if (req.headers.get("x-gg-push") !== cfg.secret) return reply({ error: "Not allowed" }, 403);
-    const { id } = await req.json().catch(() => ({}));
+    const { id, member } = await req.json().catch(() => ({}));
+    // staff notifications (notifications) or member app notifications (member_notifications, 068)
+    const table = member ? "member_notifications" : "notifications";
     if (!id) return reply({ error: "No notification" }, 400);
 
-    const { data: n } = await admin.from("notifications").select("id, user_id, title, body, link, kind, gym_id").eq("id", id).maybeSingle();
+    const { data: n } = await admin.from(table).select("id, user_id, title, body, link, kind, gym_id").eq("id", id).maybeSingle();
     if (!n) return reply({ sent: 0, note: "notification gone" });
     const [{ data: subs }, { data: gym }, { count: unread }] = await Promise.all([
       admin.from("push_subscriptions").select("*").eq("user_id", n.user_id),
       admin.from("gyms").select("name").eq("id", n.gym_id).maybeSingle(),
-      admin.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", n.user_id).is("read_at", null),
+      admin.from(table).select("id", { count: "exact", head: true }).eq("user_id", n.user_id).is("read_at", null),
     ]);
-    const payload = JSON.stringify({ id: n.id, title: n.title, body: n.body || "", link: n.link || "", kind: n.kind, gym: gym?.name || "Giants Gym", unread: unread || 0 });
+    const payload = JSON.stringify({ id: n.id, title: n.title, body: n.body || "", link: n.link || "", kind: n.kind, gym: gym?.name || "Giants Gym", unread: unread || 0, app: member ? "member" : "staff" });
 
     let sent = 0; const gone: string[] = []; const failed: string[] = [];
     await Promise.all((subs || []).map(async (s) => {

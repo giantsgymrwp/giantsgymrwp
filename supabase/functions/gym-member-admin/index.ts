@@ -1,5 +1,7 @@
 // gym-member-admin: switches member app logins on and off, and sets their 6-digit PIN.
-// Only an active administrator (owner) or manager can use it.
+// The administrator (owner) and managers can do it for anyone; a receptionist can give a login or a
+// new PIN to members of their own section (for "Request my login"). "bulk_enable" (administrator /
+// manager) gives logins to many active members at once and returns their PINs one time only.
 //
 // Members sign in on member.html with their phone number + PIN. Behind the scenes the login is
 // "<phone digits>@member.giantsgym.app" with a password made from the PIN. No email is ever sent.
@@ -39,15 +41,55 @@ Deno.serve(async (req) => {
     if (!token.startsWith("eyJ")) return reply({ error: "Please sign in again." }, 401);
     const { data: who, error: whoErr } = await admin.auth.getUser(token);
     if (whoErr || !who?.user) return reply({ error: "Please sign in again." }, 401);
-    const { data: me } = await admin.from("staff").select("role, active, gym_id").eq("id", who.user.id).maybeSingle();
-    if (!me || !me.active || !["owner", "manager"].includes(me.role)) {
-      return reply({ error: "Only the administrator or a manager can manage member logins." }, 403);
-    }
+    const { data: me } = await admin.from("staff").select("role, active, gym_id, section").eq("id", who.user.id).maybeSingle();
+    const boss = !!me && me.active && ["owner", "manager"].includes(me.role);
+    const desk = !!me && me.active && me.role === "front_desk";
+    if (!boss && !desk) return reply({ error: "Only the administrator, a manager or reception can manage member logins." }, 403);
 
     const body = await req.json().catch(() => ({}));
-    const { data: m } = await admin.from("members").select("id, gym_id, full_name, phone, user_id, app_login, active")
+
+    // ---- many at once: active members with a mobile number and no login yet ----
+    if (body.action === "bulk_enable") {
+      if (!boss) return reply({ error: "Only the administrator or a manager can give logins to everyone." }, 403);
+      const limit = Math.min(Math.max(Number(body.limit) || 25, 1), 40);
+      let q = admin.from("members").select("id, full_name, phone, section, user_id, app_login, is_test")
+        .eq("gym_id", me.gym_id).eq("active", true).or("app_login.is.null,app_login.eq.false").not("phone", "is", null).order("full_name").limit(limit * 3);
+      if (body.section) q = q.eq("section", body.section);
+      const { data: list, error: lErr } = await q;
+      if (lErr) return reply({ error: lErr.message }, 500);
+      const done: unknown[] = [], skipped: unknown[] = [];
+      for (const m of list || []) {
+        if (done.length >= limit) break;
+        if ((m as { is_test?: boolean }).is_test) continue;
+        const digits = phoneDigits(m.phone || "");
+        if (!/^92\d{10}$/.test(digits)) { skipped.push({ id: m.id, name: m.full_name, why: "mobile number looks wrong" }); continue; }
+        let pin = "";
+        do { pin = String(100000 + Math.floor(Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(pin) || pin === "123456");
+        const email = loginEmail(m.phone);
+        let userId = m.user_id as string | null;
+        if (userId) {
+          const { error } = await admin.auth.admin.updateUserById(userId, { email, password: pinPassword(pin), email_confirm: true, ban_duration: "none" });
+          if (error) { skipped.push({ id: m.id, name: m.full_name, why: /already|exists/i.test(error.message) ? "another member has the same mobile" : error.message }); continue; }
+        } else {
+          const { data: made, error } = await admin.auth.admin.createUser({ email, password: pinPassword(pin), email_confirm: true, user_metadata: { member_id: m.id, kind: "member" } });
+          if (error || !made?.user) { skipped.push({ id: m.id, name: m.full_name, why: /already|exists/i.test(error?.message || "") ? "another member has the same mobile" : (error?.message || "error") }); continue; }
+          userId = made.user.id;
+        }
+        await admin.from("members").update({ user_id: userId, app_login: true }).eq("id", m.id);
+        done.push({ id: m.id, name: m.full_name, phone: m.phone, section: m.section, pin });
+      }
+      const { count: left } = await admin.from("members").select("id", { count: "exact", head: true })
+        .eq("gym_id", me.gym_id).eq("active", true).or("app_login.is.null,app_login.eq.false").not("phone", "is", null);
+      return reply({ ok: true, done, skipped, left: left ?? 0 });
+    }
+
+    const { data: m } = await admin.from("members").select("id, gym_id, full_name, phone, user_id, app_login, active, section")
       .eq("id", String(body.member_id || "")).maybeSingle();
     if (!m || m.gym_id !== me.gym_id) return reply({ error: "Member not found." }, 404);
+    if (!boss) {
+      if (body.action === "disable") return reply({ error: "Only the administrator or a manager can turn a login off." }, 403);
+      if (me.section && m.section && me.section !== m.section) return reply({ error: "This member is in the other section." }, 403);
+    }
 
     if (body.action === "enable" || body.action === "reset_pin") {
       const pin = String(body.pin || "");

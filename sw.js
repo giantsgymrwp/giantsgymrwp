@@ -27,15 +27,18 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
-    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    list.forEach(c => c.postMessage({ type: 'notif-new', id: d.id }));
+    const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // member app notifications go to member.html windows, staff ones to app.html
+    const mine = c => d.app === 'member' ? c.url.includes('member.html') : !c.url.includes('member.html');
+    const list = all.filter(mine);
+    list.forEach(c => c.postMessage({ type: 'notif-new', id: d.id, title: d.title }));
     // the app is open on screen: it shows the notification itself (sound + bell)
     // (a test is always shown, so it can be checked from the phone itself)
     if (d.kind !== 'push_test' && list.some(c => c.visibilityState === 'visible' && c.focused)) return;
     if (self.navigator.setAppBadge && d.unread) self.navigator.setAppBadge(d.unread).catch(() => {});
     return self.registration.showNotification(d.title || d.gym || 'Giants Gym', {
       body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png',
-      tag: d.id || 'gg', data: { link: d.link || '', id: d.id }, vibrate: [120, 60, 120],
+      tag: d.id || 'gg', data: { link: d.link || '', id: d.id, app: d.app || 'staff' }, vibrate: [120, 60, 120],
     });
   })());
 });
@@ -43,10 +46,10 @@ self.addEventListener('push', e => {
 // Tapping a notification opens (or brings back) the app
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const link = e.notification.data?.link || '';
-  const url = new URL('app.html' + (link && !link.includes(':') ? '#' + link : ''), self.registration.scope).href;
+  const link = e.notification.data?.link || '', page = e.notification.data?.app === 'member' ? 'member.html' : 'app.html';
+  const url = new URL(page + (link && !link.includes(':') ? '#' + link : ''), self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const c = list.find(w => w.url.includes('app.html'));
+    const c = list.find(w => w.url.includes(page));
     if (c) { c.postMessage({ type: 'notif-open', link, id: e.notification.data?.id }); return c.focus(); }
     return clients.openWindow(url);
   }));

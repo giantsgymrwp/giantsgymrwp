@@ -21,7 +21,8 @@ async function memberAdmin(payload) {
 
 // Called by openMember() for the administrator and managers
 async function memberAppBlock(mem, body) {
-  if (!isBossRole(ME.role) || !mem.active) return;
+  const desk = ME.role === 'front_desk' && (!ME.section || !mem.section || ME.section === mem.section);
+  if ((!isBossRole(ME.role) && !desk) || !mem.active) return;
   const { data: st, error } = await sb.rpc('member_app_status', { p_member: mem.id });
   if (!body.isConnected) return;
   const box = document.createElement('div');
@@ -34,7 +35,7 @@ async function memberAppBlock(mem, body) {
     box.innerHTML = `
       <span><strong>Member app</strong> ${on ? '<span class="pill pill-green">Login on</span>' : '<span class="pill">Off</span>'}<br>
         <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}` : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
-      <span class="btn-row">${on ? '<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button><button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
+      <span class="btn-row">${on ? `<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
   }
   const facts = body.querySelector('dl.facts');
   facts ? facts.before(box) : body.append(box);
@@ -47,7 +48,7 @@ async function memberAppBlock(mem, body) {
   });
 }
 
-function memberPinForm(mem, reset) {
+function memberPinForm(mem, reset, after) {
   if (!mem.phone) return toast('Add the member’s mobile number first (Fix details).', 'bad');
   const pin = newPin();
   const body = openModal({ title: reset ? 'New PIN' : 'Give member app login', body: `
@@ -65,13 +66,13 @@ function memberPinForm(mem, reset) {
       catch (err) { return toast(err.message, 'bad'); }
       closeModal();
       const msg = `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${mem.phone}\nPIN: ${p}\n\nSee your days left, receipts and plans. Please keep your PIN private.`;
-      const b2 = openModal({ title: 'Login ready', body: `
+      const b2 = openModal({ title: 'Login ready', onClose: after || null, body: `
         <p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>
         <div class="mapp-pin-show"><span class="muted small">PIN</span><b>${p}</b></div>
         <div class="btn-row wrap">${waTo(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waTo(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
           <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
       b2.querySelector('#mapp-copy').addEventListener('click', async ev => { try { await navigator.clipboard.writeText(msg); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {} });
-      b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
+      if (!after) b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
     });
   });
 }
@@ -88,19 +89,20 @@ VIEWS.requests = {
     const all = data || [];
     const ids = [...new Set(all.map(r => r.member_id))], planIds = [...new Set(all.map(r => r.plan_id).filter(Boolean))];
     const [mems, plans] = await Promise.all([
-      ids.length ? sb.from('members').select('id, full_name, member_code, phone, section').in('id', ids) : { data: [] },
+      ids.length ? sb.from('members').select('id, full_name, member_code, phone, section, app_login').in('id', ids) : { data: [] },
       planIds.length ? sb.from('plans').select('id, name').in('id', planIds) : { data: [] },
     ]);
     const M = Object.fromEntries((mems.data || []).map(m => [m.id, m])), P = Object.fromEntries((plans.data || []).map(p => [p.id, p.name]));
     const list = all.filter(r => MAPP.show === 'all' || r.status === MAPP.show);
     const n = s => all.filter(r => r.status === s).length;
     el.innerHTML = `
+      ${isBossRole(ME.role) ? `<div class="mapp-bulk"><span><strong>Member app logins</strong><br><span class="muted small">Give every active member a login in one go, then send each one their PIN on WhatsApp.</span></span><button class="btn btn-ghost sm" id="mapp-bulk">Give logins to everyone…</button></div>` : ''}
       <div class="chips">${[['new', 'Waiting', n('new')], ['done', 'Done', n('done')], ['declined', 'Declined', n('declined')], ['all', 'All', all.length]]
         .map(([k, l, c]) => `<button class="chip ${MAPP.show === k ? 'on' : ''}" data-ms="${k}">${l} <b>${c}</b></button>`).join('')}</div>
       ${list.length ? `<div class="mreq-list">${list.map(r => {
         const m = M[r.member_id] || {};
-        const KIND = { pt: ['Personal training', 'pill-blue'], renewal: ['Renewal', 'pill-yellow'], consult: ['Clinic consultation', 'pill-green'], plus: ['Giants Plus', 'pill-yellow'] }[r.kind] || [r.kind, ''];
-        const about = { pt: 'personal training', renewal: 'renewal', consult: 'consultation', plus: 'Giants Plus' }[r.kind] || 'request';
+        const KIND = { pt: ['Personal training', 'pill-blue'], renewal: ['Renewal', 'pill-yellow'], consult: ['Clinic consultation', 'pill-green'], plus: ['Giants Plus', 'pill-yellow'], login: ['App login', 'pill-blue'] }[r.kind] || [r.kind, ''];
+        const about = { pt: 'personal training', renewal: 'renewal', consult: 'consultation', plus: 'Giants Plus', login: 'member app login' }[r.kind] || 'request';
         return `<article class="mreq-card ${r.status}" data-mr="${r.id}">
           <div class="mreq-top"><span class="pill ${KIND[1]}">${KIND[0]}</span>
             ${r.status !== 'new' ? `<span class="pill ${r.status === 'done' ? 'pill-green' : 'pill-red'}">${r.status === 'done' ? 'Done' : 'Declined'}</span>` : ''}
@@ -112,14 +114,15 @@ VIEWS.requests = {
           ${r.proof_path ? '<button class="btn btn-ghost sm" data-proof>View payment screenshot</button><div class="mreq-proof" hidden></div>' : ''}
           ${r.reply ? `<p class="small"><span class="muted">Reply${r.kind === 'consult' && r.status !== 'new' && !r.handled_by ? ' from the clinic' : ''}:</span> ${esc(r.reply)}</p>` : ''}
           <div class="btn-row wrap">
-            ${r.status === 'new' ? `${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}${r.kind === 'plus' && canWrite() ? '<button class="btn btn-primary sm" data-plus>Add Giants Plus</button>' : ''}
-              <button class="btn ${['renewal', 'plus'].includes(r.kind) ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
+            ${r.status === 'new' ? `${r.kind === 'login' ? `<button class="btn btn-primary sm" data-login>${m.app_login ? 'Send a new PIN' : 'Give login'}</button>` : ''}${r.kind === 'renewal' && canWrite() ? '<button class="btn btn-primary sm" data-renew>Renew now</button>' : ''}${r.kind === 'plus' && canWrite() ? '<button class="btn btn-primary sm" data-plus>Add Giants Plus</button>' : ''}
+              <button class="btn ${['renewal', 'plus', 'login'].includes(r.kind) ? 'btn-ghost' : 'btn-primary'} sm" data-done>Mark done</button><button class="btn btn-ghost sm danger" data-decline>Decline</button>`
               : '<button class="btn btn-ghost sm" data-reopen>Re-open</button>'}
             ${waTo(m.phone, '') ? `<a class="btn btn-ghost sm wa" href="${esc(waTo(m.phone, `Assalam-o-Alaikum ${(m.full_name || '').split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'} about your ${about} request: `))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           </div>
         </article>`; }).join('')}</div>`
       : `<div class="empty-big"><strong>${all.length ? 'Nothing here' : 'No requests yet'}</strong><span class="muted">When members ask to renew, for personal training, for Giants Plus or for a clinic consultation from their app, the requests appear here.</span></div>`}`;
     el.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { MAPP.show = b.dataset.ms; route(true); }));
+    el.querySelector('#mapp-bulk')?.addEventListener('click', bulkLogins);
     el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.open)));
     el.querySelectorAll('[data-mr]').forEach(c => {
       const r = all.find(x => x.id === c.dataset.mr);
@@ -128,7 +131,12 @@ VIEWS.requests = {
         if (error) return toast(errText(error), 'bad');
         toast(status === 'done' ? 'Marked done' : status === 'declined' ? 'Declined' : 'Re-opened'); route(true); mreqBadge();
       };
-      c.querySelector('[data-done]')?.addEventListener('click', () => set('done', { renewal: 'Renewed. Thank you!', plus: 'Giants Plus added. Enjoy!', consult: 'We will contact you for your consultation.' }[r.kind] || 'We will contact you about personal training.'));
+      c.querySelector('[data-done]')?.addEventListener('click', () => set('done', { renewal: 'Renewed. Thank you!', plus: 'Giants Plus added. Enjoy!', consult: 'We will contact you for your consultation.', login: 'PIN sent on WhatsApp.' }[r.kind] || 'We will contact you about personal training.'));
+      c.querySelector('[data-login]')?.addEventListener('click', async () => {
+        const { data: mem } = await sb.from('members').select('*').eq('id', r.member_id).single();
+        if (!mem) return toast('Member not found', 'bad');
+        memberPinForm(mem, !!mem.app_login, async () => { await sb.rpc('member_request_handle', { p_id: r.id, p_status: 'done', p_reply: 'PIN sent on WhatsApp.' }); route(true); mreqBadge(); });
+      });
       c.querySelector('[data-reopen]')?.addEventListener('click', () => set('new'));
       c.querySelector('[data-decline]')?.addEventListener('click', () => {
         const b = openModal({ title: 'Decline request', body: `<form class="form" id="mr-dec"><label>Reason the member will see<input name="why" maxlength="300" placeholder="e.g. Payment not received yet. Please pay at the desk."></label>
@@ -161,6 +169,45 @@ VIEWS.requests = {
   },
 };
 const canSeeMoney = () => ME.role !== 'trainer';
+
+/* ---------------- logins for everyone (administrator / manager) ----------------
+   Made in small batches by gym-member-admin; each PIN is shown here once, to send on WhatsApp. */
+const BULK = { made: [] };
+function bulkMsg(r) {
+  return `Assalam-o-Alaikum ${r.name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${r.phone}\nPIN: ${r.pin}\n\nSee your days left, receipts, workout plan and exercise videos. Please keep your PIN private.`;
+}
+function bulkLogins() {
+  const body = openModal({ title: 'Give logins to everyone', wide: true, body: `
+    <p class="muted small" style="margin-top:0">Makes logins for active members who have a mobile number and no login yet (test members are skipped), ${'25'} at a time.
+      <b>Each PIN is shown only here.</b> Send them on WhatsApp before closing this window, or give a new PIN later from the member card.</p>
+    <div class="btn-row wrap"><select id="bulk-sec"><option value="">Both sections</option><option value="gents">Gents</option><option value="ladies">Ladies</option></select>
+      <button class="btn btn-primary" id="bulk-go">Make the next 25 logins</button><button class="btn btn-ghost" id="bulk-copy" ${BULK.made.length ? '' : 'disabled'}>Copy all messages</button></div>
+    <p class="small" id="bulk-note"></p>
+    <div id="bulk-list"></div>` });
+  const draw = () => {
+    const box = body.querySelector('#bulk-list');
+    box.innerHTML = BULK.made.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Member</th><th>Mobile</th><th>PIN</th><th></th></tr></thead><tbody>
+      ${BULK.made.map((r, i) => `<tr class="${r.sent ? 'muted' : ''}"><td><b>${esc(r.name)}</b>${r.section ? ` <span class="muted small">${SECTION_LABEL[r.section] || ''}</span>` : ''}</td><td>${esc(r.phone)}</td><td><b class="mapp-pin-inline">${r.pin}</b></td>
+        <td>${waTo(r.phone, bulkMsg(r)) ? `<a class="btn ${r.sent ? 'btn-ghost' : 'btn-primary'} sm" data-bsend="${i}" href="${esc(waTo(r.phone, bulkMsg(r)))}" target="_blank" rel="noopener">${r.sent ? 'Sent ✓' : 'Send'}</a>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>` : '';
+    box.querySelectorAll('[data-bsend]').forEach(a => a.addEventListener('click', () => { BULK.made[a.dataset.bsend].sent = true; setTimeout(draw, 300); }));
+    body.querySelector('#bulk-copy').disabled = !BULK.made.length;
+  };
+  draw();
+  body.querySelector('#bulk-go').addEventListener('click', async e => {
+    await busy(e.currentTarget, 'Making logins…', async () => {
+      let res;
+      try { res = await memberAdmin({ action: 'bulk_enable', limit: 25, section: body.querySelector('#bulk-sec').value || null }); }
+      catch (err) { return toast(/Unknown request|Member not found/i.test(err.message) ? 'Update the gym-member-admin function in Supabase first (see the steps).' : err.message, 'bad'); }
+      BULK.made.push(...(res.done || []));
+      body.querySelector('#bulk-note').innerHTML = `${(res.done || []).length} login${(res.done || []).length === 1 ? '' : 's'} made.${(res.skipped || []).length ? ` Skipped ${(res.skipped || []).length}: ${res.skipped.slice(0, 6).map(x => `${esc(x.name)} (${esc(x.why)})`).join(', ')}${res.skipped.length > 6 ? '…' : ''}.` : ''} <b>${res.left}</b> still without a login.`;
+      draw();
+    });
+  });
+  body.querySelector('#bulk-copy').addEventListener('click', async ev => {
+    try { await navigator.clipboard.writeText(BULK.made.map(r => `To ${r.phone}:\n${bulkMsg(r)}`).join('\n\n----\n\n')); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {}
+  });
+}
 
 async function mreqBadge() {
   const a = document.querySelector('#nav [data-view="requests"]'); if (!a) return;

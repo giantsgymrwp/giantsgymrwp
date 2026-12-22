@@ -90,11 +90,34 @@ function drawLogin(msg) {
         <label>6-digit PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••" class="pin-input" required></label>
         <button class="btn btn-primary btn-block" id="mb-go">Sign in</button>
       </form>
-      <p class="muted small">No PIN yet, or forgot it? Ask at reception; they can set a new one.</p>
+      <div class="mb-req-login"><p class="small"><b>New to the app, or forgot your PIN?</b></p>
+        <button type="button" class="btn btn-ghost btn-block" id="mb-req">Request my login</button>
+        <p class="muted small">Reception will send your PIN on WhatsApp.</p></div>
       <div data-install-slot="card"></div>
       <p class="small"><a href="gym.html">Gym timings, WhatsApp and directions →</a></p>
     </section>`;
   refreshInstall();
+  $('mb-req').addEventListener('click', () => {
+    const typed = document.querySelector('#mb-login [name=phone]')?.value || '';
+    const body = openModal({ title: 'Request my login', body: `
+      <form id="mb-reqf" class="form" novalidate>
+        <p class="muted small" style="margin-top:0">Enter the mobile number the gym has for you. Reception will send your PIN on WhatsApp.</p>
+        <label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" value="${esc(typed)}" required></label>
+        <button class="btn btn-primary btn-block" id="mb-req-go">Send request</button>
+      </form>` });
+    body.querySelector('#mb-reqf').addEventListener('submit', async e => {
+      e.preventDefault();
+      const ph = e.target.phone.value.trim();
+      if (phoneDigits(ph).length < 10) return toast('Enter your mobile number, e.g. 0300 1234567', 'bad');
+      await busy($('mb-req-go'), 'Sending…', async () => {
+        const { error } = await sb.rpc('member_login_request', { p_phone: ph });
+        if (error) return toast(/does not exist|schema cache/i.test(error.message) ? 'Please ask at reception for your login.' : errText(error), 'bad');
+        body.innerHTML = `<div class="mb-req-done"><b>Request sent ✓</b><p>If <b>${esc(ph)}</b> is the number the gym has for you, reception will WhatsApp your PIN soon.</p>
+          <p class="muted small">Not received anything by tomorrow? Ask at reception: your number may be different in our records.</p>
+          <button class="btn btn-primary btn-block" data-close>OK</button></div>`;
+      });
+    });
+  });
   $('mb-login').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, phone = f.phone.value.trim(), pin = f.pin.value.trim();
@@ -121,7 +144,10 @@ async function load() {
   }
   MB.data = data;
   ME.gym = { name: data.gym?.name };
+  const want = (location.hash || '').slice(1);
+  if (TABS.some(t => t[0] === want)) { MB.tab = want; history.replaceState(null, '', location.pathname); }
   drawTabs(); draw();
+  noteBadge();
   if (MB.greet) { MB.greet = false; greet(data); }
 }
 
@@ -281,6 +307,7 @@ function homeHTML(D) {
         : (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The trainer will contact you.</p>'
         : '<p class="muted">A trainer designs a plan for your goal, checked by our medical supervisor.</p><button class="btn btn-ghost btn-block" id="mb-pt">Ask for personal training</button>'}
     </section>
+    ${noteAskHTML()}
     ${plusCardHTML(D)}
     <div class="mb-links">
       <button type="button" class="btn btn-ghost btn-block shop" id="mb-shop-open">Gym shop</button>
@@ -291,6 +318,8 @@ function homeHTML(D) {
 function wireHome(D) {
   wirePlus(D);
   $('mb-shop-open')?.addEventListener('click', openShop);
+  $('mb-note-on')?.addEventListener('click', () => noteTurnOn($('mb-note-on')));
+  $('mb-note-later')?.addEventListener('click', () => { try { localStorage.setItem('gg-mnote-ask', String(Date.now())); } catch (_) {} $('mb-note-ask')?.remove(); });
   const pass = $('mb-pass');
   if (pass) {
     const flip = () => { MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
@@ -820,6 +849,103 @@ function wireReceipts(D) {
 }
 
 /* ---------------- more ---------------- */
+/* ---------------- notifications on the member's phone (068) ---------------- */
+const NOTE = { list: null };
+const noteSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const iosNeedsInstall = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone();
+const noteUnb64 = s => { const t = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0)); };
+function noteAskHTML() {
+  if (!noteSupported() && !iosNeedsInstall()) return '';
+  if (noteSupported() && Notification.permission !== 'default') return '';
+  let later = 0; try { later = Number(localStorage.getItem('gg-mnote-ask') || 0); } catch (_) {}
+  if (Date.now() - later < 7 * 864e5) return '';
+  return `<section class="mb-card mb-note-ask" id="mb-note-ask">
+    <div class="mb-note-ask-ic" aria-hidden="true">${ic('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>')}</div>
+    <div><h2>Never miss a renewal</h2><p class="small">Get a reminder 3 days before your plan ends, your receipts the moment you pay, and new videos.</p>
+      ${iosNeedsInstall() ? '<p class="small muted">On iPhone: first tap <b>Share → Add to Home Screen</b>, then open the app from your Home Screen.</p>' : `<div class="btn-row"><button class="btn btn-primary sm" id="mb-note-on">Turn on</button><button class="btn btn-ghost sm" id="mb-note-later">Not now</button></div>`}</div>
+  </section>`;
+}
+async function noteKey() {
+  let k = null; try { k = localStorage.getItem('gg-push-key'); } catch (_) {}
+  if (k) return k;
+  const r = await fetch(`${window.GG_CONFIG.SUPABASE_URL}/functions/v1/gym-push?key=1`, { headers: { apikey: window.GG_CONFIG.SUPABASE_KEY } });
+  if (!r.ok) throw new Error('Notifications are not ready at the gym yet.');
+  k = (await r.json()).key; try { localStorage.setItem('gg-push-key', k); } catch (_) {}
+  return k;
+}
+// ask the phone, register it, and say so
+async function noteTurnOn(btn) {
+  if (iosNeedsInstall()) return toast('On iPhone, add the app to your Home Screen first (Share → Add to Home Screen).', 'bad');
+  if (!noteSupported()) return toast('This phone’s browser can’t show notifications. Try Chrome.', 'bad');
+  const run = async () => {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return toast(perm === 'denied' ? 'Notifications are blocked. Allow them in your phone’s settings for this app.' : 'Notifications not turned on', 'bad');
+    try { await noteRegister(); toast('Notifications are on ✓', 'good'); buzz(10); }
+    catch (e) { return toast(String(e.message || e), 'bad'); }
+    $('mb-note-ask')?.remove(); if (MB.tab === 'more') fillNotes();
+  };
+  btn ? await busy(btn, 'Turning on…', run) : await run();
+}
+async function noteRegister() {
+  const reg = await navigator.serviceWorker.ready, key = await noteKey();
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && sub.options?.applicationServerKey) {
+    const a = new Uint8Array(sub.options.applicationServerKey), b = noteUnb64(key);
+    if (a.length !== b.length || a.some((v, i) => v !== b[i])) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: noteUnb64(key) });
+  const j = sub.toJSON(), dev = /android/i.test(navigator.userAgent) ? 'Android' : /iphone|ipad/i.test(navigator.userAgent) ? 'iPhone' : 'Phone';
+  const { error } = await sb.rpc('member_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_device: dev + ' · member app' });
+  if (error) throw new Error(/does not exist|schema cache/i.test(error.message) ? 'Notifications are not ready at the gym yet.' : errText(error));
+}
+async function noteLoad() {
+  const { data, error } = await sb.from('member_notifications').select('id, kind, title, body, link, created_at, read_at').order('created_at', { ascending: false }).limit(30);
+  NOTE.list = error ? null : (data || []);
+  return NOTE.list;
+}
+async function noteBadge() {
+  const list = await noteLoad(); if (!list) return;
+  const n = list.filter(x => !x.read_at).length, b = document.querySelector('#mb-tabs [data-tab=more]');
+  if (b) { b.classList.toggle('has-dot', n > 0); b.setAttribute('aria-label', n ? `More, ${n} new notification${n === 1 ? '' : 's'}` : 'More'); }
+}
+const noteAgo = ts => { const m = Math.round((Date.now() - new Date(ts)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : dayFmt(ts); };
+async function fillNotes() {
+  const box = $('mb-notes-box'); if (!box) return;
+  const list = await noteLoad();
+  if (!list) { box.closest('section')?.remove(); return; }
+  const perm = noteSupported() ? Notification.permission : 'unsupported';
+  let on = false;
+  if (perm === 'granted') { try { on = !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); } catch (_) {} }
+  box.innerHTML = `
+    <div class="mb-note-state">
+      ${on ? `<span class="mb-note-on">● On for this phone</span><button class="btn btn-ghost sm" id="mb-note-test">Send a test</button>`
+        : iosNeedsInstall() ? '<p class="small muted">On iPhone, first tap <b>Share → Add to Home Screen</b>, then open the app from your Home Screen to turn notifications on.</p>'
+        : perm === 'denied' ? '<p class="small muted">Notifications are blocked on this phone. Allow them in your phone’s settings for this app.</p>'
+        : perm === 'unsupported' ? '<p class="small muted">This browser can’t show notifications. Open the app in Chrome.</p>'
+        : '<p class="small">Reminders before your plan ends, your receipts and new videos.</p><button class="btn btn-primary sm" id="mb-note-turn">Turn on notifications</button>'}
+    </div>
+    ${list.length ? `<ul class="mb-notes">${list.map(n => `<li class="${n.read_at ? '' : 'new'}" ${n.link ? `data-go="${esc(n.link)}"` : ''}><b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<small>${noteAgo(n.created_at)}</small></li>`).join('')}</ul>`
+      : '<p class="muted small">No notifications yet.</p>'}`;
+  box.querySelector('#mb-note-turn')?.addEventListener('click', e => noteTurnOn(e.currentTarget));
+  box.querySelector('#mb-note-test')?.addEventListener('click', async e => {
+    await busy(e.currentTarget, 'Sending…', async () => {
+      const { error } = await sb.rpc('member_push_test');
+      if (error) return toast(errText(error), 'bad');
+      toast('Test sent: it should appear in a few seconds', 'good'); setTimeout(fillNotes, 3000);
+    });
+  });
+  box.querySelectorAll('.mb-notes [data-go]').forEach(li => li.addEventListener('click', () => { const t = li.dataset.go; if (TABS.some(x => x[0] === t) && t !== MB.tab) go(t); }));
+  if (list.some(x => !x.read_at)) { await sb.rpc('member_notes_read'); setTimeout(noteBadge, 400); }
+}
+// the app is open when a notification arrives: show it here, and open the right tab when one is tapped
+navigator.serviceWorker?.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.type === 'notif-new' && MB.data) { noteBadge(); if (d.title) toast(d.title, 'good'); if (MB.tab === 'more') fillNotes(); }
+  if (d.type === 'notif-open' && MB.data && TABS.some(x => x[0] === d.link)) go(d.link);
+});
+// keep this phone registered (the browser can renew its address)
+setTimeout(() => { if (MB.data && noteSupported() && Notification.permission === 'granted') noteRegister().catch(() => {}); }, 4000);
+
 /* ---------------- gym shop: what's for sale and whether it's in (066) ---------------- */
 const SHOP_CAT = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
 async function shopItems() {
@@ -856,6 +982,7 @@ async function fillShopCard() {
 function moreHTML(D) {
   const m = D.member, g = D.gym || {}, slots = (g.slots || {})[m.section] || [];
   return `<h1 class="mb-h">More</h1>
+    <section class="mb-card" id="mb-notes"><h2>Notifications</h2><div id="mb-notes-box"><p class="muted small">Loading…</p></div></section>
     <section class="mb-card"><h2>Gym shop</h2><div id="mb-shop-card"><p class="muted small">Loading…</p></div></section>
     <section class="mb-card"><h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
@@ -882,6 +1009,7 @@ function moreHTML(D) {
 function wireMore() {
   clinicLogoWatch();
   fillShopCard();
+  fillNotes();
   wirePlus(MB.data);
   $('mb-out').addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; drawLogin(); });
   $('mb-fb').addEventListener('submit', async e => {
