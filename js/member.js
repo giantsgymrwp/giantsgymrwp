@@ -915,7 +915,11 @@ async function fillNotes() {
   if (!list) { box.closest('section')?.remove(); return; }
   const perm = noteSupported() ? Notification.permission : 'unsupported';
   let on = false;
-  if (perm === 'granted') { try { on = !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); } catch (_) {} }
+  if (perm === 'granted') {
+    // don't wait forever if the phone's background worker is slow to start
+    const sub = navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).catch(() => null);
+    on = !!(await Promise.race([sub, new Promise(r => setTimeout(() => r(null), 1500))]));
+  }
   box.innerHTML = `
     <div class="mb-note-state">
       ${on ? `<span class="mb-note-on">● On for this phone</span><button class="btn btn-ghost sm" id="mb-note-test">Send a test</button>`
