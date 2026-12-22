@@ -2205,3 +2205,19 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
   .shop-line-total { grid-column: 1 / -1; }
 }
 .shop-page .inv-head { margin-bottom: .9rem; }
+/* shop discounts */
+.shop-card-nums s, .shop-pick-btn s { color: var(--muted); font: 500 .8rem 'Inter', sans-serif; margin-left: .25rem; }
+.shop-offer { align-self: flex-start; font-size: .75rem; font-weight: 700; color: #111; background: var(--brand); padding: .15rem .5rem; border-radius: 6px; }
+.shop-offer-t { color: var(--brand-text); font-weight: 600; }
+.shop-disc { display: grid; grid-template-columns: 1fr auto 6rem; gap: .6rem; align-items: center; padding: .55rem .7rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.shop-disc b { text-align: right; color: #ff8a3d; }
+.shop-disc-in { display: inline-flex; gap: .4rem; align-items: center; }
+.shop-disc-in input { width: 6.5rem; padding: .35rem .5rem; }
+.seg.sm button { padding: .3rem .6rem; font-size: .8rem; }
+.shop-sub { display: flex; justify-content: space-between; padding: .5rem .7rem 0; color: var(--muted); font-size: .85rem; }
+.shf-offer { border: 1px solid var(--border); border-radius: 12px; padding: .6rem .9rem .2rem; margin: 0; }
+.shf-offer legend { font-size: .85rem; font-weight: 600; padding: 0 .3rem; }
+.shf-offer p { margin: 0 0 .5rem; }
+@media (max-width: 640px) { .shop-disc { grid-template-columns: 1fr auto; } .shop-disc > span:first-child { grid-column: 1 / -1; } }
+.shop-card-nums { flex-wrap: wrap; row-gap: .1rem; }
+.shop-card-nums b, .shop-card-nums span, .shop-card-nums s { white-space: nowrap; }

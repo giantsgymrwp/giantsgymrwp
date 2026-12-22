@@ -5,9 +5,14 @@
 const SHOP = { tab: 'items', cat: '', q: '', items: [], costs: {}, ok: true, month: 'this' };
 const SHOP_CATS = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
 const SHOP_MOVE = { in: ['Stock in', 'mv-in'], sale: ['Sold', 'mv-sale'], return: ['Back (cancelled)', 'mv-in'], adjust: ['Counted', 'mv-adj'] };
-const SHOP_SETUP = '<div class="hint">The shop needs <b>063_shop.sql</b> run in Supabase (SQL Editor). Then reload the app.</div>';
+const SHOP_SETUP = '<div class="hint">The shop needs <b>063_shop.sql</b> (and <b>064_shop_discount.sql</b> for discounts) run in Supabase (SQL Editor). Then reload the app.</div>';
 const shopQty = n => (+Number(n || 0).toFixed(2)).toLocaleString('en-US');
 const shopLow = i => i.low_at != null && Number(i.stock) <= Number(i.low_at);
+// offer on an item (same rule as shop_offer_price in 064)
+const shopOfferOn = i => i.offer_type && Number(i.offer_value) > 0 && (!i.offer_until || i.offer_until >= todayISO());
+const shopPrice = i => !shopOfferOn(i) ? Number(i.price) : i.offer_type === 'pct'
+  ? Math.max(0, Math.round(Number(i.price) * (1 - Math.min(Number(i.offer_value), 100) / 100))) : Math.max(0, Number(i.price) - Number(i.offer_value));
+const shopOfferText = i => shopOfferOn(i) ? `${i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `${money(i.offer_value)} off`}${i.offer_until ? ` till ${fmtDay(i.offer_until)}` : ''}` : '';
 
 VIEWS.shop = {
   title: 'Shop',
@@ -99,8 +104,9 @@ function shopDrawItems() {
       <div class="shop-card-top"><span class="muted small">${SHOP_CATS[i.category] || ''}${i.section ? ` · <span class="sec-dot sec-${i.section}"></span> ${SECTION_LABEL[i.section]}` : ''}</span>
         ${st <= 0 ? '<span class="pill pill-red">Sold out</span>' : shopLow(i) ? '<span class="pill pill-amber">Running low</span>' : ''}</div>
       <h3>${esc(i.name)}</h3>
-      <div class="shop-card-nums"><b>${money(i.price)}</b><span>${shopQty(st)} ${esc(i.unit)} in stock</span></div>
-      ${boss && cost != null ? `<p class="muted small">Cost ${money(cost)} · profit ${money(Number(i.price) - cost)} each</p>` : ''}
+      <div class="shop-card-nums"><b>${money(shopPrice(i))}${shopOfferOn(i) ? ` <s>${money(i.price)}</s>` : ''}</b><span>${shopQty(st)} ${esc(i.unit)} in stock</span></div>
+      ${shopOfferOn(i) ? `<span class="shop-offer">${shopOfferText(i)}</span>` : ''}
+      ${boss && cost != null ? `<p class="muted small">Cost ${money(cost)} · profit ${money(shopPrice(i) - cost)} each</p>` : ''}
       <div class="btn-row">
         ${i.active ? `<button class="btn btn-primary sm" data-sell="${i.id}" ${st <= 0 ? 'disabled' : ''}>Sell</button><button class="btn btn-ghost sm" data-in="${i.id}">＋ Stock</button>` : ''}
         <button class="btn btn-ghost sm" data-hist="${i.id}">History</button>
@@ -115,14 +121,15 @@ function shopDrawItems() {
 }
 
 /* ---------- Sell ---------- */
+let SELL_TOTAL = { gross: 0, off: 0, total: 0 };
 async function shopSell(first = null) {
   if (!SHOP.items.length || currentView !== 'shop') await shopLoad();
   if (!SHOP.ok) return toast('Run 063_shop.sql in Supabase first', 'bad');
   const avail = SHOP.items.filter(i => i.active);
   if (!avail.length) return toast(isBossRole(ME.role) ? 'Add the items you sell in Shop first' : 'No shop items yet. Ask the administrator to add them.', 'bad');
   const cart = new Map();   // id -> {qty, price}
-  if (first && Number(first.stock) > 0) cart.set(first.id, { qty: 1, price: Number(first.price) });
-  let member = null;
+  if (first && Number(first.stock) > 0) cart.set(first.id, { qty: 1, price: shopPrice(first) });
+  let member = null, disc = { v: 0, pct: false };
   const boss = isBossRole(ME.role);
   const body = openModal({ title: 'Sell', wide: true, body: `
     <form id="sh-sell-form" class="form" novalidate autocomplete="off">
@@ -149,31 +156,46 @@ async function shopSell(first = null) {
     const q = $('shs-q').value.trim().toLowerCase();
     const list = avail.filter(i => !q || i.name.toLowerCase().includes(q)).slice(0, 24);
     $('shs-list').innerHTML = list.map(i => { const left = Number(i.stock) - (cart.get(i.id)?.qty || 0);
-      return `<button type="button" class="shop-pick-btn" data-add="${i.id}" ${left <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><span>${money(i.price)} · ${left <= 0 ? 'none left' : `${shopQty(left)} left`}</span></button>`; }).join('') || '<p class="muted small">No item found.</p>';
+      return `<button type="button" class="shop-pick-btn" data-add="${i.id}" ${left <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><span>${money(shopPrice(i))}${shopOfferOn(i) ? ` <s>${money(i.price)}</s>` : ''} · ${left <= 0 ? 'none left' : `${shopQty(left)} left`}</span></button>`; }).join('') || '<p class="muted small">No item found.</p>';
     $('shs-list').querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
       const i = avail.find(x => x.id === b.dataset.add), c = cart.get(i.id);
-      if (c) c.qty = Math.min(Number(i.stock), c.qty + 1); else cart.set(i.id, { qty: 1, price: Number(i.price) });
+      if (c) c.qty = Math.min(Number(i.stock), c.qty + 1); else cart.set(i.id, { qty: 1, price: shopPrice(i) });
       drawCart(); drawPick();
     }));
   };
   const drawCart = () => {
     const rows = [...cart.entries()].map(([id, c]) => ({ i: avail.find(x => x.id === id), ...c }));
-    const total = rows.reduce((t, r) => t + r.qty * r.price, 0);
-    const changed = rows.filter(r => r.price !== Number(r.i.price));
+    const gross = rows.reduce((t, r) => t + r.qty * r.price, 0);
+    const off = Math.min(gross, Math.round(disc.pct ? gross * Math.min(disc.v, 100) / 100 : disc.v)), total = gross - off;
+    const changed = rows.filter(r => r.price !== shopPrice(r.i));
+    SELL_TOTAL = { gross, off, total };
     $('shs-cart').innerHTML = rows.length ? `<div class="shop-cart">
       ${rows.map(r => `<div class="shop-line" data-line="${r.i.id}">
-        <span class="shop-line-name"><b>${esc(r.i.name)}</b><span class="muted small">${shopQty(r.i.stock)} in stock · list price ${money(r.i.price)}</span></span>
+        <span class="shop-line-name"><b>${esc(r.i.name)}</b><span class="muted small">${shopQty(r.i.stock)} in stock · ${shopOfferOn(r.i) ? `<span class="shop-offer-t">${shopOfferText(r.i)}</span> (list ${money(r.i.price)})` : `list price ${money(r.i.price)}`}</span></span>
         <span class="qty-step"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" min="1" max="${Number(r.i.stock)}" step="1" value="${r.qty}" data-q aria-label="Quantity"><button type="button" data-dq="1" aria-label="One more">＋</button></span>
         <label class="shop-line-price">Rs<input type="number" min="0" step="1" value="${r.price}" data-p aria-label="Price each"></label>
         <b class="shop-line-total">${money(r.qty * r.price)}</b>
         <button type="button" class="icon-btn" data-rm aria-label="Remove">✕</button>
       </div>`).join('')}
+      <div class="shop-disc">
+        <span>Discount on this sale</span>
+        <span class="shop-disc-in"><input type="number" min="0" step="1" inputmode="numeric" id="shs-disc" value="${disc.v || ''}" placeholder="0" aria-label="Discount">
+          <span class="seg sm" role="radiogroup"><button type="button" data-dk="rs" aria-selected="${!disc.pct}">Rs</button><button type="button" data-dk="pct" aria-selected="${disc.pct}">%</button></span></span>
+        <b>${off ? '−' + money(off) : ''}</b>
+      </div>
+      ${off ? `<div class="shop-sub"><span>Before discount</span><span>${money(gross)}</span></div>` : ''}
       <div class="shop-cart-total"><span>Total</span><b>${money(total)}</b></div></div>`
       : '<p class="empty small">Tap an item above to add it to the sale.</p>';
     const pn = $('shs-pnote');
-    pn.hidden = !changed.length;
-    pn.innerHTML = changed.length ? (boss ? `Price changed for ${changed.map(r => esc(r.i.name)).join(', ')}.` : `Price changed for ${changed.map(r => esc(r.i.name)).join(', ')}. The administrator and manager will be told.`) : '';
+    const notes = [changed.length ? `Price changed for ${changed.map(r => esc(r.i.name)).join(', ')}.` : '', off ? `Discount ${money(off)}.` : ''].filter(Boolean);
+    pn.hidden = !notes.length;
+    pn.innerHTML = notes.join(' ') + (notes.length && !boss ? ' The administrator and manager will be told.' : '');
     $('shs-save').disabled = !rows.length || total <= 0;
+    const dIn = $('shs-disc');
+    if (dIn) {
+      dIn.addEventListener('change', () => { disc.v = Math.max(0, Number(dIn.value) || 0); setTimeout(drawCart, 0); });
+      $('shs-cart').querySelectorAll('[data-dk]').forEach(b => b.addEventListener('click', () => { disc.pct = b.dataset.dk === 'pct'; setTimeout(drawCart, 0); }));
+    }
     $('shs-cart').querySelectorAll('[data-line]').forEach(row => {
       const id = row.dataset.line, c = cart.get(id), i = avail.find(x => x.id === id);
       // redraw after the current event (a 'change' fired by blur must not replace the box mid-click)
@@ -210,11 +232,13 @@ async function shopSell(first = null) {
     e.preventDefault();
     if (!cart.size) return toast('Add an item first', 'bad');
     await busy($('shs-save'), 'Selling…', async () => {
+      const dIn = $('shs-disc'); if (dIn && Number(dIn.value || 0) !== disc.v) { disc.v = Math.max(0, Number(dIn.value) || 0); drawCart(); }
+      if (SELL_TOTAL.total <= 0) return toast('The total must be more than Rs 0', 'bad');
       const lines = [...cart.entries()].map(([item, c]) => ({ item, qty: c.qty, price: c.price }));
       const { data, error } = await sb.rpc('shop_sell', { p_lines: lines, p_method: f.method.value, p_ref: f.ref.value.trim() || null,
         p_member: member?.id || null, p_buyer: member ? null : (f.buyer.value.trim() || null), p_phone: f.phone.value.trim() || member?.phone || null,
-        p_section: f.section ? (f.section.value || null) : null, p_recv: f.recv_by?.value || ME.user.id });
-      if (error) return toast(isSetupErr(error) ? 'Run 063_shop.sql in Supabase first' : errText(error), 'bad');
+        p_section: f.section ? (f.section.value || null) : null, p_recv: f.recv_by?.value || ME.user.id, ...(SELL_TOTAL.off ? { p_discount: SELL_TOTAL.off } : {}) });
+      if (error) return toast(isSetupErr(error) ? (SELL_TOTAL.off ? 'Discounts need 064_shop_discount.sql run in Supabase' : 'Run 063_shop.sql in Supabase first') : errText(error), 'bad');
       toast(`Sold: ${money(data.amount)}`, 'good');
       SHOP.items = []; if (currentView === 'shop') shopLoad();
       openReceipt({ t: 'sale', id: data.id, no: 'S' + data.receipt_no, at: data.sold_at, amount: Number(data.amount), method: data.method, by: data.received_by,
@@ -272,6 +296,14 @@ function shopForm(i) {
         ${edit ? `<label>In stock<span class="shf-stock"><b>${shopQty(i.stock)}</b> <button type="button" class="link-btn" id="shf-count">Correct the count</button></span></label>` : `<label>How many you have now<input name="stock" type="number" min="0" step="1" inputmode="numeric" value="0"></label>`}
         <label>Warn when it’s down to<input name="low" type="number" min="0" step="1" inputmode="numeric" value="${i?.low_at != null ? Number(i.low_at) : ''}" placeholder="e.g. 2"></label>
       </div>
+      <fieldset class="shf-offer"><legend>Offer <span class="muted small">(optional: applied by itself when it’s sold)</span></legend>
+        <div class="grid3">
+          <label>Type<select name="otype"><option value="">No offer</option><option value="pct" ${i?.offer_type === 'pct' ? 'selected' : ''}>% off</option><option value="rs" ${i?.offer_type === 'rs' ? 'selected' : ''}>Rs off each</option></select></label>
+          <label>How much<input name="oval" type="number" min="0" step="1" inputmode="numeric" value="${i?.offer_value != null ? +Number(i.offer_value) : ''}"></label>
+          <label>Until <span class="muted small">(optional)</span><input name="ountil" type="date" value="${i?.offer_until || ''}"></label>
+        </div>
+        <p class="muted small" id="shf-oprev"></p>
+      </fieldset>
       <div class="grid2">
         <label>Sold in<select name="section"><option value="">Both sections</option><option value="gents" ${i?.section === 'gents' ? 'selected' : ''}>Gents only</option><option value="ladies" ${i?.section === 'ladies' ? 'selected' : ''}>Ladies only</option></select></label>
         <label>Counted in<input name="unit" maxlength="12" value="${esc(i?.unit || 'pcs')}" placeholder="pcs, pairs, boxes"></label>
@@ -281,13 +313,18 @@ function shopForm(i) {
       <div class="btn-row end"><button class="btn btn-primary" id="shf-save">${edit ? 'Save' : 'Add item'}</button></div>
     </form>` });
   const f = body.querySelector('#shf-form');
+  const oPrev = () => { const t = { price: Number(f.price.value) || 0, offer_type: f.otype.value, offer_value: Number(f.oval.value) || 0, offer_until: f.ountil.value || null };
+    $('shf-oprev').textContent = t.offer_type && t.offer_value ? (shopOfferOn(t) ? `Sells for ${money(shopPrice(t))} instead of ${money(t.price)}.` : 'This offer has ended.') : ''; };
+  ['price', 'otype', 'oval', 'ountil'].forEach(n => f[n].addEventListener('input', oPrev)); oPrev();
   $('shf-count')?.addEventListener('click', () => shopCount(i));
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!f.name.value.trim()) return toast('Give the item a name', 'bad');
     if (f.price.value === '') return toast('Enter the selling price', 'bad');
+    if (f.otype.value === 'pct' && Number(f.oval.value) > 100) return toast('An offer can’t be more than 100%', 'bad');
     await busy($('shf-save'), 'Saving…', async () => {
       const p = { id: i?.id || null, name: f.name.value.trim(), category: f.cat.value, price: Number(f.price.value), cost: f.cost.value === '' ? '' : Number(f.cost.value),
+        offer_type: f.otype.value && Number(f.oval.value) > 0 ? f.otype.value : '', offer_value: f.oval.value === '' ? '' : Number(f.oval.value), offer_until: f.ountil.value || '',
         low_at: f.low.value === '' ? '' : Number(f.low.value), section: f.section.value, unit: f.unit.value.trim() || 'pcs', note: f.note.value.trim(),
         ...(edit ? { active: f.active.checked } : { stock: Number(f.stock.value) || 0 }) };
       const { error } = await sb.rpc('shop_item_save', { p });
@@ -321,7 +358,7 @@ const shopMoveRow = (m, withItem = true) => {
   const [l, cls] = SHOP_MOVE[m.kind] || [m.kind, ''], it = SHOP.items.find(x => x.id === m.item_id);
   return `<tr><td>${tsShort(m.at)}</td>${withItem ? `<td><b>${esc(it?.name || 'Item')}</b></td>` : ''}<td><span class="mv ${cls}">${l}</span></td>
     <td class="num ${m.qty > 0 ? 'ok' : ''}">${m.qty > 0 ? '+' : '−'}${shopQty(Math.abs(m.qty))}</td>
-    <td>${m.unit_price != null && m.kind === 'sale' ? `${money(m.unit_price)}${m.list_price != null && Number(m.list_price) !== Number(m.unit_price) ? ` <span class="muted small">(list ${money(m.list_price)})</span>` : ''}` : ''}</td>
+    <td>${m.unit_price != null && m.kind === 'sale' ? `${money(m.unit_price)}${m.list_price != null && Number(m.list_price) !== Number(m.unit_price) ? ` <span class="muted small">(list ${money(m.list_price)}${m.offer_price != null && Number(m.offer_price) !== Number(m.list_price) ? `, offer ${money(m.offer_price)}` : ''}${Number(m.discount) ? `, discount ${money(m.discount)}` : ''})</span>` : ''}` : ''}</td>
     <td>${m.receipt_no ? `S${m.receipt_no}` : ''}${m.note ? `<span class="muted small">${m.receipt_no ? ' · ' : ''}${esc(m.note)}</span>` : ''}</td>
     <td class="num">${m.stock_after != null ? shopQty(m.stock_after) : ''}</td><td>${esc(nameOf(m.by_staff))}</td></tr>`;
 };
