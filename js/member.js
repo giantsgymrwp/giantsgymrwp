@@ -200,7 +200,7 @@ function go(tab, focusId) {
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = `
-    <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div></header>
+    <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${themeBtnHTML()}</header>
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
@@ -950,6 +950,29 @@ navigator.serviceWorker?.addEventListener('message', e => {
 // keep this phone registered (the browser can renew its address)
 setTimeout(() => { if (MB.data && noteSupported() && Notification.permission === 'granted') noteRegister().catch(() => {}); }, 4000);
 
+/* ---------------- light / dark (saved on this phone only) ---------------- */
+const mbTheme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+function themeBtnHTML() {
+  const l = mbTheme() === 'light';
+  return `<button type="button" class="mb-theme" id="mb-theme" aria-label="${l ? 'Switch to dark mode' : 'Switch to light mode'}" title="${l ? 'Dark mode' : 'Light mode'}">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>`;
+}
+function setMbTheme(t) {
+  const h = document.documentElement;
+  if (t === 'light') h.dataset.theme = 'light'; else delete h.dataset.theme;
+  h.style.background = t === 'light' ? '#f4f4f1' : '#000';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f4f4f1' : '#000000');
+  try { localStorage.setItem('gg-member-theme', t); } catch (_) {}
+  const b = $('mb-theme');
+  if (b) { const l = t === 'light'; b.setAttribute('aria-label', l ? 'Switch to dark mode' : 'Switch to light mode'); b.title = l ? 'Dark mode' : 'Light mode'; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('#mb-theme'); if (!b) return;
+  setMbTheme(mbTheme() === 'light' ? 'dark' : 'light');
+  b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
+});
+
 /* ---------------- gym shop: what's for sale and whether it's in (066) ---------------- */
 const SHOP_CAT = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
 async function shopItems() {
@@ -959,28 +982,85 @@ async function shopItems() {
   MB.shop = { at: Date.now(), items: data || [] };
   return MB.shop.items;
 }
+const SHOP_LOOK = {   // category → colour + line icon (there are no product photos, so each category gets its own artwork)
+  equipment: ['#ffe600', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
+  supplement: ['#b48cff', '<path d="M8 3h8v3H8z"/><path d="M7 6h10l1 3v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9z"/><path d="M9 13h6"/>'],
+  drink: ['#5ec8ff', '<path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 13h8"/>'],
+  apparel: ['#ff6fae', '<path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/>'],
+  accessory: ['#ff9f43', '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>'],
+  other: ['#9a9aa2', '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
+};
+const SHOP_ST = { in: ['Available', 'ok'], few: ['Only a few left', 'few'], out: ['Sold out', 'out'] };
+const rs = n => `Rs ${Number(n).toLocaleString('en-PK')}`;
+const shopOff = i => Number(i.now) < Number(i.price);
+const shopOffTxt = i => i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `${rs(i.offer_value)} off`;
+// offers first, then in stock, sold out last
+const shopSort = items => [...items].sort((x, y) => (shopOff(y) - shopOff(x)) || ((x.state === 'out') - (y.state === 'out')) || x.name.localeCompare(y.name));
+function shopCardHTML(i, k) {
+  const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, [sl, sc] = SHOP_ST[i.state] || SHOP_ST.in, off = shopOff(i);
+  return `<li class="sh-card ${i.state === 'out' ? 'is-out' : ''}" style="--sh:${col}">
+    <button type="button" class="sh-hit" data-shk="${k}" aria-expanded="false">
+      <span class="sh-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>
+        ${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}${i.state === 'out' ? '<em class="sh-soldout">Sold out</em>' : ''}</span>
+      <span class="sh-txt"><b class="sh-name">${esc(i.name)}</b>${i.note ? `<small class="sh-note">${esc(i.note)}</small>` : ''}
+        <span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span>
+        <span class="sh-st ${sc}"><i></i>${sl}</span></span>
+    </button>
+    <div class="sh-more" hidden>
+      ${i.note ? `<p>${esc(i.note)}</p>` : ''}
+      ${off && i.offer_until ? `<p class="sh-until">Offer ends ${dayFmt(i.offer_until)}</p>` : ''}
+      <p class="muted small">Pay and collect at reception${i.unit && i.unit !== 'pcs' ? ` · sold per ${esc(i.unit)}` : ''}.</p>
+      ${shopAskLink(i)}
+    </div></li>`;
+}
+function shopAskLink(i) {
+  const ph = String(MB.data?.gym?.phone || '').replace(/\D/g, ''); if (ph.length < 10) return '';
+  const intl = ph.startsWith('0') ? '92' + ph.slice(1) : ph;
+  const msg = `Assalam-o-Alaikum, is the ${i.name} (${rs(i.now)}) available? ${MB.data?.member?.name || ''} ${MB.data?.member?.code ? '· ' + MB.data.member.code : ''}`.trim();
+  return `<a class="sh-ask" href="https://wa.me/${intl}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg>Ask the gym on WhatsApp</a>`;
+}
 function shopListHTML(items) {
   if (!items) return '<p class="muted small">The shop isn’t open in the app yet.</p>';
-  if (!items.length) return '<p class="muted small">Nothing for sale right now. Ask at reception.</p>';
-  const ST = { in: ['Available', 'ok'], few: ['Only a few left', 'few'], out: ['Sold out', 'out'] };
-  const cats = [...new Set(items.map(i => i.category))];
-  return cats.map(c => `<h3 class="mb-shop-cat">${SHOP_CAT[c] || 'Other'}</h3><ul class="mb-shop">${items.filter(i => i.category === c).map(i => {
-    const [sl, sc] = ST[i.state] || ST.in, off = Number(i.now) < Number(i.price);
-    return `<li class="${i.state === 'out' ? 'is-out' : ''}">
-      <span class="mb-shop-main"><b>${esc(i.name)}</b>${i.note ? `<small>${esc(i.note)}</small>` : ''}
-        ${off ? `<span class="mb-shop-offer">${i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `Rs ${Number(i.offer_value).toLocaleString('en-PK')} off`}${i.offer_until ? ` till ${dayFmt(i.offer_until)}` : ''}</span>` : ''}</span>
-      <span class="mb-shop-side"><b class="mb-shop-price">Rs ${Number(i.now).toLocaleString('en-PK')}</b>${off ? `<s>Rs ${Number(i.price).toLocaleString('en-PK')}</s>` : ''}<span class="mb-shop-st ${sc}">${sl}</span></span>
-    </li>`; }).join('')}</ul>`).join('') + '<p class="muted small mb-shop-foot">Buy at reception. Prices and stock can change.</p>';
+  if (!items.length) return '<div class="sh-empty"><p><b>Nothing for sale right now.</b></p><p class="muted small">New stock is announced here. Ask at reception.</p></div>';
+  const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, inN = list.filter(i => i.state !== 'out').length;
+  MB.shopList = list;
+  return `<div class="sh-hero"><div><b>${inN} item${inN === 1 ? '' : 's'} in stock</b><span>Pay and collect at reception</span></div>${offers ? `<em>${offers} offer${offers === 1 ? '' : 's'} on now</em>` : ''}</div>
+    ${cats.length > 1 ? `<div class="sh-chips" role="tablist" aria-label="Categories"><button type="button" role="tab" aria-selected="true" data-shc="">All</button>${cats.map(c => `<button type="button" role="tab" aria-selected="false" data-shc="${c}">${SHOP_CAT[c] || 'Other'}</button>`).join('')}</div>` : ''}
+    <ul class="sh-grid">${list.map((i, k) => shopCardHTML(i, k).replace('<li class="sh-card', `<li data-cat="${i.category}" class="sh-card`)).join('')}</ul>
+    <p class="muted small sh-foot">Prices and stock can change. Reception has the final word.</p>`;
+}
+function wireShop(root) {
+  root.querySelectorAll('[data-shc]').forEach(b => b.addEventListener('click', () => {
+    root.querySelectorAll('[data-shc]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    root.querySelectorAll('.sh-grid > li').forEach(li => { li.hidden = !!b.dataset.shc && li.dataset.cat !== b.dataset.shc; });
+  }));
+  root.querySelectorAll('.sh-grid [data-shk]').forEach(b => b.addEventListener('click', () => {
+    const li = b.closest('li'), open = !li.classList.contains('open');
+    root.querySelectorAll('.sh-grid li.open').forEach(x => { x.classList.remove('open'); x.querySelector('.sh-more').hidden = true; x.querySelector('[data-shk]').setAttribute('aria-expanded', 'false'); });
+    if (open) { li.classList.add('open'); li.querySelector('.sh-more').hidden = false; b.setAttribute('aria-expanded', 'true'); li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }));
 }
 async function openShop() {
   const body = openModal({ title: 'Gym shop', body: '<p class="muted small">Loading…</p>' });
+  body.closest('.modal')?.classList.add('sh-modal');
   body.innerHTML = shopListHTML(await shopItems());
+  wireShop(body);
 }
+// More tab: a swipeable strip of what's on offer / in stock, then "See all"
 async function fillShopCard() {
   const box = $('mb-shop-card'); if (!box) return;
   const items = await shopItems();
   if (!items) { box.closest('section')?.remove(); return; }
-  box.innerHTML = shopListHTML(items);
+  if (!items.length) { box.innerHTML = shopListHTML(items); return; }
+  const list = shopSort(items), top = list.filter(i => i.state !== 'out').slice(0, 8), offers = list.filter(shopOff).length;
+  box.innerHTML = `${offers ? `<p class="sh-line"><em>${offers} offer${offers === 1 ? '' : 's'} on now</em></p>` : ''}
+    <ul class="sh-strip">${(top.length ? top : list.slice(0, 8)).map(i => { const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, off = shopOff(i);
+      return `<li style="--sh:${col}"><button type="button" class="sh-mini" data-shop-all>
+        <span class="sh-art sm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}</span>
+        <b class="sh-name">${esc(i.name)}</b><span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span></button></li>`; }).join('')}</ul>
+    <button type="button" class="btn btn-ghost btn-block" data-shop-all>See all ${list.length} item${list.length === 1 ? '' : 's'}</button>`;
+  box.querySelectorAll('[data-shop-all]').forEach(b => b.addEventListener('click', openShop));
 }
 
 function moreHTML(D) {
