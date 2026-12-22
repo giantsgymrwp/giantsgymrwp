@@ -64,6 +64,9 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    second way, and if that fails too the app shows "The machine refused to delete the fingerprint"
    next to that member. Machine admins are never changed; the app tells you which expired members
    are admins on the machine.
+   Version 1.9 is gentler on the machine: it only reads fingerprints when there is work to do,
+   waits one sync after a new user appears (so it never interrupts someone registering fingers),
+   and unlocks the machine if an earlier sync was cut off while it showed "Working".
 Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

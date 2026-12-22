@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import base64, configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.8'
+VERSION = '1.9'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -82,8 +82,8 @@ def save_state(s):
 
 
 USER_ADMIN = 14
-FP_EVERY = 600             # re-count fingerprints every 10 minutes (or right after a change)
-_fp_cache = {'at': 0, 'map': None, 'n_users': -1}
+FP_EVERY = 1800            # re-count fingerprints every 30 minutes (or right after a change / Sync now): it is slow on the machine
+_fp_cache = {'at': 0, 'map': None, 'n_users': -1, 'seen_n': None}
 
 
 STAFF_SUFFIX = ' Gym Staff'   # staff show as "Ahmed Ali Gym Staff" on the machine
@@ -112,6 +112,9 @@ def is_plain(u):
     return (u.privilege or 0) & ~DISABLED == 0
 
 
+_IGNORED = set()   # machine IDs whose switch-off this machine drops: don't rewrite them every sync (it locks the screen)
+
+
 def apply_roster(conn, roster, switch_off=True):
     """Make the machine's user list match the app. Returns (changes, users on machine)."""
     users = conn.get_users() or []
@@ -135,6 +138,10 @@ def apply_roster(conn, roster, switch_off=True):
 
     def needs(w):
         u = by_id.get(w[0])
+        if w[2]:
+            _IGNORED.discard(w[0])
+        elif w[0] in _IGNORED and u is not None and (u.name or '').strip() == w[1] and is_plain(u):
+            return False                  # the machine won't keep "switched off"; its fingerprint is taken off instead
         if u is None:
             return True
         if (u.name or '').strip() != w[1]:
@@ -216,9 +223,28 @@ def park_fingers(conn, roster, switch_off=True):
             wanted[str(int(r['id']))] = (bool(r.get('on', True)) or not switch_off, (r.get('name') or '').strip())
     users = conn.get_users() or []
     by_id = {str(u.user_id).strip(): u for u in users}
+    # Downloading every fingerprint is slow on the machine and locks its screen, so only do it when the
+    # last count shows an expired member still has fingers, or a renewed member's copy needs to go back.
+    counts = _fp_cache['map']
+    if counts is not None:
+        need = False
+        for uid_s, (on, name) in wanted.items():
+            u = by_id.get(uid_s)
+            if u is None or not is_plain(u):
+                continue
+            if (not on and method == 'remove' and switch_off and counts.get(u.uid, 0) > 0) or (on and uid_s in bak):
+                need = True
+                break
+        if not need:
+            for uid_s, (on, name) in wanted.items():
+                u = by_id.get(uid_s)
+                if u is not None and not is_plain(u) and not on and switch_off:
+                    out['skipped'][uid_s] = 'admin'
+            return out
     temps = {}
     for f in conn.get_templates() or []:
         temps.setdefault(f.uid, []).append(f)
+    _fp_cache.update(at=time.time(), map={k: len(v) for k, v in temps.items()}, n_users=len(users))
     todo = []
     for uid_s, (on, name) in wanted.items():
         u = by_id.get(uid_s)
@@ -294,6 +320,10 @@ def read_machine(cfg, roster=None, force_fp=False):
         raise SystemExit('The "pyzk" package is missing. Double-click 1-Install.bat first.')
     zk = ZK(cfg['ip'], port=cfg['port'], timeout=15, password=cfg['comm_key'], force_udp=cfg['udp'], ommit_ping=True)
     conn = zk.connect()
+    try:
+        conn.enable_device()       # if an earlier sync was cut off mid-write, the machine stays locked until this
+    except Exception:
+        pass
     info = {'app_version': VERSION, 'laptop': socket.gethostname()}
     try:
         for k, fn in (('sn', 'get_serialnumber'), ('firmware', 'get_firmware_version'), ('device_name', 'get_device_name')):
@@ -319,8 +349,10 @@ def read_machine(cfg, roster=None, force_fp=False):
                 now_users = {str(u.user_id).strip(): u for u in users}
                 ignored = [c.rsplit('(', 1)[-1].rstrip(')') for c in changes['switched_off']]
                 ignored = [i for i in ignored if i in now_users and not ((now_users[i].privilege or 0) & DISABLED)]
+                _IGNORED.update(ignored)
+                if _IGNORED:
+                    info['off_ignored'] = sorted(_IGNORED)
                 if ignored:
-                    info['off_ignored'] = ignored
                     log.info('The machine did not keep the switch-off for %d member(s); the app will take their fingerprints off instead.', len(ignored))
                 try:
                     pk = park_fingers(conn, roster, cfg.get('switch_off', True))
@@ -345,8 +377,14 @@ def read_machine(cfg, roster=None, force_fp=False):
                         log.info('%s (%d): %s', label, len(changes[k]), ', '.join(changes[k][:40]) + (' ...' if len(changes[k]) > 40 else ''))
             if users is None:
                 users = conn.get_users() or []
-            changed = roster is not None and any(info.get('roster_changes', {}).values())
-            if force_fp or changed or _fp_cache['map'] is None or time.time() - _fp_cache['at'] > FP_EVERY or _fp_cache['n_users'] != len(users):
+            rc = info.get('roster_changes', {})
+            changed = roster is not None and any(rc.get(k) for k in ('added', 'removed', 'fingers_off', 'fingers_back'))
+            # a new user on the machine: recount on the NEXT sync, so we don't download while someone is still registering fingers
+            new_n = _fp_cache['n_users'] != len(users)
+            settled = new_n and _fp_cache.get('seen_n') == len(users)
+            if new_n and not settled:
+                _fp_cache['seen_n'] = len(users)
+            if force_fp or changed or _fp_cache['map'] is None or time.time() - _fp_cache['at'] > FP_EVERY or settled:
                 fp = {}
                 try:
                     for f in conn.get_templates() or []:
