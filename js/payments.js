@@ -2,7 +2,7 @@
 // cancelled receipts, other income, expenses and the monthly statement.
 const PAY = { tab: 'today', period: 'today', from: null, to: null, method: '', sec: '', staff: '', q: '', onlineShow: 'todo', setupNeeded: false };
 
-const SALE_KINDS = { personal_training: 'Personal training', supplement: 'Supplements / shakes', day_pass: 'Day pass', locker: 'Locker', merchandise: 'Gym merchandise', other: 'Other', member_plus: 'Giants Plus' };
+const SALE_KINDS = { personal_training: 'Personal training', supplement: 'Supplements / shakes', day_pass: 'Day pass', locker: 'Locker', merchandise: 'Gym merchandise', other: 'Other', member_plus: 'Giants Plus', shop: 'Shop' };
 const EXP_CATS = { rent: 'Rent', electricity: 'Electricity', gas: 'Gas', water: 'Water', internet: 'Internet / phone', equipment: 'Equipment', repairs: 'Repairs',
   cleaning: 'Cleaning', supplies: 'Desk supplies', stock: 'Stock for sale', marketing: 'Marketing', staff_food: 'Staff tea / food', other: 'Other' };
 const PAY_NOTE = { Registration: 'Registration', Renewal: 'Renewal', 'Balance payment': 'Balance' };
@@ -107,7 +107,7 @@ async function payToday(body) {
   Object.keys(byStaff).forEach(k => { PAY_DRILL['s:' + k] = { title: `Taken by ${nameOf(k)} today${secName}`, rows: mine.filter(r => r.by === k) }; });
   body.innerHTML = `
     ${PAY.setupNeeded ? PAY_SETUP : ''}
-    <div class="pay-quick">${dayPassBtn()}<span class="muted small" id="dp-today"></span>
+    <div class="pay-quick">${dayPassBtn()}<button type="button" class="btn btn-ghost" data-shopsell>Sell item</button><span class="muted small" id="dp-today"></span>
       ${boss ? `<div class="seg pay-sec" role="radiogroup" aria-label="Section">${[['', 'Both'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([k, l]) => `<button type="button" data-psec="${k}" aria-selected="${sec === k}">${l}${k ? ` <small>${money(bySec[k] || 0)}</small>` : ''}</button>`).join('')}</div>` : ''}</div>
     ${boss && !sec && allMine.length ? `<div class="sec-split">${['gents', 'ladies'].map(k => { const l = allMine.filter(r => r.section === k), c = l.filter(r => r.method === 'cash').reduce((t, r) => t + r.amount, 0), t = l.reduce((a, r) => a + r.amount, 0);
       return `<button type="button" class="sec-card sec-${k}" data-drill="sec:${k}"><span class="sec-card-h"><span class="sec-dot sec-${k}"></span>${SECTION_LABEL[k]}</span><b>${money(t)}</b><span class="muted small">${l.length} receipt${l.length === 1 ? '' : 's'} · cash ${money(c)} · online ${money(t - c)}</span></button>`; }).join('')}
@@ -134,6 +134,7 @@ async function payToday(body) {
     <section class="panel" id="closings-box"><h2>${boss ? 'Day closings' : 'My day closings'}</h2><p class="muted">Loading…</p></section>`;
   body.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { PAY.tab = b.dataset.goto; PAY.period = 'today'; route(true); }));
   wireReceiptRows(body); wireDrills(body); refreshDayPassCount();
+  body.querySelector('[data-shopsell]')?.addEventListener('click', () => shopSell());
   body.querySelectorAll('[data-psec]').forEach(b => b.addEventListener('click', () => { PAY.sec = b.dataset.psec; route(true); }));
   drawCloseBox($('close-box'));
   drawClosings($('closings-box'));
@@ -484,7 +485,7 @@ async function payIncome(body) {
       <section class="panel">
         <h2>Add other income</h2>
         <form id="inc-form" class="form" novalidate autocomplete="off">
-          <div class="chips tight" role="radiogroup" aria-label="Type">${Object.entries(SALE_KINDS).filter(([k]) => k !== 'member_plus').map(([k, l], i) => `<label class="chip"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}>${l}</label>`).join('')}</div>
+          <div class="chips tight" role="radiogroup" aria-label="Type">${Object.entries(SALE_KINDS).filter(([k]) => k !== 'member_plus' && k !== 'shop').map(([k, l], i) => `<label class="chip"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}>${l}</label>`).join('')}</div>
           <label>Details <span class="muted small">(who / what)</span><input name="desc" maxlength="120" placeholder="e.g. PT with Coach Ali · Usman Tariq, 12 sessions"></label>
           <div class="grid2">
             <label>Amount *<input name="amount" type="number" min="1" step="1" inputmode="numeric"></label>
