@@ -2221,3 +2221,18 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
 @media (max-width: 640px) { .shop-disc { grid-template-columns: 1fr auto; } .shop-disc > span:first-child { grid-column: 1 / -1; } }
 .shop-card-nums { flex-wrap: wrap; row-gap: .1rem; }
 .shop-card-nums b, .shop-card-nums span, .shop-card-nums s { white-space: nowrap; }
+/* member card: fingerprint ID and last receipt, big */
+.mem-ids { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin: .9rem 0 1rem; }
+.mem-id-tile { display: grid; gap: .1rem; padding: .75rem 1rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); border-left-width: 5px; }
+.mem-id-tile b { font: 800 2rem/1.1 'Montserrat', sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.mem-id-l { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.mem-id-s { font-size: .8rem; color: var(--muted); }
+.mem-id-st { font-size: .8rem; font-weight: 700; margin-top: .15rem; }
+.mem-id-tile.fp { border-left-color: var(--brand); }
+.mem-id-tile.fp b { color: var(--brand-text); }
+.mem-id-tile.none b { color: var(--muted); }
+.mem-id-tile.rc.ok { border-left-color: #3ecf8e; } .mem-id-tile.rc.ok .mem-id-st { color: #3ecf8e; }
+.mem-id-tile.rc.warn { border-left-color: #ff8a3d; } .mem-id-tile.rc.warn b, .mem-id-tile.rc.warn .mem-id-st { color: #ff8a3d; }
+.mem-id-tile.rc.bad { border-left-color: #ef4444; background: rgba(239, 68, 68, .10); border-color: rgba(239, 68, 68, .45); }
+.mem-id-tile.rc.bad b, .mem-id-tile.rc.bad .mem-id-st { color: #ef4444; }
+@media (max-width: 420px) { .mem-id-tile b { font-size: 1.6rem; } }

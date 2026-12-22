@@ -520,6 +520,23 @@ async function openMember(id) {
   if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
   const mem = m.data, s = st.data || {}, owner = isOwner();
   const age = mem.date_of_birth ? Math.floor((Date.now() - new Date(mem.date_of_birth)) / 3.15576e10) : null;
+  // the two numbers the desk asks for most: fingerprint machine ID and the last receipt (red once the plan has ended)
+  const lastPay = (pays.data || [])[0];
+  const stK = s.status === 'expired' || s.status === 'no_plan' ? 'bad' : s.status === 'expiring_soon' ? 'warn' : s.status === 'active' ? 'ok' : '';
+  const fpN = mem.bio_id == null ? null : (MEM.fp?.fp || {})[String(mem.bio_id)], fpOff = mem.bio_id != null && (MEM.fp?.off || []).includes(Number(mem.bio_id));
+  const idsHTML = `<div class="mem-ids">
+      <div class="mem-id-tile fp ${mem.bio_id == null ? 'none' : ''}">
+        <span class="mem-id-l">Fingerprint ID</span>
+        <b>${mem.bio_id == null ? '—' : mem.bio_id}</b>
+        <span class="mem-id-s">${mem.bio_id == null ? 'No machine ID yet' : !MEM.fp?.fp ? 'On the machine' : fpOff ? 'Switched off on the machine' : fpN == null ? 'Not on the machine yet' : fpN > 0 ? `Finger added${fpN > 1 ? ` (${fpN})` : ''}` : 'Finger not scanned'}</span>
+      </div>
+      <div class="mem-id-tile rc ${stK}">
+        <span class="mem-id-l">Last receipt</span>
+        <b>${mem.paper_receipt_no ? esc(mem.paper_receipt_no) : lastPay ? esc(String(lastPay.receipt_no)) : '—'}</b>
+        <span class="mem-id-s">${mem.paper_receipt_no ? `Gym receipt${mem.paper_receipt_date ? ` · ${fmtDay(mem.paper_receipt_date)}` : ''}${lastPay ? ` · app no. ${lastPay.receipt_no}` : ''}` : lastPay ? `App receipt · ${fmtDay(lastPay.paid_at)}` : 'No receipt yet'}</span>
+        <span class="mem-id-st">${s.status === 'expired' ? `Expired${s.end_date ? ` ${fmtDay(s.end_date)}` : ''}` : s.status === 'no_plan' ? 'No plan' : s.status === 'expiring_soon' ? `Ends ${s.end_date ? fmtDay(s.end_date) : 'soon'}` : s.status === 'active' ? `Valid till ${s.end_date ? fmtDay(s.end_date) : ''}` : ''}</span>
+      </div>
+    </div>`;
 
   const body = setModal(esc(mem.full_name), `
     <div class="mem-head">
@@ -530,6 +547,7 @@ async function openMember(id) {
           ${owedOf(s) > 0 ? `<span class="pill pill-red">Due ${money(owedOf(s))}${s.balance_due_date ? ` · by ${fmtDay(s.balance_due_date)}` : ''}</span>` : ''}</div>
       </div>
     </div>
+    ${idsHTML}
 
     ${mem.registration_status === 'pending' && owner ? `
       <div class="hint approve-box">
