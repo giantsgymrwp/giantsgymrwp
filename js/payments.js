@@ -78,7 +78,10 @@ async function payLoad(fromISO, toISO, { withExpenses = true } = {}) {
     ...(sales.data || []).map(s => ({ t: 'sale', id: s.id, no: 'S' + s.receipt_no, at: s.sold_at, amount: Number(s.amount), method: s.method, by: s.received_by,
       who: s.description || SALE_KINDS[s.kind], section: s.section, what: SALE_KINDS[s.kind], kind: s.kind, ref: s.txn_ref, proof: s.proof_path, verified: s.verified_at, phone: s.visitor_phone, raw: s })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  return { rows, expenses: exps.data || [] };
+  // test members (065): left out of every total here
+  const test = rows.filter(r => isTestId(r.member_id || r.raw?.member_id));
+  PAY.testLeftOut = test.length;
+  return { rows: test.length ? rows.filter(r => !test.includes(r)) : rows, expenses: exps.data || [] };
 }
 
 function sumBy(list, key, val = r => r.amount) { const o = {}; list.forEach(r => { const k = typeof key === 'function' ? key(r) : r[key]; o[k] = (o[k] || 0) + val(r); }); return o; }
@@ -107,6 +110,7 @@ async function payToday(body) {
   Object.keys(byStaff).forEach(k => { PAY_DRILL['s:' + k] = { title: `Taken by ${nameOf(k)} today${secName}`, rows: mine.filter(r => r.by === k) }; });
   body.innerHTML = `
     ${PAY.setupNeeded ? PAY_SETUP : ''}
+    ${PAY.testLeftOut ? `<p class="muted small test-note">${PAY.testLeftOut} receipt${PAY.testLeftOut === 1 ? '' : 's'} of test members left out of these totals.</p>` : ''}
     <div class="pay-quick">${dayPassBtn()}<button type="button" class="btn btn-ghost" data-shopsell>Sell item</button><span class="muted small" id="dp-today"></span>
       ${boss ? `<div class="seg pay-sec" role="radiogroup" aria-label="Section">${[['', 'Both'], ['gents', 'Gents'], ['ladies', 'Ladies']].map(([k, l]) => `<button type="button" data-psec="${k}" aria-selected="${sec === k}">${l}${k ? ` <small>${money(bySec[k] || 0)}</small>` : ''}</button>`).join('')}</div>` : ''}</div>
     ${boss && !sec && allMine.length ? `<div class="sec-split">${['gents', 'ladies'].map(k => { const l = allMine.filter(r => r.section === k), c = l.filter(r => r.method === 'cash').reduce((t, r) => t + r.amount, 0), t = l.reduce((a, r) => a + r.amount, 0);

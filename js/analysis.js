@@ -57,9 +57,15 @@ async function loadAnalysis(per) {
   ]);
   // other income and expenses (Payments section; empty until 015 is run)
   const [sales, exps] = await Promise.all([
-    sb.from('sales').select('amount, kind, sold_at').gte('sold_at', new Date(r.prevFrom + 'T00:00:00').toISOString()).then(x => x.error ? [] : x.data),
+    sb.from('sales').select('amount, kind, sold_at, member_id').gte('sold_at', new Date(r.prevFrom + 'T00:00:00').toISOString()).then(x => x.error ? [] : x.data),
     sb.from('expenses').select('amount, category, spent_on').gte('spent_on', r.prevFrom).then(x => x.error ? [] : x.data),
   ]);
+  // test members (065) are left out of every figure
+  if (TEST_IDS.size) {
+    const keep = x => !isTestId(x.member_id);
+    [pays, subs, status, sales].forEach(list => { for (let i = list.length - 1; i >= 0; i--) if (!keep(list[i])) list.splice(i, 1); });
+    for (let i = mems.length - 1; i >= 0; i--) if (isTestId(mems[i].id)) mems.splice(i, 1);
+  }
   anaBackDate(pays, subs, mems);
   const a = anaCompute(r, { pays, subs: subs.filter(s => !s.cancelled), mems, plans, status, pay });
   const inRange = (day, f, t) => day >= f && day <= t;

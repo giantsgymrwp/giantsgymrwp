@@ -2236,3 +2236,9 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
 .mem-id-tile.rc.bad { border-left-color: #ef4444; background: rgba(239, 68, 68, .10); border-color: rgba(239, 68, 68, .45); }
 .mem-id-tile.rc.bad b, .mem-id-tile.rc.bad .mem-id-st { color: #ef4444; }
 @media (max-width: 420px) { .mem-id-tile b { font-size: 1.6rem; } }
+/* test members (065) */
+.pill-test { color: #a78bfa; border-color: #a78bfa; background: rgba(167, 139, 250, .1); }
+.test-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem .9rem; margin: 0 0 1rem; border: 1px dashed var(--border); border-radius: var(--radius); }
+.test-bar.on { border: 1px solid #a78bfa; background: rgba(167, 139, 250, .08); }
+.test-bar.on strong { color: #a78bfa; }
+.test-note { margin: 0 0 .6rem; }

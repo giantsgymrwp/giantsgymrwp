@@ -393,6 +393,8 @@ async function shopReportTab(body) {
   if (mv.error) { body.innerHTML = `<p class="error">${esc(errText(mv.error))}</p>`; return; }
   const cost = new Map((mc.data || []).map(x => [x.move_id, x.unit_cost == null ? null : Number(x.unit_cost)]));
   // a cancelled sale's 'return' cancels its 'sale' lines
+  const testSales = TEST_IDS.size ? new Set(((await sb.from('sales').select('id').in('member_id', [...TEST_IDS])).data || []).map(x => x.id)) : new Set();
+  if (testSales.size) mv.data = mv.data.filter(m => !testSales.has(m.sale_id));   // test members (065) don't count
   const returned = new Set(mv.data.filter(m => m.kind === 'return' && m.receipt_no).map(m => m.receipt_no + ':' + m.item_id));
   const sold = mv.data.filter(m => m.kind === 'sale' && !returned.has(m.receipt_no + ':' + m.item_id));
   const per = {};

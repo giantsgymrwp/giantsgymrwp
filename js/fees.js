@@ -63,7 +63,7 @@ async function loadFees() {
     sb.from('plans').select('id, name, price, section, active'),
     sb.from('fee_reminders').select('*').gte('sent_at', since).order('sent_at', { ascending: false }),
   ]);
-  FEES.rows = Array.isArray(rows) ? rows : [];
+  FEES.rows = (Array.isArray(rows) ? rows : []).filter(m => !isTestId(m.member_id));   // test members (065) aren't chased for fees
   FEES.plans = plans.data || [];
   FEES.ok = !rem.error;
   FEES.rem = {};

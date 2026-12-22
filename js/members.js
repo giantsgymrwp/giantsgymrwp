@@ -152,7 +152,7 @@ async function loadMembers() {
     const { data: gone } = await sb.from('members').select('id, full_name, member_code, phone, section').eq('section', MEM.section).eq('active', false).order('full_name');
     MEM.rows.push(...(gone || []).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
   }
-  mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count ?? ''; });
+  mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count == null ? '' : Math.max(0, counts[i].count - (TEST_SEC[s] || 0)); });
   const ps = $('mf-plan');
   if (ps) { const names = [...new Set(MEM.rows.map(r => r.plan_name).filter(Boolean))].sort(); ps.innerHTML = '<option value="">Any plan</option>' + names.map(n => `<option ${MEM.f.plan === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
   if (MEM.f.receipt) await findReceipt(true);
@@ -450,7 +450,7 @@ function drawList() {
   const list = $('mem-list'); if (!list) return;
   drawRecent();
   const inRecent = r => !MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom());
-  const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r)).length]));
+  const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r) && (id === 'removed' || !isTestId(r.member_id))).length]));
   $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
@@ -476,7 +476,7 @@ function drawList() {
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong>${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${recentNote(r)}</span></div></td>
+              <span><strong>${esc(r.full_name)}</strong>${isTestId(r.member_id) ? ' ' + testPill(r.member_id) : ''}${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${recentNote(r)}</span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
@@ -548,6 +548,12 @@ async function openMember(id) {
       </div>
     </div>
     ${idsHTML}
+    ${mem.is_test || (isBossRole(ME.role) && 'is_test' in mem) ? `<div class="test-bar ${mem.is_test ? 'on' : ''}">
+        <span><strong>Test member</strong><br><span class="muted small">${mem.is_test
+          ? 'Everything done with this member works as usual but is left out of all totals: today’s cash, Close my day, statements, Analysis and member counts.'
+          : 'For dummy accounts: switch on to leave this member’s payments, sales and check-ins out of all totals.'}</span></span>
+        ${isBossRole(ME.role) ? `<label class="switch"><input type="checkbox" id="m-test" ${mem.is_test ? 'checked' : ''}><span class="track"></span></label>` : ''}
+      </div>` : ''}
 
     ${mem.registration_status === 'pending' && owner ? `
       <div class="hint approve-box">
@@ -619,6 +625,14 @@ async function openMember(id) {
       plan_name: sub?.plans?.name, start_date: sub?.start_date, end_date: sub?.end_date }, mem.phone);
   }));
   body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit), subs.data || [])));
+  body.querySelector('#m-test')?.addEventListener('change', async e => {
+    const on = e.target.checked; e.target.disabled = true;
+    const { error } = await sb.rpc('set_member_test', { p_member: mem.id, p_test: on });
+    if (error) { e.target.checked = !on; e.target.disabled = false; return toast(isSetupErr(error) ? 'Run 065_test_members.sql in Supabase first' : errText(error), 'bad'); }
+    await loadTestIds();
+    toast(on ? `${mem.full_name} is a test member: left out of all totals` : `${mem.full_name} counts in the totals again`, 'good');
+    openMember(mem.id);
+  });
   body.querySelectorAll('[data-payrc]').forEach(b => b.addEventListener('click', () => paymentReceipt(mem, (pays.data || []).find(x => x.id === b.dataset.payrc), subs.data || [], pays.data || [])));
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   if (typeof memberBioBlock === 'function') memberBioBlock(mem, body).catch(() => {});

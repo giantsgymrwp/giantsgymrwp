@@ -27,8 +27,9 @@ VIEWS.attendance = {
     }
     const bad = r => ['expired', 'no_plan'].includes(st.get(r.member_id)?.status);
     const owes = r => Number(st.get(r.member_id)?.total_owed || st.get(r.member_id)?.balance || 0) > 0;
-    const nFp = rows.filter(r => r.method === 'biometric').length;
-    const hours = rows.reduce((m, r) => { const h = new Date(r.checked_in_at).getHours(); m[h] = (m[h] || 0) + 1; return m; }, {});
+    const real = rows.filter(r => !isTestId(r.member_id)), nTest = rows.length - real.length;   // test members (065) don't count
+    const nFp = real.filter(r => r.method === 'biometric').length;
+    const hours = real.reduce((m, r) => { const h = new Date(r.checked_in_at).getHours(); m[h] = (m[h] || 0) + 1; return m; }, {});
     const busiest = Object.entries(hours).sort((a, b) => b[1] - a[1])[0];
     const hourLabel = h => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
     const fpMap = fp?.data?.fp || null;
@@ -46,9 +47,9 @@ VIEWS.attendance = {
         ${secs.length > 1 ? `<div class="chips">${[['all', 'All'], ...secs.map(s => [s, SECTION_LABEL[s]])].map(([k, l]) => `<button class="chip ${CHK.sec === k ? 'on' : ''}" data-cs="${k}">${l}</button>`).join('')}</div>` : ''}
       </div>
       <div class="stats chk-stats">
-        <div class="stat"><span class="stat-label">${esc(dayLabel)}</span><span class="stat-value">${rows.length}</span><span class="stat-note">check-in${rows.length === 1 ? '' : 's'}</span></div>
-        <div class="stat"><span class="stat-label">By fingerprint</span><span class="stat-value">${nFp}</span><span class="stat-note">${rows.length - nFp} by hand</span></div>
-        <div class="stat ${rows.some(bad) ? 'tone-bad' : ''}"><span class="stat-label">Expired / no plan</span><span class="stat-value">${rows.filter(bad).length}</span><span class="stat-note">came in anyway</span></div>
+        <div class="stat"><span class="stat-label">${esc(dayLabel)}</span><span class="stat-value">${real.length}</span><span class="stat-note">check-in${real.length === 1 ? '' : 's'}${nTest ? ` · ${nTest} test not counted` : ''}</span></div>
+        <div class="stat"><span class="stat-label">By fingerprint</span><span class="stat-value">${nFp}</span><span class="stat-note">${real.length - nFp} by hand</span></div>
+        <div class="stat ${real.some(bad) ? 'tone-bad' : ''}"><span class="stat-label">Expired / no plan</span><span class="stat-value">${real.filter(bad).length}</span><span class="stat-note">came in anyway</span></div>
         <div class="stat"><span class="stat-label">Busiest hour</span><span class="stat-value">${busiest ? hourLabel(Number(busiest[0])) : '–'}</span><span class="stat-note">${busiest ? `${busiest[1]} check-in${busiest[1] === 1 ? '' : 's'}` : ''}</span></div>
       </div>
       ${today ? `<div class="panel chk-hand">
@@ -63,7 +64,7 @@ VIEWS.attendance = {
         return `<li class="${bad(r) ? 'chk-bad' : ''}">
           <span class="chk-time">${new Date(r.checked_in_at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
           <button class="chk-who" data-chk-open="${r.member_id}"><strong>${esc(m.full_name || 'Member')}</strong>
-            <span class="muted small">${esc(m.member_code || '')}${secs.length > 1 && m.section ? ' · ' + SECTION_LABEL[m.section] : ''}${s?.plan_name ? ' · ' + esc(s.plan_name) : ''}</span></button>
+            <span class="muted small">${testPill(r.member_id)}${esc(m.member_code || '')}${secs.length > 1 && m.section ? ' · ' + SECTION_LABEL[m.section] : ''}${s?.plan_name ? ' · ' + esc(s.plan_name) : ''}</span></button>
           <span class="chk-tags"><span class="pill ${mc}">${ml}</span>${s ? statusPill(s.status, s.days_left) : ''}${owes(r) && ME.role !== 'trainer' ? `<span class="pill pill-red">Owes ${money(s.total_owed || s.balance)}</span>` : ''}${noFp && r.method !== 'biometric' ? '<span class="pill pill-yellow">Finger not scanned</span>' : ''}</span>
           ${isBossRole(ME.role) ? `<button class="btn btn-ghost sm danger chk-del" data-chk-del="${r.id}" title="Remove this check-in">✕</button>` : ''}
         </li>`; }).join('')}</ul></div>`

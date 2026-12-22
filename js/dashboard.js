@@ -175,8 +175,8 @@ async function renderStaffDashboard() {
   const [st, plansN, pays, checkins, scans, leave, duty, inv, waivers, fb] = await Promise.all([
     safe(sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, end_date, plan_name, balance, join_date').limit(5000)),
     countRows(sb.from('plans').select('id', { count: 'exact', head: true }).eq('active', true)),
-    canSeeMoney ? safe(sb.from('payments').select('amount, paid_at').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
-    safe(sb.from('attendance').select('id, checked_in_at, members(full_name, member_code)').gte('checked_in_at', startOfToday().toISOString()).order('checked_in_at', { ascending: false }).limit(10)),
+    canSeeMoney ? safe(sb.from('payments').select('amount, paid_at, member_id').gte('paid_at', lm0.toISOString()).limit(5000)) : Promise.resolve({ data: [] }),
+    safe(sb.from('attendance').select('id, member_id, checked_in_at, members(full_name, member_code)').gte('checked_in_at', startOfToday().toISOString()).order('checked_in_at', { ascending: false }).limit(10)),
     boss ? safe(sb.from('paper_scans').select('id', { count: 'exact', head: true }).eq('status', 'to_check')) : Promise.resolve({ count: 0 }),
     boss ? safe(sb.from('staff_leave').select('id', { count: 'exact', head: true }).eq('status', 'pending')) : Promise.resolve({ count: 0 }),
     safe(sb.rpc('staff_on_duty')),
@@ -186,7 +186,9 @@ async function renderStaffDashboard() {
   ]);
   if ($('content').dataset.view !== 'dashboard') return;
 
-  const rows = (st.data || []).filter(m => m.status !== 'rejected');
+  const rows = (st.data || []).filter(m => m.status !== 'rejected' && !isTestId(m.member_id));
+  if (pays.data) pays.data = pays.data.filter(p => !isTestId(p.member_id));
+  if (checkins.data) checkins.data = checkins.data.filter(c => !isTestId(c.member_id));
   const active = rows.filter(m => m.status === 'active' || m.status === 'expiring_soon');
   const expiring = rows.filter(m => m.status === 'expiring_soon').sort((x, y) => x.days_left - y.days_left);
   const lapsed = rows.filter(m => m.status === 'expired' && m.days_left >= -14).sort((x, y) => y.days_left - x.days_left);
@@ -473,6 +475,16 @@ function showClosed(st) {
   closedTasksLine();
 }
 
+// Test members (065): still usable everywhere, but left out of every total
+let TEST_IDS = new Set(), TEST_SEC = {};
+const isTestId = id => !!id && TEST_IDS.has(id);
+async function loadTestIds() {
+  const r = await sb.from('members').select('id, section').eq('is_test', true).then(x => x, () => ({ error: true }));
+  TEST_IDS = new Set(r.error ? [] : (r.data || []).map(x => x.id));
+  TEST_SEC = {}; (r.error ? [] : r.data || []).forEach(x => { TEST_SEC[x.section] = (TEST_SEC[x.section] || 0) + 1; });
+}
+const testPill = id => isTestId(id) ? '<span class="pill pill-test" title="Test member: left out of all totals">Test</span>' : '';
+
 async function fillME(me) {
   ME.user = me.user; ME.staff = me.staff; ME.member = me.member; ME.gym = me.gym;
   ME.role = me.staff?.role || null; ME.name = me.staff?.full_name || me.member?.full_name || '';
@@ -483,6 +495,7 @@ async function fillME(me) {
   const [g, st] = await Promise.all([
     sb.from('gyms').select('*').eq('id', me.staff.gym_id).single(),
     sb.rpc('desk_status'),
+    loadTestIds(),
   ]);
   ME.gymRow = g.data || {};
   if (!st.error && st.data) { ME.section = st.data.section; ME.closed = st.data.open === false; ME.desk = st.data; }
