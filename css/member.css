@@ -626,3 +626,27 @@ html[data-theme="light"] .mb-theme .sun { display: block; } html[data-theme="lig
 .mb-theme.spin { transform: rotate(180deg); }
 .mb-theme:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .mb-theme { transition: none; } }
+
+/* ---------- Giants Shop brand ---------- */
+.gs-mark { display: inline-flex; align-items: center; gap: .55rem; vertical-align: middle; }
+.gs-badge { width: 2.1em; height: 2.1em; flex: none; border-radius: .6em; background: #ffe600; color: #000; display: grid; place-items: center; transform: rotate(-6deg);
+  box-shadow: 0 .25em .7em rgba(255, 230, 0, .28), inset 0 -.15em 0 rgba(0, 0, 0, .12); }
+.gs-badge svg { width: 62%; height: 62%; }
+.gs-word { display: inline-flex; gap: .28em; font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 1.15em; letter-spacing: .04em; line-height: 1; text-transform: uppercase; }
+.gs-word b:first-child { color: var(--mb-chalk); } .gs-word b:last-child { color: #000; background: #ffe600; padding: .08em .3em .02em; border-radius: .2em; }
+.gs-h { margin: 0 0 .7rem; font-size: 1.1rem; }
+.gs-promo { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .3rem .8rem; text-align: left; cursor: pointer; font: inherit; color: var(--mb-chalk);
+  padding: .9rem 1rem; border-radius: 18px; border: 1px solid rgba(255, 230, 0, .35); min-height: 64px; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(120% 160% at 100% 0%, rgba(255, 230, 0, .2), transparent 55%), repeating-linear-gradient(-45deg, rgb(var(--mb-fg) / .025) 0 2px, transparent 2px 12px), var(--mb-plate); }
+.gs-promo .gs-mark { font-size: 1.05rem; }
+.gs-promo .gs-tag { grid-column: 1 / 3; grid-row: 2; font-size: .8rem; color: var(--mb-soft); }
+.gs-promo .gs-go { grid-column: 3; grid-row: 1 / 3; font-size: 1.8rem; line-height: 1; color: var(--mb-accent); }
+.gs-promo:active { transform: scale(.98); }
+.gs-promo:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
+.sh-modal #modal-title { font-size: 1.15rem; }
+.sh-hero { position: relative; overflow: hidden; }
+.sh-hero .gs-wm { position: absolute; right: -14px; bottom: -22px; width: 96px; height: 96px; color: rgba(255, 230, 0, .14); transform: rotate(-12deg); pointer-events: none; }
+.sh-hero .gs-wm svg { width: 100%; height: 100%; }
+.sh-hero > div, .sh-hero > em { position: relative; }
+html[data-theme="light"] .gs-word b:first-child { color: #111; }
+html[data-theme="light"] .sh-hero .gs-wm { color: rgba(180, 140, 0, .16); }

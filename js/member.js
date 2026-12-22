@@ -310,7 +310,7 @@ function homeHTML(D) {
     ${noteAskHTML()}
     ${plusCardHTML(D)}
     <div class="mb-links">
-      <button type="button" class="btn btn-ghost btn-block shop" id="mb-shop-open">Gym shop</button>
+      <button type="button" class="gs-promo" id="mb-shop-open" aria-label="Open Giants Shop">${shopMark()}<span class="gs-tag">Gear, supplements and drinks</span><span class="gs-go" aria-hidden="true">›</span></button>
       ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}
       <a class="btn btn-ghost btn-block web" href="gym.html" target="_blank" rel="noopener">Visit our web page</a>
     </div>`;
@@ -973,6 +973,12 @@ document.addEventListener('click', e => {
   b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
 });
 
+/* Giants Shop brand: bag badge + two-tone wordmark */
+const GS_BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M9.5 14.5h5M12 12v5"/></svg>';
+function shopMark(label = '') {
+  return `<span class="gs-mark"${label ? ` aria-label="${label}"` : ''}><span class="gs-badge">${GS_BAG}</span><span class="gs-word"><b>GIANTS</b><b>SHOP</b></span></span>`;
+}
+
 /* ---------------- gym shop: what's for sale and whether it's in (066) ---------------- */
 const SHOP_CAT = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
 async function shopItems() {
@@ -1025,7 +1031,7 @@ function shopListHTML(items) {
   if (!items.length) return '<div class="sh-empty"><p><b>Nothing for sale right now.</b></p><p class="muted small">New stock is announced here. Ask at reception.</p></div>';
   const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, inN = list.filter(i => i.state !== 'out').length;
   MB.shopList = list;
-  return `<div class="sh-hero"><div><b>${inN} item${inN === 1 ? '' : 's'} in stock</b><span>Pay and collect at reception</span></div>${offers ? `<em>${offers} offer${offers === 1 ? '' : 's'} on now</em>` : ''}</div>
+  return `<div class="sh-hero"><span class="gs-wm" aria-hidden="true">${GS_BAG}</span><div><b>${inN} item${inN === 1 ? '' : 's'} in stock</b><span>Official Giants Gym gear. Pay and collect at reception.</span></div>${offers ? `<em>${offers} offer${offers === 1 ? '' : 's'} on now</em>` : ''}</div>
     ${cats.length > 1 ? `<div class="sh-chips" role="tablist" aria-label="Categories"><button type="button" role="tab" aria-selected="true" data-shc="">All</button>${cats.map(c => `<button type="button" role="tab" aria-selected="false" data-shc="${c}">${SHOP_CAT[c] || 'Other'}</button>`).join('')}</div>` : ''}
     <ul class="sh-grid">${list.map((i, k) => shopCardHTML(i, k).replace('<li class="sh-card', `<li data-cat="${i.category}" class="sh-card`)).join('')}</ul>
     <p class="muted small sh-foot">Prices and stock can change. Reception has the final word.</p>`;
@@ -1042,7 +1048,7 @@ function wireShop(root) {
   }));
 }
 async function openShop() {
-  const body = openModal({ title: 'Gym shop', body: '<p class="muted small">Loading…</p>' });
+  const body = openModal({ title: shopMark('Giants Shop'), body: '<p class="muted small">Loading…</p>' });
   body.closest('.modal')?.classList.add('sh-modal');
   body.innerHTML = shopListHTML(await shopItems());
   wireShop(body);
@@ -1067,7 +1073,7 @@ function moreHTML(D) {
   const m = D.member, g = D.gym || {}, slots = (g.slots || {})[m.section] || [];
   return `<h1 class="mb-h">More</h1>
     <section class="mb-card" id="mb-notes"><h2>Notifications</h2><div id="mb-notes-box"><p class="muted small">Loading…</p></div></section>
-    <section class="mb-card"><h2>Gym shop</h2><div id="mb-shop-card"><p class="muted small">Loading…</p></div></section>
+    <section class="mb-card gs-card"><h2 class="gs-h">${shopMark()}</h2><div id="mb-shop-card"><p class="muted small">Loading…</p></div></section>
     <section class="mb-card"><h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p></section>
