@@ -54,7 +54,7 @@ VIEWS.attendance = {
       ${today ? `<div class="panel chk-hand">
         <h2>Check in by hand</h2>
         <p class="muted small">For a member whose finger isn't scanned yet, or when the machine is off.</p>
-        <input type="search" id="chk-q" placeholder="Name, member code or phone" autocomplete="off" value="${esc(CHK.q)}">
+        <input type="search" id="chk-q" placeholder="Name, member code, phone or receipt no." autocomplete="off" value="${esc(CHK.q)}">
         <div id="chk-found"></div>
       </div>` : ''}
       ${rows.length ? `<div class="panel chk-list-wrap"><ul class="chk-list">${rows.map(r => {
@@ -94,11 +94,26 @@ VIEWS.attendance = {
         const digits = t.replace(/\D/g, '');
         let qb = sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, plan_name').neq('status', 'rejected').limit(8);
         qb = qb.or([`full_name.ilike.%${t}%`, `member_code.ilike.%${t}%`, digits.length >= 4 ? `phone.ilike.%${digits.slice(-7)}%` : null].filter(Boolean).join(','));
-        const { data, error } = await qb;
+        // receipt number: the gym (paper) receipt on the member or on any payment, or the app receipt no.
+        const rno = /^[A-Za-z]{0,3}[-\s]?\d{1,10}$/.test(t) ? t.replace(/\s/g, '') : '', rdig = rno.replace(/\D/g, '');
+        const rcpt = new Map();   // member_id -> receipt shown
+        const [res, byMem, byPay, byApp] = await Promise.all([qb,
+          rno ? sb.from('members').select('id, paper_receipt_no').ilike('paper_receipt_no', rno).limit(8) : null,
+          rno ? sb.from('payments').select('member_id, paper_receipt_no, paid_at').ilike('paper_receipt_no', rno).order('paid_at', { ascending: false }).limit(8) : null,
+          rdig && rdig === rno ? sb.from('payments').select('member_id, receipt_no, paid_at').eq('receipt_no', Number(rdig)).limit(4) : null]);
+        let { data, error } = res;
         if (error) { found.innerHTML = `<p class="error small">${esc(errText(error))}</p>`; return; }
+        (byMem?.data || []).forEach(x => rcpt.set(x.id, `Gym receipt ${x.paper_receipt_no}`));
+        (byPay?.data || []).forEach(x => x.member_id && !rcpt.has(x.member_id) && rcpt.set(x.member_id, `Gym receipt ${x.paper_receipt_no}`));
+        (byApp?.data || []).forEach(x => x.member_id && !rcpt.has(x.member_id) && rcpt.set(x.member_id, `App receipt ${x.receipt_no}`));
+        const more = [...rcpt.keys()].filter(id => !(data || []).some(m => m.member_id === id));
+        if (more.length) {
+          const r2 = await sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, plan_name').in('member_id', more).neq('status', 'rejected');
+          data = [...(r2.data || []), ...(data || [])];
+        }
         const inToday = new Set((att.data || []).filter(a => Date.now() - new Date(a.checked_in_at) < 3 * 3600e3).map(a => a.member_id));
         found.innerHTML = (data || []).length ? `<ul class="chk-found">${data.map(m => `<li>
-            <span><strong>${esc(m.full_name)}</strong> <span class="muted small">${esc(m.member_code || '')}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span><br>${statusPill(m.status, m.days_left)}</span>
+            <span><strong>${esc(m.full_name)}</strong> <span class="muted small">${esc(m.member_code || '')}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>${rcpt.has(m.member_id) ? ` <span class="pill">${esc(rcpt.get(m.member_id))}</span>` : ''}<br>${statusPill(m.status, m.days_left)}</span>
             ${inToday.has(m.member_id) ? '<span class="muted small">Checked in</span>' : `<button class="btn ${['expired', 'no_plan'].includes(m.status) ? 'btn-ghost' : 'btn-primary'} sm" data-chk-in="${m.member_id}" data-bad="${['expired', 'no_plan'].includes(m.status) ? 1 : ''}">Check in</button>`}
           </li>`).join('')}</ul>` : '<p class="muted small">No member found.</p>';
         found.querySelectorAll('[data-chk-in]').forEach(b => b.addEventListener('click', async e => {
