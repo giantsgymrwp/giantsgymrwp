@@ -83,7 +83,9 @@ function lockDraw() {
   });
   const grid = $('lk-grid');
   if (!LOCK.list.length) {
-    grid.innerHTML = `<div class="empty">${isBossRole(ME.role) ? 'No lockers yet. Use <b>＋ Add lockers</b> to add them, for example 1 to 40 for Gents with the monthly fee.' : 'No lockers yet. Ask the administrator to add them.'}</div>`;
+    grid.innerHTML = `<div class="empty">${isBossRole(ME.role) ? 'No lockers yet. Use <b>＋ Add lockers</b> to add them, for example 1 to 40 for Gents with the monthly fee.'
+      : lockDesk() ? `No lockers in the <b>${SECTION_LABEL[ME.section]}</b> section yet. The administrator adds them in Lockers → <b>＋ Add lockers</b>, choosing <b>${SECTION_LABEL[ME.section]}</b> or <b>Both sections</b>.`
+      : 'No lockers yet. Ask the administrator to add them.'}</div>`;
     return;
   }
   const groups = {};
