@@ -2266,6 +2266,8 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
 .lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .55rem; margin-bottom: 1rem; }
 .lk-free { --lk-c: var(--border); --lk-bg: transparent; }
 .lk-used { --lk-c: #ffe600; --lk-bg: rgba(255, 230, 0, .14); }
+.lk-staff { --lk-c: #4da3ff; --lk-bg: rgba(77, 163, 255, .14); }
+.lk-for { margin-bottom: .2rem; }
 .lk-soon { --lk-c: #ff9f2e; --lk-bg: rgba(255, 159, 46, .14); }
 .lk-due { --lk-c: #ff4d4f; --lk-bg: rgba(255, 77, 79, .14); }
 .lk-out { --lk-c: #6b6b73; --lk-bg: repeating-linear-gradient(-45deg, rgba(128, 128, 128, .12) 0 6px, transparent 6px 12px); }

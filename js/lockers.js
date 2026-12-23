@@ -3,13 +3,15 @@
 
 const LOCK = { sec: '', filter: 'all', q: '', list: [], uses: [], ok: true };
 const LOCK_SETUP = '<div class="hint">Lockers need <b>070_lockers.sql</b> run in Supabase (SQL Editor). Then reload the app.</div>';
-const LOCK_ST = { free: ['Free', 'lk-free'], used: ['In use', 'lk-used'], soon: ['Fee due soon', 'lk-soon'], due: ['Fee overdue', 'lk-due'], out: ['Out of order', 'lk-out'] };
+const LOCK_ST = { free: ['Free', 'lk-free'], used: ['In use', 'lk-used'], staff: ['Staff', 'lk-staff'], soon: ['Fee due soon', 'lk-soon'], due: ['Fee overdue', 'lk-due'], out: ['Out of order', 'lk-out'] };
 const lockDesk = () => ME.role === 'front_desk' && ME.section;
 const lockUse = l => LOCK.uses.find(u => u.locker_id === l.id);
+const lockShort = n => { const w = String(n || '').split(' ').filter(Boolean); return /^(dr|mr|mrs|ms|miss)\.?$/i.test(w[0] || '') ? w.slice(0, 2).join(' ') : (w[0] || ''); };
 const lockHolder = u => u ? (u.members?.full_name || u.holder_name || 'Someone') : '';
 function lockState(l) {
   if (l.out_of_order) return 'out';
   const u = lockUse(l); if (!u) return 'free';
+  if (u.staff_id) return 'staff';
   if (!u.paid_until) return Number(l.rent) > 0 ? 'due' : 'used';
   const t = todayISO();
   if (u.paid_until < t) return 'due';
@@ -67,7 +69,7 @@ function lockDraw() {
   const used = inSec.filter(l => lockUse(l)).length;
   $('lk-tiles').innerHTML = `
     <div class="inv-tile"><b>${inSec.length}</b><span>lockers</span></div>
-    <button type="button" class="inv-tile" data-lt="used"><b>${used}</b><span>in use</span></button>
+    <button type="button" class="inv-tile" data-lt="used"><b>${used}</b><span>in use${n('staff') ? ` · ${n('staff')} staff` : ''}</span></button>
     <button type="button" class="inv-tile" data-lt="free"><b>${n('free')}</b><span>free</span></button>
     <button type="button" class="inv-tile ${n('due') ? 'warn' : ''}" data-lt="due"><b>${n('due')}</b><span>fee overdue${n('soon') ? ` · ${n('soon')} due soon` : ''}</span></button>`;
   $('lk-tiles').querySelectorAll('[data-lt]').forEach(b => b.addEventListener('click', () => { LOCK.filter = b.dataset.lt; route(true); }));
@@ -91,8 +93,8 @@ function lockDraw() {
     <div class="lk-grid">${ls.map(l => { const st = lockState(l), u = lockUse(l);
       return `<button type="button" class="lk-tile ${LOCK_ST[st][1]}" data-lk="${l.id}" aria-label="Locker ${esc(l.number)}: ${LOCK_ST[st][0]}${u ? ', ' + esc(lockHolder(u)) : ''}">
         <b>${esc(l.number)}</b>
-        <span class="lk-who">${u ? esc(lockHolder(u).split(' ')[0]) : st === 'out' ? 'Out of order' : money(l.rent) + '/mo'}</span>
-        ${u ? `<span class="lk-till">${u.paid_until ? (st === 'due' ? 'Due since ' : 'Till ') + fmtDay(u.paid_until) : Number(l.rent) > 0 ? 'Fee not paid' : 'Free locker'}</span>` : ''}
+        <span class="lk-who">${u ? esc(lockShort(lockHolder(u))) : st === 'out' ? 'Out of order' : money(l.rent) + '/mo'}</span>
+        ${u?.staff_id ? '<span class="lk-till">Staff</span>' : u ? `<span class="lk-till">${u.paid_until ? (st === 'due' ? 'Due since ' : 'Till ') + fmtDay(u.paid_until) : Number(l.rent) > 0 ? 'Fee not paid' : 'Free locker'}</span>` : ''}
       </button>`; }).join('')}</div>`).join('') : '<p class="empty">No locker matches.</p>';
   grid.querySelectorAll('[data-lk]').forEach(b => b.addEventListener('click', () => lockSheet(LOCK.list.find(l => l.id === b.dataset.lk))));
 }
@@ -109,14 +111,14 @@ function lockSheet(l) {
       <div class="lk-sheet-top"><span class="lk-tile ${LOCK_ST[st][1]} big"><b>${esc(l.number)}</b></span>
         <div><span class="pill">${LOCK_ST[st][0]}</span><br><span class="muted small">${l.section ? SECTION_LABEL[l.section] : 'Both sections'} · fee ${money(l.rent)} a month${l.note ? ' · ' + esc(l.note) : ''}</span></div></div>
       ${u ? `<dl class="facts">
-        <div><dt>Given to</dt><dd>${u.members ? `<button type="button" class="link-btn" id="lk-mem">${esc(u.members.full_name)}</button> <span class="muted small">${esc(u.members.member_code || '')}</span>` : esc(u.holder_name || '—')}</dd></div>
+        <div><dt>Given to</dt><dd>${u.staff_id ? `${esc(u.holder_name || 'Staff')} <span class="pill">Staff</span>` : u.members ? `<button type="button" class="link-btn" id="lk-mem">${esc(u.members.full_name)}</button> <span class="muted small">${esc(u.members.member_code || '')}</span>` : esc(u.holder_name || '—')}</dd></div>
         <div><dt>Since</dt><dd>${fmtDay(u.start_date)}</dd></div>
-        <div><dt>Fee paid till</dt><dd class="${st === 'due' ? 'due' : ''}">${u.paid_until ? fmtDay(u.paid_until) : Number(l.rent) > 0 ? 'Not paid' : 'Free locker'}</dd></div>
+        <div><dt>Fee paid till</dt><dd class="${st === 'due' ? 'due' : ''}">${u.staff_id ? 'Staff locker · no fee' : u.paid_until ? fmtDay(u.paid_until) : Number(l.rent) > 0 ? 'Not paid' : 'Free locker'}</dd></div>
         ${Number(u.deposit) ? `<div><dt>Key deposit</dt><dd>${money(u.deposit)}</dd></div>` : ''}
         ${u.note ? `<div class="full"><dt>Note</dt><dd>${esc(u.note)}</dd></div>` : ''}
       </dl>` : ''}
       <div class="btn-row wrap">
-        ${u ? `<button class="btn btn-primary" id="lk-renew">Take fee</button><button class="btn btn-ghost" id="lk-move">Move to another locker</button><button class="btn btn-ghost danger" id="lk-free">Key back: free locker</button>`
+        ${u ? `${u.staff_id ? '' : '<button class="btn btn-primary" id="lk-renew">Take fee</button>'}<button class="btn btn-ghost" id="lk-move">Move to another locker</button><button class="btn btn-ghost danger" id="lk-free">Key back: free locker</button>`
             : st === 'out' ? '' : '<button class="btn btn-primary" id="lk-give">Give this locker</button>'}
         ${boss ? '<button class="btn btn-ghost" id="lk-edit">Edit locker</button>' : ''}
       </div>
@@ -167,9 +169,13 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
     <form id="lk-form" class="form" novalidate autocomplete="off">
       ${locker ? '' : `<label>Locker<select name="locker">${free.map(l => `<option value="${l.id}">${esc(l.number)}${l.section ? '' : ' (both)'} · ${money(l.rent)}/month</option>`).join('')}</select></label>`}
       ${member ? `<p class="muted small" style="margin:0">For <b>${esc(member.full_name)}</b> ${esc(member.member_code || '')}</p>` : `
-      <label>Member
+      <div class="seg lk-for" role="radiogroup" aria-label="Give to"><button type="button" data-for="member" aria-selected="true">Member</button><button type="button" data-for="staff" aria-selected="false">Staff</button></div>
+      <label class="lk-staff-pick" hidden>Staff member<select name="staff"><option value="">Loading…</option></select></label>
+      <label class="lk-mem-pick">Member
         <span class="shop-buyer"><input name="who" id="lk-who" maxlength="80" placeholder="Type a member’s name or no."><span id="lk-mem-pill"></span></span>
         <span class="shop-buyer-list" id="lk-mlist"></span></label>`}
+      <p class="muted small lk-staff-note" hidden>Staff lockers are free: no fee and no receipt.</p>
+      <div class="lk-fee-part">
       ${lockMonthsHTML(1)}
       <div class="grid2">
         <label>Fee <span class="muted small">(Rs)</span><input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
@@ -178,6 +184,7 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
       <p class="small lk-fee-note shop-price-note" hidden></p>
       ${lockMethodsHTML()}
       ${recvByHTML()}
+      </div>
       <label>Note <span class="muted small">(optional)</span><input name="note" maxlength="200"></label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="lk-save">Give locker &amp; get receipt</button></div>
     </form>` });
@@ -185,7 +192,22 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
   const cur = () => locker || LOCK.list.find(l => l.id === f.locker.value);
   const upd = lockFeeWire(f, () => Number(cur()?.rent || 0));
   f.locker?.addEventListener('change', () => { delete f.amount.dataset.touched; upd(); });
+  let forStaff = false;
   if (!member) {
+    body.querySelectorAll('[data-for]').forEach(bt => bt.addEventListener('click', async () => {
+      forStaff = bt.dataset.for === 'staff';
+      body.querySelectorAll('[data-for]').forEach(x => x.setAttribute('aria-selected', String(x === bt)));
+      body.querySelector('.lk-staff-pick').hidden = !forStaff; body.querySelector('.lk-mem-pick').hidden = forStaff;
+      body.querySelector('.lk-fee-part').hidden = forStaff; body.querySelector('.lk-staff-note').hidden = !forStaff;
+      $('lk-save').textContent = forStaff ? 'Give locker' : 'Give locker & get receipt';
+      if (forStaff && f.staff.options[0]?.value === '') {
+        const { data, error } = await sb.rpc('locker_staff_list');
+        if (error) { f.staff.innerHTML = '<option value="">Run 071_locker_staff.sql in Supabase</option>'; return; }
+        const has = new Set(LOCK.uses.filter(u => u.staff_id).map(u => u.staff_id));
+        f.staff.innerHTML = '<option value="">Choose…</option>' + (data || []).map(x => `<option value="${x.id}">${esc(x.full_name)}${x.id === ME.user.id ? ' (me)' : ''} · ${esc(ROLE_LABELS[x.role] || x.role)}${has.has(x.id) ? ' · has a locker' : ''}</option>`).join('');
+        if ((data || []).some(x => x.id === ME.user.id) && !has.has(ME.user.id) && isBossRole(ME.role)) f.staff.value = ME.user.id;
+      }
+    }));
     const mbox = $('lk-mlist'), pill = () => { $('lk-mem-pill').innerHTML = mem ? `<span class="pill">${esc(mem.member_code || 'Member')}</span>` : ''; };
     $('lk-who').addEventListener('input', debounce(async e => {
       mem = null; pill();
@@ -201,6 +223,15 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const l = cur(); if (!l) return toast('Choose a locker', 'bad');
+    if (forStaff) {
+      if (!f.staff.value) return toast('Choose the staff member', 'bad');
+      return busy($('lk-save'), 'Saving…', async () => {
+        const { error } = await sb.rpc('locker_assign', { p_locker: l.id, p_staff: f.staff.value, p_note: f.note.value.trim() || null });
+        if (error) return toast(isSetupErr(error) || /p_staff/.test(error.message || '') ? 'Run 071_locker_staff.sql in Supabase first' : errText(error), 'bad');
+        toast(`Locker ${l.number} given to ${f.staff.selectedOptions[0].text.split(' · ')[0].replace(' (me)', '')}`, 'good');
+        closeModal(); await lockLoad(); lockRefresh();
+      });
+    }
     if (!mem) return toast('Choose the member from the list', 'bad');
     await busy($('lk-save'), 'Saving…', async () => {
       const { data, error } = await sb.rpc('locker_assign', { p_locker: l.id, p_member: mem.id, p_months: Number(f.months.value), p_amount: f.amount.value === '' ? null : Number(f.amount.value),
