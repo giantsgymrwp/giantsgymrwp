@@ -67,6 +67,9 @@ ADDING STAFF AND MEMBERS (no typing on the machine)
    Version 1.9 is gentler on the machine: it only reads fingerprints when there is work to do,
    waits one sync after a new user appears (so it never interrupts someone registering fingers),
    and unlocks the machine if an earlier sync was cut off while it showed "Working".
+   Version 2.0 keeps a copy of the fingerprints before it removes anyone from the machine, so they
+   go back by themselves if that person returns (no new scan). With update 069 in the app, new members
+   whose plan is not entered yet, or starts later, are no longer switched off.
 Machine admins made on the machine itself are not removed or switched off by the program.
 To manage users on the machine yourself instead, set send_staff_to_machine = no in settings.ini.
 

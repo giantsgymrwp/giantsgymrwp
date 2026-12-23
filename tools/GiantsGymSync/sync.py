@@ -13,7 +13,7 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
 """
 import base64, configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '1.9'
+VERSION = '2.0'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -176,6 +176,19 @@ def apply_roster(conn, roster, switch_off=True):
                         changes['made_user'].append('%s (%s)' % (name, uid_s))
                     else:
                         changes['switched_on' if on else 'switched_off'].append('%s (%s)' % (name, uid_s))
+        gone = [by_id[i] for i in remove if i in by_id and is_plain(by_id[i])]
+        if gone:
+            # keep a copy of their fingerprints on this laptop first, so they can go back if the person returns
+            try:
+                bak, uids = load_fp_backup(), {u.uid: str(u.user_id).strip() for u in gone}
+                for f in conn.get_templates() or []:
+                    if f.uid in uids:
+                        bak.setdefault(uids[f.uid], [])
+                        if not any(x['fid'] == f.fid for x in bak[uids[f.uid]]):
+                            bak[uids[f.uid]].append({'fid': f.fid, 'valid': f.valid, 't': base64.b64encode(f.template).decode('ascii')})
+                save_fp_backup(bak)
+            except Exception as e:
+                log.info('Could not keep a copy of the fingerprints before removing: %s', e)
         for uid_s in remove:
             u = by_id.get(uid_s)
             if u is not None and is_plain(u):
