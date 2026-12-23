@@ -44,7 +44,7 @@ VIEWS.lockers = {
       <div class="lk-page">
         <div class="inv-head">
           <p class="muted">Tap a locker to give it to a member, take the monthly fee or get the key back. Fees show in Payments with a receipt.</p>
-          <div class="btn-row">${boss ? '<button class="btn btn-ghost" id="lk-add">＋ Add lockers</button>' : ''}</div>
+          <div class="btn-row">${boss ? `${LOCK.list.length ? '<button class="btn btn-ghost" id="lk-manage">Manage lockers</button>' : ''}<button class="btn btn-primary" id="lk-add">＋ Add lockers</button>` : ''}</div>
         </div>
         <div class="inv-tiles lk-tiles" id="lk-tiles"></div>
         <div class="lk-bar">
@@ -55,7 +55,8 @@ VIEWS.lockers = {
           ${LOCK.filter !== 'all' ? '<button type="button" class="link-btn" data-lf="all">Show all</button>' : ''}</div>
         <div id="lk-grid"></div>
       </div>`;
-    $('lk-add')?.addEventListener('click', lockAddRange);
+    $('lk-add')?.addEventListener('click', () => lockAddRange());
+    $('lk-manage')?.addEventListener('click', lockManage);
     el.querySelectorAll('[data-lsec]').forEach(b => b.addEventListener('click', () => { LOCK.sec = b.dataset.lsec; route(true); }));
     el.querySelectorAll('[data-lf]').forEach(b => b.addEventListener('click', () => { LOCK.filter = LOCK.filter === b.dataset.lf ? 'all' : b.dataset.lf; route(true); }));
     $('lk-q').addEventListener('input', debounce(e => { LOCK.q = e.target.value.trim(); lockDraw(); }, 150));
@@ -83,6 +84,19 @@ function lockDraw() {
   });
   const grid = $('lk-grid');
   if (!LOCK.list.length) {
+    if (isBossRole(ME.role)) {
+      grid.innerHTML = `<div class="lk-start">
+        <h3>Add your lockers</h3>
+        <p class="muted">Add them once with their numbers and monthly fee. Then tap a locker to give it to a member or staff.</p>
+        <div class="lk-presets">
+          <button type="button" class="lk-preset" data-preset="both"><b>1 to 24 · shared</b><span>One set of lockers used by gents and ladies</span></button>
+          <button type="button" class="lk-preset" data-preset="split"><b>Gents and Ladies separately</b><span>e.g. G1 to G12 and L1 to L12</span></button>
+        </div>
+        <button type="button" class="link-btn" data-preset="custom">Other numbers…</button>
+      </div>`;
+      grid.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => lockAddRange(b.dataset.preset)));
+      return;
+    }
     grid.innerHTML = `<div class="empty">${isBossRole(ME.role) ? 'No lockers yet. Use <b>＋ Add lockers</b> to add them, for example 1 to 40 for Gents with the monthly fee.'
       : lockDesk() ? `No lockers in the <b>${SECTION_LABEL[ME.section]}</b> section yet. The administrator adds them in Lockers → <b>＋ Add lockers</b>, choosing <b>${SECTION_LABEL[ME.section]}</b> or <b>Both sections</b>.`
       : 'No lockers yet. Ask the administrator to add them.'}</div>`;
@@ -318,26 +332,101 @@ function lockMove(u, l) {
 function lockSecSelect(v) {
   return `<select name="section"><option value="gents" ${v === 'gents' ? 'selected' : ''}>Gents</option><option value="ladies" ${v === 'ladies' ? 'selected' : ''}>Ladies</option><option value="" ${!v ? 'selected' : ''}>Both sections</option></select>`;
 }
-function lockAddRange() {
+function lockAddRange(preset = 'custom') {
+  const split = preset === 'split';
   const body = openModal({ title: 'Add lockers', body: `
     <form id="lk-aform" class="form" novalidate>
-      <p class="muted small" style="margin:0">Adds numbered lockers in one go, e.g. 1 to 40. Numbers already there are skipped.</p>
-      <div class="grid2"><label>From<input name="from" type="number" min="0" step="1" value="1" required></label><label>To<input name="to" type="number" min="0" step="1" value="20" required></label></div>
-      <div class="grid2"><label>Section${lockSecSelect(LOCK.sec || 'gents')}</label><label>Letters before the number <span class="muted small">(optional)</span><input name="prefix" maxlength="4" placeholder="e.g. G → G1, G2"></label></div>
-      <label>Monthly fee <span class="muted small">(Rs)</span><input name="rent" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <p class="muted small" style="margin:0">Adds numbered lockers in one go. Numbers already there are skipped. You can change any locker later in <b>Manage lockers</b>.</p>
+      <fieldset class="lk-set"><legend>${split ? 'Gents lockers' : 'Lockers'}</legend>
+        <div class="grid2"><label>From<input name="from" type="number" min="0" step="1" value="1" required></label><label>To<input name="to" type="number" min="0" step="1" value="${split ? 12 : 24}" required></label></div>
+        <div class="grid2"><label>Section${lockSecSelect(split ? 'gents' : '')}</label><label>Letters before the number <span class="muted small">(optional)</span><input name="prefix" maxlength="4" value="${split ? 'G' : ''}" placeholder="e.g. G → G1, G2"></label></div>
+      </fieldset>
+      ${split ? `<fieldset class="lk-set"><legend>Ladies lockers</legend>
+        <div class="grid2"><label>From<input name="from2" type="number" min="0" step="1" value="1"></label><label>To<input name="to2" type="number" min="0" step="1" value="12"></label></div>
+        <label>Letters before the number<input name="prefix2" maxlength="4" value="L"></label>
+      </fieldset>` : ''}
+      <label>Monthly fee <span class="muted small">(Rs, the same for all; change single lockers later)</span><input name="rent" type="number" min="0" step="1" inputmode="numeric" required></label>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="lk-asave">Add lockers</button></div>
     </form>` });
   const f = body.querySelector('#lk-aform');
+  f.rent.focus();
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (f.rent.value === '') return toast('Enter the monthly fee', 'bad');
     await busy($('lk-asave'), 'Adding…', async () => {
-      const { data, error } = await sb.rpc('locker_add_range', { p_from: Number(f.from.value), p_to: Number(f.to.value), p_section: f.section.value || null, p_rent: Number(f.rent.value), p_prefix: f.prefix.value.trim() });
-      if (error) return toast(isSetupErr(error) ? 'Run 070_lockers.sql in Supabase first' : errText(error), 'bad');
-      toast(data ? `${data} locker${data === 1 ? '' : 's'} added` : 'Those lockers are already there', data ? 'good' : '');
+      const runs = [{ from: f.from.value, to: f.to.value, sec: f.section.value || null, pre: f.prefix.value.trim() }];
+      if (split && f.to2.value !== '') runs.push({ from: f.from2.value, to: f.to2.value, sec: 'ladies', pre: f.prefix2.value.trim() });
+      let n = 0;
+      for (const r of runs) {
+        const { data, error } = await sb.rpc('locker_add_range', { p_from: Number(r.from), p_to: Number(r.to), p_section: r.sec, p_rent: Number(f.rent.value), p_prefix: r.pre });
+        if (error) return toast(isSetupErr(error) ? 'Run 070_lockers.sql in Supabase first' : errText(error), 'bad');
+        n += data || 0;
+      }
+      toast(n ? `${n} locker${n === 1 ? '' : 's'} added` : 'Those lockers are already there', n ? 'good' : '');
       closeModal(); route(true);
     });
   });
+}
+
+/* ---------- Manage: change many lockers at once ---------- */
+function lockManage() {
+  const rows = LOCK.list.slice().sort(lockSort);
+  const body = openModal({ title: 'Manage lockers', wide: true, body: `
+    <div class="lk-man">
+      <div class="lk-man-all">
+        <span class="muted small">For the ticked lockers:</span>
+        <label>Section<select id="lkm-sec"><option value="-">No change</option><option value="">Both sections</option><option value="gents">Gents</option><option value="ladies">Ladies</option></select></label>
+        <label>Monthly fee<input id="lkm-fee" type="number" min="0" step="1" placeholder="No change"></label>
+        <button type="button" class="btn btn-ghost sm" id="lkm-apply">Apply</button>
+        <button type="button" class="btn btn-ghost sm danger" id="lkm-del">Remove ticked</button>
+      </div>
+      <div class="table-wrap"><table class="table lk-man-t">
+        <thead><tr><th><input type="checkbox" id="lkm-allck" aria-label="Tick all"></th><th>Number</th><th>Section</th><th class="num">Fee / month</th><th>Out of order</th><th>Now</th></tr></thead>
+        <tbody>${rows.map(l => { const u = lockUse(l); return `<tr data-id="${l.id}">
+          <td><input type="checkbox" class="lkm-ck" aria-label="Tick locker ${esc(l.number)}"></td>
+          <td><input class="lkm-num" maxlength="12" value="${esc(l.number)}" aria-label="Number"></td>
+          <td><select class="lkm-sec" aria-label="Section"><option value="" ${!l.section ? 'selected' : ''}>Both</option><option value="gents" ${l.section === 'gents' ? 'selected' : ''}>Gents</option><option value="ladies" ${l.section === 'ladies' ? 'selected' : ''}>Ladies</option></select></td>
+          <td class="num"><input class="lkm-fee" type="number" min="0" step="1" value="${Number(l.rent)}" aria-label="Monthly fee"></td>
+          <td><input type="checkbox" class="lkm-out" ${l.out_of_order ? 'checked' : ''} aria-label="Out of order"></td>
+          <td class="small ${u ? '' : 'muted'}">${u ? esc(lockHolder(u)) : 'Free'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="lkm-more">＋ Add more</button><button type="button" class="btn btn-ghost" data-close>Close</button><button type="button" class="btn btn-primary" id="lkm-save">Save changes</button></div>
+    </div>` });
+  const ticked = () => [...body.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('.lkm-ck').checked);
+  body.querySelector('#lkm-allck').addEventListener('change', e => body.querySelectorAll('.lkm-ck').forEach(c => { c.checked = e.target.checked; }));
+  body.querySelector('#lkm-apply').addEventListener('click', () => {
+    const tr = ticked(); if (!tr.length) return toast('Tick the lockers first', 'bad');
+    const sec = body.querySelector('#lkm-sec').value, fee = body.querySelector('#lkm-fee').value;
+    tr.forEach(r => { if (sec !== '-') r.querySelector('.lkm-sec').value = sec; if (fee !== '') r.querySelector('.lkm-fee').value = fee; r.classList.add('changed'); });
+    toast(`Changed ${tr.length} locker${tr.length === 1 ? '' : 's'}. Tap Save changes.`);
+  });
+  body.querySelectorAll('tbody input, tbody select').forEach(i => i.addEventListener('change', () => i.closest('tr').classList.add('changed')));
+  body.querySelector('#lkm-more').addEventListener('click', () => lockAddRange());
+  body.querySelector('#lkm-del').addEventListener('click', async e => {
+    const tr = ticked(); if (!tr.length) return toast('Tick the lockers to remove', 'bad');
+    const busyOnes = tr.filter(r => lockUse(LOCK.list.find(l => l.id === r.dataset.id)));
+    if (busyOnes.length) return toast(`${busyOnes.length} of them ${busyOnes.length === 1 ? 'is' : 'are'} in use. Free ${busyOnes.length === 1 ? 'it' : 'them'} first (key back).`, 'bad');
+    if (!confirmInline(e.currentTarget, `Remove ${tr.length}?`)) return;
+    await busy(e.currentTarget, 'Removing…', async () => {
+      for (const r of tr) {
+        const l = LOCK.list.find(x => x.id === r.dataset.id);
+        const { error } = await sb.rpc('locker_save', { p_id: l.id, p_number: l.number, p_section: l.section, p_rent: Number(l.rent), p_note: l.note, p_out: l.out_of_order, p_active: false });
+        if (error) return toast(`${l.number}: ${errText(error)}`, 'bad');
+      }
+      toast(`${tr.length} locker${tr.length === 1 ? '' : 's'} removed`, 'good'); closeModal(); route(true);
+    });
+  });
+  body.querySelector('#lkm-save').addEventListener('click', e => busy(e.currentTarget, 'Saving…', async () => {
+    const ch = [...body.querySelectorAll('tbody tr.changed')];
+    if (!ch.length) return toast('Nothing changed');
+    for (const r of ch) {
+      const l = LOCK.list.find(x => x.id === r.dataset.id), num = r.querySelector('.lkm-num').value.trim();
+      if (!num) return toast('A locker number is empty', 'bad');
+      const { error } = await sb.rpc('locker_save', { p_id: l.id, p_number: num, p_section: r.querySelector('.lkm-sec').value || null,
+        p_rent: Number(r.querySelector('.lkm-fee').value || 0), p_note: l.note, p_out: r.querySelector('.lkm-out').checked, p_active: true });
+      if (error) return toast(`${l.number}: ${errText(error)}`, 'bad');
+    }
+    toast(`${ch.length} locker${ch.length === 1 ? '' : 's'} saved`, 'good'); closeModal(); route(true);
+  }));
 }
 function lockEdit(l) {
   const inUse = !!lockUse(l);
