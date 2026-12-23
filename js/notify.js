@@ -222,12 +222,13 @@ const NOTIF_KINDS = {
   name_fixed:       ['Member name corrected', 'A receptionist or the manager corrects a member’s name (shows the old and new name)'],
   discount_other:   ['Other discount given', 'A receptionist gives a discount other than Rs 100, 200 or 300 (on a registration or renewal)'],
   shop_price:       ['Shop price changed', 'A receptionist sells a shop item for a different price than the list'],
+  locker_price:     ['Locker fee changed', 'A receptionist takes a different locker fee than the monthly fee'],
   shop_low:         ['Shop item running low', 'A shop item goes down to its “warn when it’s down to” number'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 

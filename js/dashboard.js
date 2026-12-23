@@ -9,6 +9,7 @@ const NAV = [
   { id: 'fees',       label: 'Fees Due',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'requests',   label: 'Requests', roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'shop',       label: 'Shop',          roles: ['owner', 'manager', 'front_desk'], ready: true },
+  { id: 'lockers',    label: 'Lockers',       roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'inventory',  label: 'Inventory',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'tasks',      label: 'Tasks',         roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'mywork',     label: 'My work',       roles: ['front_desk', 'trainer'], ready: true },
@@ -34,6 +35,7 @@ const NAV_ICON = {
   payments: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
   whatsapp: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5Z"/>',
   attendance: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  lockers: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M12 2.5v19M8 8h1M15 8h1M8 12v2M16 12v2"/>',
   shop: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
   inventory: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
@@ -49,7 +51,7 @@ const NAV_ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
-  ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'whatsapp', 'attendance']],
+  ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
