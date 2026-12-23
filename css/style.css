@@ -1073,7 +1073,7 @@ html[data-theme="light"] .toast { background: #1d1d20; color: #f4f4f5; border-co
 .mem-actions .btn { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap; padding: .6rem 1.1rem; border-radius: 12px; }
 .mem-actions .daypass-btn { padding: .6rem 1.2rem; }
 .show-sm { display: none; }
-@media (max-width: 1100px) { .mem-top { flex-wrap: wrap; } .mem-actions { width: 100%; justify-content: flex-start; } }
+@media (max-width: 1366px) { .mem-top { flex-wrap: wrap; } .mem-actions { width: 100%; justify-content: flex-start; } }
 @media (max-width: 600px) {
   .mem-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
   .mem-actions .daypass-btn { grid-column: 1 / -1; font-size: 1.05rem; min-height: 52px; }
@@ -2349,5 +2349,5 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 /* My workout (076) */
 .mw-bar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
 .mw-bar p { margin: 0; max-width: 46rem; }
-.mw-frame { display: block; width: 100%; max-width: 520px; height: calc(100vh - 210px); min-height: 560px; margin: 0 auto; border: 1px solid var(--border); border-radius: 24px; background: #000; }
-@media (max-width: 760px) { .mw-frame { max-width: none; height: calc(100vh - 170px); border-radius: 16px; } }
+.mw-frame { display: block; width: 100%; max-width: 520px; height: calc(100vh - 210px); min-height: 480px; margin: 0; border: 1px solid var(--border); border-radius: 24px; background: #000; }
+@media (max-width: 760px) { .mw-frame { max-width: none; border-radius: 16px; } }

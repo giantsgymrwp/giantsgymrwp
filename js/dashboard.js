@@ -637,5 +637,8 @@ VIEWS.myworkout = {
       setTimeout(() => templatePicker(m), 400);
     });
     $('mw-full').addEventListener('click', () => window.open('member.html?self=1#training', '_blank'));
+    // fit the frame to the screen so there's one scroll (inside the frame), on phones, tablets and computers
+    const fit = () => { const f = $('mw-frame'); if (!f) return removeEventListener('resize', fit); f.style.height = Math.max(480, innerHeight - f.getBoundingClientRect().top - 12) + 'px'; };
+    fit(); addEventListener('resize', fit); setTimeout(fit, 300);
   },
 };
