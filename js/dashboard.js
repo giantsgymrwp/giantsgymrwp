@@ -606,6 +606,7 @@ function openPublicPage(kind = 'public') {
 /* ---------- My workout (076): the administrator's own plan, log, food diary and progress ---------- */
 VIEWS.myworkout = {
   title: 'My workout',
+  tab: 'training',
   async render(el) {
     el.innerHTML = '<div class="charging"><span></span></div>';
     const { data, error } = await sb.rpc('my_workout_profile');
@@ -618,27 +619,33 @@ VIEWS.myworkout = {
     }
     SELF_IDS.add(data.member_id);
     const plan = await sb.from('workout_plans').select('id, name, status').eq('member_id', data.member_id).neq('status', 'archived').order('updated_at', { ascending: false }).limit(1);
-    const p = (plan.data || [])[0];
+    const p = (plan.data || [])[0], V = VIEWS.myworkout;
+    const tabs = [['training', 'Training'], ['food', 'Food'], ['progress', 'Progress']];
     el.innerHTML = `
       <div class="mw-bar">
-        <p class="muted">Your own plan, workout log, food diary and progress. Private: no other staff member sees it, and it never counts in the gym’s totals.</p>
+        <div class="seg" role="tablist" aria-label="My workout" id="mw-tabs">${tabs.map(([k, l]) => `<button data-mw="${k}" aria-selected="${V.tab === k}">${l}</button>`).join('')}</div>
         <div class="btn-row">
           ${p ? `<span class="muted small">Plan: <b>${esc(p.name)}</b> · ${WK_STATUS?.[p.status]?.[0] || p.status}</span><button class="btn btn-ghost sm" id="mw-plan">${p.status === 'approved' ? 'Change my plan' : 'Finish my plan'}</button>`
               : '<button class="btn btn-primary sm" id="mw-plan">Make my plan</button>'}
-          <button class="btn btn-ghost sm" id="mw-full" title="Open full screen">Full screen</button>
         </div>
       </div>
       ${p && p.status !== 'approved' ? '<div class="hint small">Your plan shows here once you approve it: open it and tap <b>Approve</b>.</div>' : ''}
-      <iframe class="mw-frame" id="mw-frame" title="My workout" src="member.html?self=1#training"></iframe>`;
+      <iframe class="mw-frame" id="mw-frame" title="My workout" src="member.html?self=1#${V.tab}"></iframe>
+      <p class="muted small mw-note">Only you can see this. It never counts in the gym’s totals.</p>`;
+    const frame = $('mw-frame');
+    const mark = t => { V.tab = t; el.querySelectorAll('[data-mw]').forEach(b => b.setAttribute('aria-selected', b.dataset.mw === t)); };
+    el.querySelectorAll('[data-mw]').forEach(b => b.addEventListener('click', () => { mark(b.dataset.mw); frame.contentWindow?.postMessage({ mw: 'tab', tab: b.dataset.mw }, '*'); }));
+    if (!V.listening) { V.listening = true; addEventListener('message', e => { if (e.source === $('mw-frame')?.contentWindow && e.data?.mw === 'at' && currentView === 'myworkout') mark(e.data.tab); }); }
+    if (!V.themeHook) { V.themeHook = true; $('theme-btn')?.addEventListener('click', () => setTimeout(() => $('mw-frame')?.contentWindow?.postMessage({ mw: 'theme' }, '*'), 0)); }
     $('mw-plan').addEventListener('click', async () => {
       if (p) return openPlan(p.id);
       const { data: m } = await sb.from('members').select('*').eq('id', data.member_id).single();
       location.hash = '#workouts';
       setTimeout(() => templatePicker(m), 400);
     });
-    $('mw-full').addEventListener('click', () => window.open('member.html?self=1#training', '_blank'));
-    // fit the frame to the screen so there's one scroll (inside the frame), on phones, tablets and computers
-    const fit = () => { const f = $('mw-frame'); if (!f) return removeEventListener('resize', fit); f.style.height = Math.max(480, innerHeight - f.getBoundingClientRect().top - 12) + 'px'; };
+    // fit the frame to the screen so there's one scroll (inside it), on phones, tablets and computers
+    const fit = () => { const f = $('mw-frame'); if (!f) return removeEventListener('resize', fit); f.style.height = Math.max(460, innerHeight - f.getBoundingClientRect().top - 34) + 'px'; };
     fit(); addEventListener('resize', fit); setTimeout(fit, 300);
   },
 };
+

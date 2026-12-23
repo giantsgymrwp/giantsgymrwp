@@ -26,7 +26,20 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
 // ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
 // so never sign out from here, and only the training, food and progress tabs.
 const SELF = new URLSearchParams(location.search).has('self');
-if (SELF) { TABS.splice(0, TABS.length, ...TABS.filter(t => ['training', 'food', 'progress'].includes(t[0]))); document.documentElement.classList.add('mb-self'); try { sessionStorage.setItem('gg-splash', '1'); } catch (_) {} }
+if (SELF) {
+  TABS.splice(0, TABS.length, ...TABS.filter(t => ['training', 'food', 'progress'].includes(t[0])));
+  document.documentElement.classList.add('mb-self');
+  try { sessionStorage.setItem('gg-splash', '1'); } catch (_) {}
+  // follows the staff app's light / dark setting, and the staff app's tabs (Training, Food, Progress)
+  const selfTheme = () => { let t = 'dark'; try { t = localStorage.getItem('gg-theme') === 'light' ? 'light' : 'dark'; } catch (_) {}
+    const h = document.documentElement; if (t === 'light') h.dataset.theme = 'light'; else delete h.dataset.theme; h.style.background = 'transparent'; };
+  selfTheme(); addEventListener('storage', e => { if (e.key === 'gg-theme') selfTheme(); });
+  addEventListener('message', e => {
+    if (e.source !== parent || !e.data) return;
+    if (e.data.mw === 'theme') selfTheme();
+    if (e.data.mw === 'tab' && MB.data && TABS.some(t => t[0] === e.data.tab) && MB.tab !== e.data.tab) go(e.data.tab);
+  });
+}
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 
@@ -184,6 +197,7 @@ function greet(D) {
 
 /* ---------------- shell ---------------- */
 function drawTabs() {
+  if (SELF) return;   // My workout: the tabs are in the staff app
   const t = $('mb-tabs'); t.hidden = false;
   if (!t.querySelector('[data-tab]')) {
     t.innerHTML = `<span class="mb-tab-ind" aria-hidden="true"></span>` + TABS.map(([k, l, p]) => `<button data-tab="${k}">${ic(p)}<span>${l}</span></button>`).join('');
@@ -203,11 +217,12 @@ function placeTabInd(glide) {
 function go(tab, focusId) {
   const order = TABS.map(x => x[0]), dir = order.indexOf(tab) >= order.indexOf(MB.tab) ? 1 : -1;
   MB.tab = tab; drawTabs(); draw(dir); window.scrollTo(0, 0);
+  if (SELF) try { parent.postMessage({ mw: 'at', tab }, '*'); } catch (_) {}
   if (focusId) setTimeout(() => { const el = $(focusId); el?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); el?.focus({ preventScroll: true }); }, 250);
 }
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
-  root().innerHTML = `
+  root().innerHTML = SELF ? `<div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>` : `
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${themeBtnHTML()}</header>
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);

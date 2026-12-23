@@ -2347,7 +2347,8 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .lk-period { margin: -.2rem 0 0; }
 
 /* My workout (076) */
-.mw-bar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
-.mw-bar p { margin: 0; max-width: 46rem; }
-.mw-frame { display: block; width: 100%; max-width: 520px; height: calc(100vh - 210px); min-height: 480px; margin: 0; border: 1px solid var(--border); border-radius: 24px; background: #000; }
-@media (max-width: 760px) { .mw-frame { max-width: none; border-radius: 16px; } }
+.mw-bar { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .9rem; }
+.mw-bar .btn-row { align-items: center; }
+.mw-frame { display: block; width: 100%; max-width: 660px; min-height: 460px; margin: 0; border: 0; background: transparent; color-scheme: normal; }
+.mw-note { margin: .4rem 0 0; }
+@media (max-width: 760px) { .mw-bar .seg { width: 100%; } .mw-bar .seg button { flex: 1; } }
