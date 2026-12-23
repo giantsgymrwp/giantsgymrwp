@@ -1,5 +1,16 @@
 // Tasks: administrator / manager give tasks to staff; staff tick them done and can reply
 const TASKS = { filter: 'open', who: '' };
+const TASK_STAGE = { started: ['Started', 'ts-started'], working: ['Working on it', 'ts-working'], waiting: ['Waiting', 'ts-waiting'], help: ['Need help', 'ts-help'] };
+const TASK_UPD_LABEL = { note: '', started: 'Started', working: 'Working on it', waiting: 'Waiting', help: 'Need help', done: 'Done', reopened: 'Reopened' };
+let TASK_UPD_OK = true;
+async function taskUpdates(ids) {
+  if (!ids.length || !TASK_UPD_OK) return {};
+  const { data, error } = await sb.from('task_updates').select('*').in('task_id', ids).order('at');
+  if (error) { if (isSetupErr(error)) TASK_UPD_OK = false; return {}; }
+  const m = {}; (data || []).forEach(u => (m[u.task_id] = m[u.task_id] || []).push(u)); return m;
+}
+const taskWhen = iso => { const d = new Date(iso), t = new Date();
+  return d.toDateString() === t.toDateString() ? d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
 
 async function taskPeople() {
   const { data } = await sb.from('staff').select('id, full_name, role, section, active, phone').eq('active', true).order('full_name');
@@ -27,7 +38,7 @@ VIEWS.tasks = {
             </div>
             <label class="check"><input type="checkbox" name="wa" ${localStorage.getItem('gg-task-wa') === '0' ? '' : 'checked'}> Also send it on WhatsApp</label>
             <div class="btn-row end"><button class="btn btn-primary" id="t-add">Give task</button></div>
-          </form></section>` : `<p class="muted">Tasks the administrator or manager gives you. Tap <b>Mark done</b> when finished; you can add a note back.</p>`}
+          </form></section>` : `<p class="muted">Tasks the administrator or manager gives you. Tap <b>Update</b> to say where it’s at (started, waiting, need help), and <b>Mark done</b> with a closing note when finished.</p>`}
         <section class="task-list-wrap">
           <div class="panel-head">
             <div class="seg" role="tablist" aria-label="Show"><button data-tf="open" aria-selected="${TASKS.filter === 'open'}">To do</button><button data-tf="done" aria-selected="${TASKS.filter === 'done'}">Done</button></div>
@@ -104,7 +115,8 @@ async function drawTasks() {
   const [{ data, error }, names] = await Promise.all([q, staffNames()]);
   if (error) { box.innerHTML = /relation|does not exist|schema cache/i.test(error.message) ? TASK_SETUP : `<p class="error">${esc(errText(error))}</p>`; return; }
   const list = TASKS.filter === 'open' ? data.sort((a, b) => (b.urgent - a.urgent) || a.due_date.localeCompare(b.due_date)) : data;
-  box.innerHTML = list.length ? `<ul class="task-list">${list.map(k => taskRow(k, names)).join('')}</ul>`
+  const ups = await taskUpdates(list.map(k => k.id));
+  box.innerHTML = list.length ? `<ul class="task-list">${list.map(k => taskRow(k, names, ups[k.id])).join('')}</ul>`
     : `<div class="empty-big"><strong>${TASKS.filter === 'open' ? (isBossRole(ME.role) ? 'No open tasks' : 'Nothing to do right now') : 'No finished tasks yet'}</strong></div>`;
   wireTaskButtons(box, () => { drawTasks(); updateTaskBadge(); });
   if ($('task-wa')) {
@@ -120,21 +132,35 @@ async function staffNames() {
   return (STAFF_NAMES = Object.fromEntries((data || []).map(s => [s.id, s.full_name])));
 }
 
-function taskRow(k, names) {
+function taskRow(k, names, ups = []) {
   const t = todayISO(), overdue = k.status === 'open' && k.due_date < t, mine = k.assigned_to === ME.user.id;
-  const boss = isBossRole(ME.role);
+  const boss = isBossRole(ME.role), open = k.status === 'open';
   const due = k.due_date === t ? 'Today' : k.due_date === addDaysISO(t, 1) ? 'Tomorrow' : fmtDay(k.due_date);
-  return `<li class="task ${k.urgent && k.status === 'open' ? 'urgent' : ''} ${k.status}">
+  const who = id => id === ME.user.id ? 'You' : (names[id] || 'Staff').split(' ')[0];
+  const updHTML = u => `<li class="tu ${u.kind}"><span class="tu-who">${esc(who(u.by_staff))}</span>${TASK_UPD_LABEL[u.kind] ? `<span class="tu-k ${TASK_STAGE[u.kind]?.[1] || 'ts-' + u.kind}">${TASK_UPD_LABEL[u.kind]}</span>` : ''}${u.body ? `<span class="tu-b">${esc(u.body)}</span>` : ''}<span class="tu-t">${taskWhen(u.at)}</span></li>`;
+  const canPost = TASK_UPD_OK && open && (mine || boss || k.created_by === ME.user.id);
+  const stage = open && k.stage && TASK_STAGE[k.stage];
+  return `<li class="task ${k.urgent && open ? 'urgent' : ''} ${k.status}" data-task="${k.id}">
     <div class="task-main">
-      <div class="task-title">${k.urgent && k.status === 'open' ? '<span class="pill pill-red">Urgent</span> ' : ''}<strong>${esc(k.title)}</strong></div>
+      <div class="task-title">${k.urgent && open ? '<span class="pill pill-red">Urgent</span> ' : ''}<strong>${esc(k.title)}</strong>${stage ? ` <span class="ts-pill ${stage[1]}">${stage[0]}</span>` : ''}</div>
       ${k.details ? `<p class="task-details">${esc(k.details)}</p>` : ''}
-      <p class="muted small">${boss ? `For <b>${esc(mine ? 'me' : names[k.assigned_to] || 'staff')}</b> · ` : ''}${k.status === 'open' ? `Due <span class="${overdue ? 'due' : ''}">${due}${overdue ? ' (overdue)' : ''}</span>` : `Done ${new Date(k.done_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}${!mine || !boss ? ` · from ${esc(k.created_by === ME.user.id ? 'me' : names[k.created_by] || 'the administrator')}` : ''}</p>
-      ${k.reply ? `<p class="task-reply"><span class="muted small">Reply:</span> ${esc(k.reply)}</p>` : ''}
+      <p class="muted small">${boss ? `For <b>${esc(mine ? 'me' : names[k.assigned_to] || 'staff')}</b> · ` : ''}${open ? `Due <span class="${overdue ? 'due' : ''}">${due}${overdue ? ' (overdue)' : ''}</span>` : `Done ${new Date(k.done_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}${!mine || !boss ? ` · from ${esc(k.created_by === ME.user.id ? 'me' : names[k.created_by] || 'the administrator')}` : ''}</p>
+      ${k.reply && !ups.length ? `<p class="task-reply"><span class="muted small">Reply:</span> ${esc(k.reply)}</p>` : ''}
+      ${ups.length ? `<ul class="tu-list" data-tu-list>${ups.length > 2 ? `<li class="tu-more"><button type="button" class="link-btn" data-tu-all>Show all ${ups.length} updates</button></li>` : ''}${ups.map((u, i) => updHTML(u).replace('<li class="tu', `<li ${i < ups.length - 2 ? 'hidden ' : ''}class="tu`)).join('')}</ul>` : ''}
+      ${canPost ? `<div class="tu-box" hidden>
+        ${mine ? `<div class="tu-stages" role="radiogroup" aria-label="Where is it at">${Object.entries(TASK_STAGE).map(([key, [l, c]]) => `<button type="button" class="tu-stage ${c}" data-stage="${key}" aria-pressed="${k.stage === key}">${l}</button>`).join('')}</div>` : ''}
+        <textarea rows="2" maxlength="1000" placeholder="${mine ? 'What’s the update? e.g. Called him, he’ll renew on Friday' : 'Reply or add an update'}"></textarea>
+        <div class="btn-row end"><button type="button" class="btn btn-ghost sm" data-tu-cancel>Cancel</button><button type="button" class="btn btn-primary sm" data-tu-post>Post update</button></div>
+      </div>` : ''}
+      ${open && TASK_UPD_OK ? `<div class="tu-close" hidden>
+        <textarea rows="2" maxlength="1000" placeholder="Closing note: how did it go? (optional)"></textarea>
+        <div class="btn-row end"><button type="button" class="btn btn-ghost sm" data-close-cancel>Cancel</button><button type="button" class="btn btn-primary sm" data-done-ok="${k.id}">✓ Mark done</button></div>
+      </div>` : ''}
       <div class="task-replybox" hidden><textarea rows="2" placeholder="Add a note (optional), e.g. Called him, he'll renew on Friday">${esc(k.reply || '')}</textarea></div>
     </div>
     <div class="task-actions">
-      ${k.status === 'open' && boss && !mine ? taskWaBtn(k) : ''}
-      ${k.status === 'open' ? `${mine ? `<button class="btn btn-ghost sm" data-note="${k.id}">${k.reply ? 'Edit note' : 'Add note'}</button>` : ''}<button class="btn btn-primary sm" data-done="${k.id}">Mark done</button>`
+      ${open && boss && !mine ? taskWaBtn(k) : ''}
+      ${open ? `${canPost ? `<button class="btn btn-ghost sm" data-tu-open>${mine ? 'Update' : 'Reply'}</button>` : mine ? `<button class="btn btn-ghost sm" data-note="${k.id}">${k.reply ? 'Edit note' : 'Add note'}</button>` : ''}<button class="btn btn-primary sm" data-done="${k.id}">Mark done</button>`
         : `<button class="btn btn-ghost sm" data-reopen="${k.id}">Reopen</button>`}
       ${boss && (ME.role === 'owner' || k.created_by === ME.user.id) ? `<button class="btn btn-ghost sm danger" data-del="${k.id}" aria-label="Delete task">Delete</button>` : ''}
     </div>
@@ -160,13 +186,50 @@ function wireTaskButtons(box, after) {
     if (rb.hidden) { rb.hidden = false; rb.querySelector('textarea').focus(); b.textContent = 'Save note'; return; }
     save(b, b.dataset.note, { reply: rb.querySelector('textarea').value.trim() || null }, 'Note saved');
   }));
+  const post = async (taskId, kind, body) => {
+    const { error } = await sb.from('task_updates').insert({ task_id: taskId, kind, body: body || null, by_staff: ME.user.id });
+    return error;
+  };
+  box.querySelectorAll('[data-tu-all]').forEach(b => b.addEventListener('click', () => {
+    b.closest('[data-tu-list]').querySelectorAll('li[hidden]').forEach(li => { li.hidden = false; }); b.closest('li').remove();
+  }));
+  box.querySelectorAll('[data-tu-open]').forEach(b => b.addEventListener('click', () => {
+    const li = b.closest('.task'), bx = li.querySelector('.tu-box');
+    li.querySelector('.tu-close') && (li.querySelector('.tu-close').hidden = true);
+    bx.hidden = !bx.hidden; if (!bx.hidden) bx.querySelector('textarea').focus();
+  }));
+  box.querySelectorAll('.tu-box').forEach(bx => {
+    let stage = null;
+    bx.querySelectorAll('[data-stage]').forEach(s => s.addEventListener('click', () => {
+      stage = s.getAttribute('aria-pressed') === 'true' && stage === s.dataset.stage ? null : s.dataset.stage;
+      bx.querySelectorAll('[data-stage]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.stage === stage)));
+    }));
+    bx.querySelector('[data-tu-cancel]').addEventListener('click', () => { bx.hidden = true; });
+    bx.querySelector('[data-tu-post]').addEventListener('click', e => busy(e.currentTarget, 'Posting…', async () => {
+      const body = bx.querySelector('textarea').value.trim();
+      if (!body && !stage) return toast('Choose where it’s at or write an update', 'bad');
+      const err = await post(bx.closest('.task').dataset.task, stage || 'note', body);
+      if (err) return toast(isSetupErr(err) ? 'Run 072_task_updates.sql in Supabase first' : errText(err), 'bad');
+      toast('Update posted', 'good'); after();
+    }));
+  });
+  box.querySelectorAll('[data-close-cancel]').forEach(b => b.addEventListener('click', () => { b.closest('.tu-close').hidden = true; }));
+  box.querySelectorAll('[data-done-ok]').forEach(b => b.addEventListener('click', () => busy(b, 'Saving…', async () => {
+    const note = b.closest('.tu-close').querySelector('textarea').value.trim();
+    const { error } = await sb.from('tasks').update({ status: 'done', ...(note ? { reply: note } : {}) }).eq('id', b.dataset.doneOk);
+    if (error) return toast(errText(error), 'bad');
+    await post(b.dataset.doneOk, 'done', note);
+    toast('Task done ✓', 'good'); after();
+  })));
   box.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', () => {
+    const cl = b.closest('.task').querySelector('.tu-close');
+    if (cl) { b.closest('.task').querySelector('.tu-box') && (b.closest('.task').querySelector('.tu-box').hidden = true); cl.hidden = false; cl.querySelector('textarea').focus(); return; }
     const rb = b.closest('.task').querySelector('.task-replybox');
     const upd = { status: 'done' };
     if (rb && !rb.hidden) upd.reply = rb.querySelector('textarea').value.trim() || null;
     save(b, b.dataset.done, upd, 'Task done ✓');
   }));
-  box.querySelectorAll('[data-reopen]').forEach(b => b.addEventListener('click', () => save(b, b.dataset.reopen, { status: 'open' }, 'Task reopened')));
+  box.querySelectorAll('[data-reopen]').forEach(b => b.addEventListener('click', async () => { await save(b, b.dataset.reopen, { status: 'open' }, 'Task reopened'); if (TASK_UPD_OK) post(b.dataset.reopen, 'reopened', null); }));
   box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
     if (!confirmInline(b, 'Tap again')) return;
     await busy(b, '…', async () => {
@@ -196,9 +259,10 @@ async function drawHomeTasks(box) {
   if (error) { box.remove(); return; }
   const list = data.sort((a, b) => (b.urgent - a.urgent) || a.due_date.localeCompare(b.due_date));
   const overdue = list.filter(k => k.due_date < t).length;
+  const ups = await taskUpdates(list.slice(0, 5).map(k => k.id));
   box.innerHTML = `<div class="panel-head"><h2>${boss ? 'Staff tasks' : 'My tasks'}</h2><a class="btn btn-ghost sm" href="#tasks">${boss ? 'Give a task' : 'All tasks'}</a></div>
     ${list.length ? `<p class="muted small">${list.length} open${overdue ? ` · <span class="due">${overdue} overdue</span>` : ''}</p>
-      <ul class="task-list compact">${list.slice(0, 5).map(k => taskRow(k, names)).join('')}</ul>` : `<p class="empty">${boss ? 'No open tasks.' : 'Nothing to do right now.'}</p>`}`;
+      <ul class="task-list compact">${list.slice(0, 5).map(k => taskRow(k, names, ups[k.id])).join('')}</ul>` : `<p class="empty">${boss ? 'No open tasks.' : 'Nothing to do right now.'}</p>`}`;
   wireTaskButtons(box, () => drawHomeTasks(box));
 }
 
@@ -211,6 +275,6 @@ function watchTasks() {
       if (p?.eventType === 'INSERT' && k?.assigned_to === ME.user.id && k.created_by !== ME.user.id) toast(`${k.urgent ? 'Urgent task' : 'New task'}: ${k.title}`, 'good');
       updateTaskBadge();
       if (currentView === 'tasks') drawTasks();
-    }).subscribe();
+    }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'task_updates' }, () => { if (currentView === 'tasks') drawTasks(); }).subscribe();
   } catch (_) {}
 }
