@@ -1,7 +1,12 @@
 // Tasks: administrator / manager give tasks to staff; staff tick them done and can reply
 const TASKS = { filter: 'open', who: '' };
 const TASK_STAGE = { started: ['Started', 'ts-started'], working: ['Working on it', 'ts-working'], waiting: ['Waiting', 'ts-waiting'], help: ['Need help', 'ts-help'] };
-const TASK_UPD_LABEL = { note: '', started: 'Started', working: 'Working on it', waiting: 'Waiting', help: 'Need help', done: 'Done', reopened: 'Reopened' };
+const TASK_UPD_LABEL = { note: '', started: 'Started', working: 'Working on it', waiting: 'Waiting', help: 'Need help', done: 'Done', reopened: 'Reopened', ask: 'Asked for an update' };
+const taskAppUrl = () => new URL('app.html', location.href).href.split('#')[0].split('?')[0] + '#tasks';
+function taskAskText(person, k) {
+  const first = (person?.full_name || '').split(' ')[0];
+  return `Assalam-o-Alaikum${first ? ' ' + first : ''}, any update on this task?\n\n*${k.title}*\n\nPlease tap *Update* on the task in the app: ${taskAppUrl()}`;
+}
 let TASK_UPD_OK = true;
 async function taskUpdates(ids) {
   if (!ids.length || !TASK_UPD_OK) return {};
@@ -136,17 +141,23 @@ function taskRow(k, names, ups = []) {
   const t = todayISO(), overdue = k.status === 'open' && k.due_date < t, mine = k.assigned_to === ME.user.id;
   const boss = isBossRole(ME.role), open = k.status === 'open';
   const due = k.due_date === t ? 'Today' : k.due_date === addDaysISO(t, 1) ? 'Tomorrow' : fmtDay(k.due_date);
-  const who = id => id === ME.user.id ? 'You' : (names[id] || 'Staff').split(' ')[0];
+  const who = id => { if (id === ME.user.id) return 'You'; const w = (names[id] || 'Staff').split(' '); return /^(dr|mr|mrs|ms|miss)\.?$/i.test(w[0]) ? w.slice(0, 2).join(' ') : w[0]; };
   const updHTML = u => `<li class="tu ${u.kind}"><span class="tu-who">${esc(who(u.by_staff))}</span>${TASK_UPD_LABEL[u.kind] ? `<span class="tu-k ${TASK_STAGE[u.kind]?.[1] || 'ts-' + u.kind}">${TASK_UPD_LABEL[u.kind]}</span>` : ''}${u.body ? `<span class="tu-b">${esc(u.body)}</span>` : ''}<span class="tu-t">${taskWhen(u.at)}</span></li>`;
   const canPost = TASK_UPD_OK && open && (mine || boss || k.created_by === ME.user.id);
+  const canAsk = TASK_UPD_OK && open && !mine && (boss || k.created_by === ME.user.id);
+  const lastMine = ups.filter(u => u.by_staff === k.assigned_to).map(u => u.at).pop() || '';
+  const asked = open && ups.some(u => u.kind === 'ask' && u.at > lastMine);
+  const person = (TASKS.people || []).find(x => x.id === k.assigned_to);
+  const askWa = canAsk && person && waTo(person.phone, taskAskText(person, k));
   const stage = open && k.stage && TASK_STAGE[k.stage];
   return `<li class="task ${k.urgent && open ? 'urgent' : ''} ${k.status}" data-task="${k.id}">
     <div class="task-main">
-      <div class="task-title">${k.urgent && open ? '<span class="pill pill-red">Urgent</span> ' : ''}<strong>${esc(k.title)}</strong>${stage ? ` <span class="ts-pill ${stage[1]}">${stage[0]}</span>` : ''}</div>
+      <div class="task-title">${k.urgent && open ? '<span class="pill pill-red">Urgent</span> ' : ''}<strong>${esc(k.title)}</strong>${stage ? ` <span class="ts-pill ${stage[1]}">${stage[0]}</span>` : ''}${asked ? ` <span class="ts-pill ts-ask">${mine ? 'Update asked' : 'Update asked · waiting'}</span>` : ''}</div>
       ${k.details ? `<p class="task-details">${esc(k.details)}</p>` : ''}
       <p class="muted small">${boss ? `For <b>${esc(mine ? 'me' : names[k.assigned_to] || 'staff')}</b> · ` : ''}${open ? `Due <span class="${overdue ? 'due' : ''}">${due}${overdue ? ' (overdue)' : ''}</span>` : `Done ${new Date(k.done_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}${!mine || !boss ? ` · from ${esc(k.created_by === ME.user.id ? 'me' : names[k.created_by] || 'the administrator')}` : ''}</p>
       ${k.reply && !ups.length ? `<p class="task-reply"><span class="muted small">Reply:</span> ${esc(k.reply)}</p>` : ''}
       ${ups.length ? `<ul class="tu-list" data-tu-list>${ups.length > 2 ? `<li class="tu-more"><button type="button" class="link-btn" data-tu-all>Show all ${ups.length} updates</button></li>` : ''}${ups.map((u, i) => updHTML(u).replace('<li class="tu', `<li ${i < ups.length - 2 ? 'hidden ' : ''}class="tu`)).join('')}</ul>` : ''}
+      ${canAsk ? `<div class="tu-ask-row"><button class="btn btn-ghost sm" data-ask="${k.id}" title="${esc(person?.full_name || 'They')} gets a notification">Ask for update</button>${askWa ? `<a class="btn btn-ghost sm wa" data-ask-wa="${k.id}" href="${esc(askWa)}" target="_blank" rel="noopener" title="Ask ${esc(person.full_name)} on WhatsApp">Ask on WhatsApp</a>` : ''}</div>` : ''}
       ${canPost ? `<div class="tu-box" hidden>
         ${mine ? `<div class="tu-stages" role="radiogroup" aria-label="Where is it at">${Object.entries(TASK_STAGE).map(([key, [l, c]]) => `<button type="button" class="tu-stage ${c}" data-stage="${key}" aria-pressed="${k.stage === key}">${l}</button>`).join('')}</div>` : ''}
         <textarea rows="2" maxlength="1000" placeholder="${mine ? 'What’s the update? e.g. Called him, he’ll renew on Friday' : 'Reply or add an update'}"></textarea>
@@ -160,7 +171,7 @@ function taskRow(k, names, ups = []) {
     </div>
     <div class="task-actions">
       ${open && boss && !mine ? taskWaBtn(k) : ''}
-      ${open ? `${canPost ? `<button class="btn btn-ghost sm" data-tu-open>${mine ? 'Update' : 'Reply'}</button>` : mine ? `<button class="btn btn-ghost sm" data-note="${k.id}">${k.reply ? 'Edit note' : 'Add note'}</button>` : ''}<button class="btn btn-primary sm" data-done="${k.id}">Mark done</button>`
+      ${open ? `${canPost ? `<button class="btn ${asked && mine ? 'btn-primary' : 'btn-ghost'} sm" data-tu-open>${mine ? 'Update' : 'Reply'}</button>` : mine ? `<button class="btn btn-ghost sm" data-note="${k.id}">${k.reply ? 'Edit note' : 'Add note'}</button>` : ''}<button class="btn btn-primary sm" data-done="${k.id}">Mark done</button>`
         : `<button class="btn btn-ghost sm" data-reopen="${k.id}">Reopen</button>`}
       ${boss && (ME.role === 'owner' || k.created_by === ME.user.id) ? `<button class="btn btn-ghost sm danger" data-del="${k.id}" aria-label="Delete task">Delete</button>` : ''}
     </div>
@@ -190,6 +201,15 @@ function wireTaskButtons(box, after) {
     const { error } = await sb.from('task_updates').insert({ task_id: taskId, kind, body: body || null, by_staff: ME.user.id });
     return error;
   };
+  box.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => busy(b, 'Asking…', async () => {
+    const err = await post(b.dataset.ask, 'ask', null);
+    if (err) return toast(isSetupErr(err) || /check constraint|violates/i.test(err.message || '') ? 'Run 073_task_ask_update.sql in Supabase first' : errText(err), 'bad');
+    toast('Asked: they get a notification, and you’ll be told when they update', 'good'); after();
+  })));
+  box.querySelectorAll('[data-ask-wa]').forEach(a => a.addEventListener('click', () => {
+    // WhatsApp opens from the link itself; record the ask alongside
+    post(a.dataset.askWa, 'ask', 'Asked on WhatsApp').then(err => { if (!err) setTimeout(after, 800); });
+  }));
   box.querySelectorAll('[data-tu-all]').forEach(b => b.addEventListener('click', () => {
     b.closest('[data-tu-list]').querySelectorAll('li[hidden]').forEach(li => { li.hidden = false; }); b.closest('li').remove();
   }));
@@ -259,6 +279,7 @@ async function drawHomeTasks(box) {
   if (error) { box.remove(); return; }
   const list = data.sort((a, b) => (b.urgent - a.urgent) || a.due_date.localeCompare(b.due_date));
   const overdue = list.filter(k => k.due_date < t).length;
+  if (boss && !TASKS.people) TASKS.people = await taskPeople();
   const ups = await taskUpdates(list.slice(0, 5).map(k => k.id));
   box.innerHTML = `<div class="panel-head"><h2>${boss ? 'Staff tasks' : 'My tasks'}</h2><a class="btn btn-ghost sm" href="#tasks">${boss ? 'Give a task' : 'All tasks'}</a></div>
     ${list.length ? `<p class="muted small">${list.length} open${overdue ? ` · <span class="due">${overdue} overdue</span>` : ''}</p>
