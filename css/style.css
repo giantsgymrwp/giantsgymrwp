@@ -2340,3 +2340,5 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .lk-man-t input[type=checkbox] { width: 20px; height: 20px; min-width: 0; flex: none; padding: 0; }
 .tu-ask-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
 .task { flex-wrap: wrap; } .task-main { flex: 1 1 260px; } .task-actions { flex: 0 1 auto; max-width: 100%; }
+.fee-task { margin: 0; font-size: .82rem; color: var(--brand-text); }
+.fa-list ul { margin: .4rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; }

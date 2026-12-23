@@ -157,6 +157,7 @@ function taskRow(k, names, ups = []) {
       <p class="muted small">${boss ? `For <b>${esc(mine ? 'me' : names[k.assigned_to] || 'staff')}</b> · ` : ''}${open ? `Due <span class="${overdue ? 'due' : ''}">${due}${overdue ? ' (overdue)' : ''}</span>` : `Done ${new Date(k.done_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}${!mine || !boss ? ` · from ${esc(k.created_by === ME.user.id ? 'me' : names[k.created_by] || 'the administrator')}` : ''}</p>
       ${k.reply && !ups.length ? `<p class="task-reply"><span class="muted small">Reply:</span> ${esc(k.reply)}</p>` : ''}
       ${ups.length ? `<ul class="tu-list" data-tu-list>${ups.length > 2 ? `<li class="tu-more"><button type="button" class="link-btn" data-tu-all>Show all ${ups.length} updates</button></li>` : ''}${ups.map((u, i) => updHTML(u).replace('<li class="tu', `<li ${i < ups.length - 2 ? 'hidden ' : ''}class="tu`)).join('')}</ul>` : ''}
+      ${k.member_id ? `<div class="tu-ask-row"><button type="button" class="btn btn-ghost sm" data-tmem="${k.member_id}">Open member</button>${k.kind === 'fee' && open ? '<span class="muted small">Closes by itself when they pay.</span>' : ''}</div>` : ''}
       ${canAsk ? `<div class="tu-ask-row"><button class="btn btn-ghost sm" data-ask="${k.id}" title="${esc(person?.full_name || 'They')} gets a notification">Ask for update</button>${askWa ? `<a class="btn btn-ghost sm wa" data-ask-wa="${k.id}" href="${esc(askWa)}" target="_blank" rel="noopener" title="Ask ${esc(person.full_name)} on WhatsApp">Ask on WhatsApp</a>` : ''}</div>` : ''}
       ${canPost ? `<div class="tu-box" hidden>
         ${mine ? `<div class="tu-stages" role="radiogroup" aria-label="Where is it at">${Object.entries(TASK_STAGE).map(([key, [l, c]]) => `<button type="button" class="tu-stage ${c}" data-stage="${key}" aria-pressed="${k.stage === key}">${l}</button>`).join('')}</div>` : ''}
@@ -201,6 +202,7 @@ function wireTaskButtons(box, after) {
     const { error } = await sb.from('task_updates').insert({ task_id: taskId, kind, body: body || null, by_staff: ME.user.id });
     return error;
   };
+  box.querySelectorAll('[data-tmem]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.tmem)));
   box.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => busy(b, 'Asking…', async () => {
     const err = await post(b.dataset.ask, 'ask', null);
     if (err) return toast(isSetupErr(err) || /check constraint|violates/i.test(err.message || '') ? 'Run 073_task_ask_update.sql in Supabase first' : errText(err), 'bad');

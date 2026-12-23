@@ -1,6 +1,6 @@
 // Fees Due: who has a fee coming up or overdue, and reminding them on WhatsApp
 // (the gym version of the clinic's Follow-ups tab)
-const FEES = { tab: null, q: '', sec: '', rows: [], plans: [], rem: {}, ok: true };
+const FEES = { tab: null, q: '', sec: '', rows: [], plans: [], rem: {}, ok: true, tasks: {}, taskOk: true };
 
 const FEE_TABS = [
   ['overdue', 'Overdue', 'Membership ended, not renewed yet (last 60 days)'],
@@ -69,6 +69,10 @@ async function loadFees() {
   FEES.rem = {};
   (rem.data || []).forEach(r => { (FEES.rem[r.member_id] = FEES.rem[r.member_id] || []).push(r); });
   if (!STAFF_NAMES) await staffNames().catch(() => {});
+  // open "remind this member" tasks (074)
+  const tk = await sb.from('tasks').select('id, member_id, assigned_to, due_date, stage, created_at').eq('status', 'open').eq('kind', 'fee');
+  FEES.taskOk = !tk.error; FEES.tasks = {};
+  (tk.data || []).forEach(k => { if (k.member_id) (FEES.tasks[k.member_id] = FEES.tasks[k.member_id] || []).push(k); });
 }
 
 function feeLists() {
@@ -99,7 +103,9 @@ function drawFees() {
   $('fee-sum').innerHTML = list.length ? `<span>${tab[2]}</span>
       <span class="fee-total">${list.length} member${list.length === 1 ? '' : 's'} · about <b>${money(total)}</b></span>
       <span class="${reminded === list.length ? 'ok' : ''}">${reminded} of ${list.length} reminded${FEES.tab === 'overdue' || FEES.tab === 'balance' ? ' in the last 7 days' : ''}</span>
-      ${list.some(m => waNumber(m.phone)) ? `<a class="btn btn-ghost sm" href="#whatsapp" id="fee-bulk">Message all in WhatsApp</a>` : ''}` : '';
+      ${list.some(m => waNumber(m.phone)) ? `<a class="btn btn-ghost sm" href="#whatsapp" id="fee-bulk">Message all in WhatsApp</a>` : ''}
+      ${isBossRole(ME.role) && FEES.taskOk ? `<button type="button" class="btn btn-ghost sm" id="fee-assign-all">Assign all to staff</button>` : ''}` : '';
+  $('fee-assign-all')?.addEventListener('click', () => feeAssign(list));
   $('fee-bulk')?.addEventListener('click', () => {
     W.mode = 'group'; W.f.status = { overdue: 'expired', today: 'expiring', week: 'expiring', month: 'active', balance: 'due' }[FEES.tab];
     W.f.section = FEES.sec || ''; W.tpl = FEES.tab === 'balance' ? 'due' : 'fee'; W.body = tplText(W.tpl);
@@ -152,10 +158,12 @@ function feeCard(m, i = 0) {
     ${tab === 'balance' && m.balance_due_date && !promise ? `<p class="fee-promise">Said at the desk they'll pay the rest by <b>${fmtDay(m.balance_due_date)}</b>${m.balance_due_date < t ? ' <span class="due">(passed)</span>' : ''}</p>` : ''}
     ${promise ? `<p class="fee-promise">Said they'll pay on <b>${fmtDay(promise.promise_date)}</b>${promise.promise_date < t ? ' <span class="due">(passed)</span>' : ''}</p>` : ''}
     ${r ? `<p class="fee-last">✓ ${howWord[r.how]} ${when(r.sent_at)} by ${esc(by(r.sent_by))}${r.note ? ` · “${esc(r.note)}”` : ''}</p>` : ''}
+    ${(FEES.tasks[m.member_id] || []).map(k => `<p class="fee-task">📋 Assigned to <b>${esc(k.assigned_to === ME.user.id ? 'you' : (STAFF_NAMES || {})[k.assigned_to] || 'staff')}</b> · due ${taskDue(k.due_date)}${k.stage && TASK_STAGE?.[k.stage] ? ` · ${TASK_STAGE[k.stage][0]}` : ''}</p>`).join('')}
     <div class="fee-actions">
       ${num ? `<a class="btn wa sm" href="${esc(waHref(num, feeMessage(m)))}" target="_blank" rel="noopener" data-wa="${m.member_id}">${r ? 'Remind again' : 'WhatsApp reminder'}</a>`
             : '<span class="muted small">No WhatsApp number</span>'}
       <button class="btn btn-ghost sm" data-note="${m.member_id}">Called / note</button>
+      ${isBossRole(ME.role) && FEES.taskOk ? `<button class="btn btn-ghost sm" data-assign="${m.member_id}">${(FEES.tasks[m.member_id] || []).length ? 'Assign again' : 'Assign to staff'}</button>` : ''}
       ${tab === 'balance' ? `<button class="btn btn-primary sm" data-collect="${m.member_id}">Collect</button>` : `<button class="btn btn-primary sm" data-renew="${m.member_id}">Renew</button>`}
       <button class="btn btn-ghost sm" data-open="${m.member_id}">Open</button>
     </div>
@@ -179,6 +187,7 @@ function wireFeeCards(box) {
     sb.from('whatsapp_messages').insert({ campaign_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), member_id: m.member_id, phone: num, body: feeMessage(m), sent_by: ME.user.id }).then(() => {});
   }));
   box.querySelectorAll('[data-note]').forEach(b => b.addEventListener('click', () => feeNoteForm(find(b.dataset.note))));
+  box.querySelectorAll('[data-assign]').forEach(b => b.addEventListener('click', () => feeAssign([find(b.dataset.assign)])));
   box.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openMember(b.dataset.open)));
   const withMember = async (id, fn) => {
     const s = find(id);
@@ -222,4 +231,53 @@ function feeCounts(rows) {
     if (feeOwed(m) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance++;
   });
   return out;
+}
+
+/* ---------- Assign the reminder to a staff member (a task; closes by itself when they pay) ---------- */
+function feeTaskRow(m, tab, due, note, urgent) {
+  const amt = feeAmount(m, tab), d = m.days_left;
+  const when = tab === 'balance' ? `${money(feeOwed(m))} still owed${m.balance_due_date ? `, said they'd pay by ${fmtDay(m.balance_due_date)}` : ''}`
+    : d < 0 ? `membership ended ${fmtDay(m.end_date)} (${-d} day${d === -1 ? '' : 's'} ago)` : d === 0 ? 'membership ends today' : `membership ends ${fmtDay(m.end_date)}`;
+  return {
+    title: `Remind ${m.full_name}${m.member_code ? ' (' + m.member_code + ')' : ''}: fee ${money(amt)}`,
+    details: [`${m.plan_name ? m.plan_name + ' · ' : ''}${when}`, m.phone ? `Phone ${m.phone}` : 'No phone saved', note].filter(Boolean).join(' · ')
+      + '. Send the WhatsApp reminder or call, then renew / collect at the desk.',
+    member_id: m.member_id, kind: 'fee', due_date: due, urgent, created_by: ME.user.id, status: 'open',
+  };
+}
+async function feeAssign(list) {
+  list = (list || []).filter(Boolean);
+  if (!list.length) return;
+  const people = TASKS.people && TASKS.people.length ? TASKS.people : (TASKS.people = await taskPeople());
+  const secs = [...new Set(list.map(m => m.section))];
+  const pick = people.find(p => p.role === 'front_desk' && secs.length === 1 && p.section === secs[0]) || people.find(p => p.role === 'front_desk') || people[0];
+  const tab = FEES.tab, one = list.length === 1;
+  const body = openModal({ title: one ? `Assign reminder · ${esc(list[0].full_name)}` : `Assign ${list.length} reminders`, body: `
+    <form id="fa-form" class="form" novalidate>
+      <p class="muted small" style="margin:0">${one ? `${esc(list[0].full_name)} · ${money(feeAmount(list[0], tab))}` : `${list.length} members · about ${money(list.reduce((t, m) => t + feeAmount(m, tab), 0))}`}. Becomes a task for the staff member; it closes by itself when the member pays.</p>
+      <label>Give to<select name="who">${people.map(p => `<option value="${p.id}" ${p.id === pick?.id ? 'selected' : ''}>${esc(p.full_name)} (${p.id === ME.user.id ? 'me' : ROLE_LABELS[p.role]}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''})</option>`).join('')}</select></label>
+      <div class="grid2"><label>Remind by<input type="date" name="due" value="${todayISO()}" min="${todayISO()}"></label><label class="check urgent-check"><input type="checkbox" name="urgent"> Urgent</label></div>
+      <label>Note for them <span class="muted small">(optional)</span><input name="note" maxlength="160" placeholder="e.g. Offer Rs 200 off if he renews this week"></label>
+      <label class="check"><input type="checkbox" name="wa" ${localStorage.getItem('gg-task-wa') === '0' ? '' : 'checked'}> Also send it to them on WhatsApp</label>
+      ${one ? '' : `<details class="fa-list"><summary class="small">Who is in this list</summary><ul class="small">${list.map(m => `<li>${esc(m.full_name)} · ${money(feeAmount(m, tab))}</li>`).join('')}</ul></details>`}
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="fa-save">Assign</button></div>
+    </form>` });
+  const f = body.querySelector('#fa-form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const person = people.find(p => p.id === f.who.value);
+    const rows = list.map(m => ({ ...feeTaskRow(m, tab, f.due.value || todayISO(), f.note.value.trim(), f.urgent.checked), assigned_to: person.id }));
+    // open WhatsApp now, while the tap still counts (phones block pop-ups opened later)
+    try { localStorage.setItem('gg-task-wa', f.wa.checked ? '1' : '0'); } catch (_) {}
+    const wantWa = f.wa.checked && person.id !== ME.user.id, waOk = wantWa && waNumber(person.phone), waWin = waOk && !waBizOn() ? window.open('', '_blank') : null;
+    await busy($('fa-save'), 'Assigning…', async () => {
+      const { error } = await sb.from('tasks').insert(rows);
+      if (error) { waWin?.close(); return toast(isSetupErr(error) ? 'Run 074_fee_tasks.sql in Supabase first' : errText(error), 'bad'); }
+      const text = taskWaText(person, rows);
+      if (waWin) waWin.location.href = waTo(person.phone, text);
+      else if (waOk) location.href = waUrl(waTo(person.phone, text));
+      toast(`${rows.length === 1 ? 'Reminder' : rows.length + ' reminders'} given to ${person.full_name}${wantWa && !waOk ? '. No WhatsApp number saved for them: add it in Staff → Today → Phone' : ''}`, wantWa && !waOk ? 'bad' : 'good');
+      closeModal(); await loadFees(); drawFees(); updateTaskBadge?.();
+    });
+  });
 }
