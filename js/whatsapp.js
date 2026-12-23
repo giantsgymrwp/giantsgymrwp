@@ -172,7 +172,7 @@ VIEWS.whatsapp = {
   async render(el) {
     const { data, error } = await sb.from('member_status').select('*').order('full_name').limit(5000);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
-    W.all = data || [];
+    W.all = (data || []).filter(m => !isSelfId(m.member_id));
     if (!FEES.plans.length) { const { data: pl } = await sb.from('plans').select('id, name, price, section, active'); FEES.plans = pl || []; }
     for (const [id] of W.picked) { const fresh = W.all.find(x => x.member_id === id); fresh ? W.picked.set(id, fresh) : W.picked.delete(id); }
     if (!W.body) W.body = tplText(W.tpl);

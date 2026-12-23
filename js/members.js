@@ -130,7 +130,7 @@ async function loadMembers() {
     Promise.all(mySections().map(s => sb.from('member_status').select('member_id', { count: 'exact', head: true }).eq('section', s).neq('status', 'rejected'))),
   ]);
   if (rows.error) { list.innerHTML = `<p class="empty">${esc(errText(rows.error))}</p>`; return; }
-  MEM.rows = rows.data || [];
+  MEM.rows = (rows.data || []).filter(r => !isSelfId(r.member_id));   // 076: the administrator's private workout profile stays out
   // gym receipt no. / date for the filters (once 021 is run)
   MEM.extra = {};
   const [ex, fp] = await Promise.all([
@@ -644,7 +644,8 @@ async function openMember(id) {
     openMember(mem.id);
   });
   body.querySelectorAll('[data-payrc]').forEach(b => b.addEventListener('click', () => paymentReceipt(mem, (pays.data || []).find(x => x.id === b.dataset.payrc), subs.data || [], pays.data || [])));
-  if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
+  if (mem.is_self) { body.querySelectorAll('.mem-actions .danger, .mapp-box').forEach(x => x.remove()); }
+  else if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   if (typeof memberLockerBlock === 'function') memberLockerBlock(mem, body).catch(() => {});
   if (typeof memberBioBlock === 'function') memberBioBlock(mem, body).catch(() => {});
   if (typeof memberPlusBlock === 'function') memberPlusBlock(mem, body).catch(() => {});

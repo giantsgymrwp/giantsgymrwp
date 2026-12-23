@@ -23,6 +23,10 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['receipts', 'Receipts', '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
+// ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
+// so never sign out from here, and only the training, food and progress tabs.
+const SELF = new URLSearchParams(location.search).has('self');
+if (SELF) { TABS.splice(0, TABS.length, ...TABS.filter(t => ['training', 'food', 'progress'].includes(t[0]))); document.documentElement.classList.add('mb-self'); try { sessionStorage.setItem('gg-splash', '1'); } catch (_) {} }
 const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 
@@ -132,10 +136,12 @@ function drawLogin(msg) {
   });
 }
 
+function selfMsg(t) { root().innerHTML = `<section class="mb-login"><p class="mb-alert">${t}</p></section>`; }
 async function load() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return drawLogin();
+  if (!session) return SELF ? selfMsg('Sign in to the staff app first, then open My workout again.') : drawLogin();
   const { data, error } = await sb.rpc('member_home');
+  if (error && SELF) return selfMsg(`Couldn't open your workout area: ${esc(errText(error))}`);
   if (error) {
     if (/switched off|28000/i.test(error.message + error.code)) { await sb.auth.signOut(); return drawLogin('Your member login is switched off. Please ask at reception.'); }
     if (/JWT|expired|session/i.test(error.message)) { await sb.auth.signOut(); return drawLogin(); }
@@ -145,7 +151,9 @@ async function load() {
   MB.data = data;
   ME.gym = { name: data.gym?.name };
   const want = (location.hash || '').slice(1);
-  if (TABS.some(t => t[0] === want)) { MB.tab = want; history.replaceState(null, '', location.pathname); }
+  if (TABS.some(t => t[0] === want)) { MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
+  if (SELF && !TABS.some(t => t[0] === MB.tab)) MB.tab = 'training';
+  if (SELF) MB.greet = false;
   drawTabs(); draw();
   noteBadge();
   if (MB.greet) { MB.greet = false; greet(data); }

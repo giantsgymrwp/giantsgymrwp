@@ -650,3 +650,6 @@ html[data-theme="light"] .mb-theme .sun { display: block; } html[data-theme="lig
 .sh-hero > div, .sh-hero > em { position: relative; }
 html[data-theme="light"] .gs-word b:first-child { color: #111; }
 html[data-theme="light"] .sh-hero .gs-wm { color: rgba(180, 140, 0, .16); }
+
+/* self mode (076): inside the staff app */
+html.mb-self #mb-note-ask, html.mb-self .mb-install, html.mb-self #mb-shop-open, html.mb-self .mb-req-link { display: none !important; }

@@ -17,6 +17,7 @@ const NAV = [
   { id: 'training',   label: 'Training',      roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'nutrition',  label: 'Nutrition',     roles: ['owner', 'manager', 'trainer'], ready: true },
+  { id: 'myworkout',  label: 'My workout',    roles: ['owner'], ready: true },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
   { id: 'analysis',   label: 'Analysis',      roles: ['owner', 'manager'], ready: true },
@@ -40,6 +41,7 @@ const NAV_ICON = {
   inventory: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   mywork: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  myworkout: '<path d="M14.4 14.4 9.6 9.6M18.7 21.5l2.8-2.8M2.5 5.3l2.8-2.8M3.9 9.6 9.6 3.9M14.4 20.1l5.7-5.7"/><path d="m5.3 11 7.7-5.7M11 18.7l5.7-7.7"/>',
   workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/>',
   plans: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   staff: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M12 12v4"/>',
@@ -52,7 +54,7 @@ const NAV_ICON = {
 };
 const NAV_GROUPS = [
   ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
-  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
+  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training', 'myworkout']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
@@ -480,9 +482,13 @@ function showClosed(st) {
 // Test members (065): still usable everywhere, but left out of every total
 let TEST_IDS = new Set(), TEST_SEC = {};
 const isTestId = id => !!id && TEST_IDS.has(id);
+let SELF_IDS = new Set();
+const isSelfId = id => !!id && SELF_IDS.has(id);
 async function loadTestIds() {
   const r = await sb.from('members').select('id, section').eq('is_test', true).then(x => x, () => ({ error: true }));
   TEST_IDS = new Set(r.error ? [] : (r.data || []).map(x => x.id));
+  const sf = await sb.from('members').select('id').eq('is_self', true).then(x => x, () => ({ error: true }));   // 076: my workout profile
+  SELF_IDS = new Set(sf.error ? [] : (sf.data || []).map(x => x.id));
   TEST_SEC = {}; (r.error ? [] : r.data || []).forEach(x => { TEST_SEC[x.section] = (TEST_SEC[x.section] || 0) + 1; });
 }
 const testPill = id => isTestId(id) ? '<span class="pill pill-test" title="Test member: left out of all totals">Test</span>' : '';
@@ -596,3 +602,40 @@ function openPublicPage(kind = 'public') {
     w.document.close();
   });
 }
+
+/* ---------- My workout (076): the administrator's own plan, log, food diary and progress ---------- */
+VIEWS.myworkout = {
+  title: 'My workout',
+  async render(el) {
+    el.innerHTML = '<div class="charging"><span></span></div>';
+    const { data, error } = await sb.rpc('my_workout_profile');
+    if (currentView !== 'myworkout') return;
+    if (error) {
+      el.innerHTML = isSetupErr(error) || /my_workout_profile|function/i.test(error.message || '')
+        ? '<div class="hint">My workout needs <b>076_my_workout.sql</b> run in Supabase (SQL Editor). Then reload the app.</div>'
+        : `<p class="error">${esc(errText(error))}</p>`;
+      return;
+    }
+    SELF_IDS.add(data.member_id);
+    const plan = await sb.from('workout_plans').select('id, name, status').eq('member_id', data.member_id).neq('status', 'archived').order('updated_at', { ascending: false }).limit(1);
+    const p = (plan.data || [])[0];
+    el.innerHTML = `
+      <div class="mw-bar">
+        <p class="muted">Your own plan, workout log, food diary and progress. Private: no other staff member sees it, and it never counts in the gym’s totals.</p>
+        <div class="btn-row">
+          ${p ? `<span class="muted small">Plan: <b>${esc(p.name)}</b> · ${WK_STATUS?.[p.status]?.[0] || p.status}</span><button class="btn btn-ghost sm" id="mw-plan">${p.status === 'approved' ? 'Change my plan' : 'Finish my plan'}</button>`
+              : '<button class="btn btn-primary sm" id="mw-plan">Make my plan</button>'}
+          <button class="btn btn-ghost sm" id="mw-full" title="Open full screen">Full screen</button>
+        </div>
+      </div>
+      ${p && p.status !== 'approved' ? '<div class="hint small">Your plan shows here once you approve it: open it and tap <b>Approve</b>.</div>' : ''}
+      <iframe class="mw-frame" id="mw-frame" title="My workout" src="member.html?self=1#training"></iframe>`;
+    $('mw-plan').addEventListener('click', async () => {
+      if (p) return openPlan(p.id);
+      const { data: m } = await sb.from('members').select('*').eq('id', data.member_id).single();
+      location.hash = '#workouts';
+      setTimeout(() => templatePicker(m), 400);
+    });
+    $('mw-full').addEventListener('click', () => window.open('member.html?self=1#training', '_blank'));
+  },
+};

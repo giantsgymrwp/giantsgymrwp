@@ -112,6 +112,7 @@ VIEWS.attendance = {
           const r2 = await sb.from('member_status').select('member_id, full_name, member_code, phone, section, status, days_left, plan_name').in('member_id', more).neq('status', 'rejected');
           data = [...(r2.data || []), ...(data || [])];
         }
+        data = (data || []).filter(m => !isSelfId(m.member_id));
         const inToday = new Set((att.data || []).filter(a => Date.now() - new Date(a.checked_in_at) < 3 * 3600e3).map(a => a.member_id));
         found.innerHTML = (data || []).length ? `<ul class="chk-found">${data.map(m => `<li>
             <span><strong>${esc(m.full_name)}</strong> <span class="muted small">${esc(m.member_code || '')}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>${rcpt.has(m.member_id) ? ` <span class="pill">${esc(rcpt.get(m.member_id))}</span>` : ''}<br>${statusPill(m.status, m.days_left)}</span>

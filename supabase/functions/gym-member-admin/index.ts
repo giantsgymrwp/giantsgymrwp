@@ -86,6 +86,10 @@ Deno.serve(async (req) => {
     const { data: m } = await admin.from("members").select("id, gym_id, full_name, phone, user_id, app_login, active, section")
       .eq("id", String(body.member_id || "")).maybeSingle();
     if (!m || m.gym_id !== me.gym_id) return reply({ error: "Member not found." }, 404);
+    if (m.user_id) {   // a staff member's own workout profile (076): its login is the staff login, never touch it
+      const { data: st } = await admin.from("staff").select("id").eq("id", m.user_id).maybeSingle();
+      if (st) return reply({ error: "This is a staff member's own workout profile; its login is their staff login." }, 400);
+    }
     if (!boss) {
       if (body.action === "disable") return reply({ error: "Only the administrator or a manager can turn a login off." }, 403);
       if (me.section && m.section && me.section !== m.section) return reply({ error: "This member is in the other section." }, 403);
