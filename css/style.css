@@ -2245,3 +2245,10 @@ button.inv-tile { font: inherit; color: inherit; background: var(--surface); cur
 /* member app logins for everyone (068) */
 .mapp-bulk { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; margin-bottom: 1rem; border: 1px dashed var(--border); border-radius: var(--radius); }
 .mapp-pin-inline { font: 800 1.1rem 'Montserrat', sans-serif; letter-spacing: .12em; color: var(--brand-text); }
+
+/* WhatsApp in the side menu: logo only, in its own colours */
+.nav-item.nav-wa { justify-content: flex-start; }
+.nav-item.nav-wa .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav-item.nav-wa .wa-logo { width: 26px; height: 26px; opacity: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.nav-item.nav-wa.active { box-shadow: inset 0 0 0 2px #25D366; }
+.wa-foot svg { width: 24px; height: 24px; }
