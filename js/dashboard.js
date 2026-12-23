@@ -53,8 +53,6 @@ const NAV_GROUPS = [
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
-// WhatsApp shows as its own green logo in the menu (the word stays for screen readers)
-const WA_LOGO = '<svg class="nav-ic wa-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 1.6A10.4 10.4 0 0 0 3.1 17.4L1.7 22.4l5.1-1.3A10.4 10.4 0 1 0 12 1.6z"/><path fill="#fff" d="M17.1 14.4c-.3-.1-1.7-.8-1.9-.9-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.2-1.4-.8-.7-1.4-1.6-1.5-1.9-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.1c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3 4.8 4.2.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3z"/></svg>';
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
 
 function renderNav(role) {
@@ -65,9 +63,9 @@ function renderNav(role) {
       .sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0));
     if (!items.length) return '';
     return `<div class="nav-group"><span class="nav-title" style="--i:${i++}">${title}</span>${items.map(n => `
-      <a style="--i:${i++}" href="#${n.id}" data-view="${n.id}" class="nav-item ${n.ready ? '' : 'disabled'} ${n.id === 'whatsapp' ? 'nav-wa' : ''}"
-         ${n.id === 'whatsapp' ? 'title="WhatsApp"' : ''} ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
-        ${n.id === 'whatsapp' ? WA_LOGO : navIcon(n.id)}<span class="nav-label">${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
+      <a style="--i:${i++}" href="#${n.id}" data-view="${n.id}" class="nav-item ${n.ready ? '' : 'disabled'}"
+         ${n.ready ? '' : 'aria-disabled="true" tabindex="-1"'}>
+        ${navIcon(n.id)}<span class="nav-label">${n.label}</span>${n.ready ? '' : '<span class="soon">Soon</span>'}
       </a>`).join('')}</div>`;
   }).join('');
   $('nav').insertAdjacentHTML('beforeend', '<span class="nav-more" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></span>');
