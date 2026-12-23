@@ -516,6 +516,8 @@ async function openMember(id) {
     sb.from('whatsapp_messages').select('sent_at').eq('member_id', id).ilike('body', '%chat.whatsapp.com%').order('sent_at', { ascending: false }).limit(1),
   ]);
   const { data: waiver } = await sb.from('admission_waivers').select('*').eq('member_id', id).eq('status', 'requested').limit(1).maybeSingle();
+  const lk = await sb.from('locker_uses').select('start_date, paid_until, lockers(number, rent)').eq('member_id', id).is('ended_at', null);
+  const lockAll = lk.error ? [] : (lk.data || []).sort((x, y) => (x.paid_until || '0').localeCompare(y.paid_until || '0')), lockU = lockAll[0];
   const invitedAt = inv?.data?.[0]?.sent_at;
   if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
   const mem = m.data, s = st.data || {}, owner = isOwner();
@@ -524,7 +526,7 @@ async function openMember(id) {
   const lastPay = (pays.data || [])[0];
   const stK = s.status === 'expired' || s.status === 'no_plan' ? 'bad' : s.status === 'expiring_soon' ? 'warn' : s.status === 'active' ? 'ok' : '';
   const fpN = mem.bio_id == null ? null : (MEM.fp?.fp || {})[String(mem.bio_id)], fpOff = mem.bio_id != null && (MEM.fp?.off || []).includes(Number(mem.bio_id));
-  const idsHTML = `<div class="mem-ids">
+  const idsHTML = `<div class="mem-ids${lockU ? ' three' : ''}">
       <div class="mem-id-tile fp ${mem.bio_id == null ? 'none' : ''}">
         <span class="mem-id-l">Fingerprint ID</span>
         <b>${mem.bio_id == null ? '—' : mem.bio_id}</b>
@@ -536,6 +538,14 @@ async function openMember(id) {
         <span class="mem-id-s">${mem.paper_receipt_no ? `Gym receipt${mem.paper_receipt_date ? ` · ${fmtDay(mem.paper_receipt_date)}` : ''}${lastPay ? ` · app no. ${lastPay.receipt_no}` : ''}` : lastPay ? `App receipt · ${fmtDay(lastPay.paid_at)}` : 'No receipt yet'}</span>
         <span class="mem-id-st">${s.status === 'expired' ? `Expired${s.end_date ? ` ${fmtDay(s.end_date)}` : ''}` : s.status === 'no_plan' ? 'No plan' : s.status === 'expiring_soon' ? `Ends ${s.end_date ? fmtDay(s.end_date) : 'soon'}` : s.status === 'active' ? `Valid till ${s.end_date ? fmtDay(s.end_date) : ''}` : ''}</span>
       </div>
+      ${lockU ? (() => { const t = todayISO(), pu = lockU.paid_until, k = !pu ? (Number(lockU.lockers?.rent) > 0 ? 'bad' : 'ok') : pu < t ? 'bad' : pu <= addDaysISO(t, 3) ? 'warn' : 'ok';
+        return `<div class="mem-id-tile rc lk ${k}">
+        <span class="mem-id-l">Locker</span>
+        <b>${esc(lockU.lockers?.number || '?')}</b>
+        <span class="mem-id-s">${fmtDay(lockU.start_date)} → ${pu ? fmtDay(pu) : 'no end date'}</span>
+        <span class="mem-id-st">${!pu ? (k === 'bad' ? 'Fee not paid' : 'Free locker') : pu < t ? `Fee overdue since ${fmtDay(pu)}` : `Paid till ${fmtDay(pu)}`}</span>
+        ${lockAll.length > 1 ? `<span class="mem-id-s">Also ${lockAll.slice(1).map(x => esc(x.lockers?.number || '?')).join(', ')}</span>` : ''}
+      </div>`; })() : ''}
     </div>`;
 
   const body = setModal(esc(mem.full_name), `

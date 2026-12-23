@@ -150,18 +150,33 @@ function lockSheet(l) {
 const LOCK_MONTHS = [1, 2, 3, 6, 12];
 const lockMethodsHTML = () => `<div><span class="lbl">Paid by</span><div class="chips tight">${['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'].map((m, k) => `<label class="chip"><input type="radio" name="method" value="${m}" ${k === 0 ? 'checked' : ''}>${METHOD_LABEL[m]}</label>`).join('')}</div></div>
   <label class="lk-ref" hidden>Transaction ID<input name="ref" maxlength="60"></label>`;
-const lockMonthsHTML = (sel = 1) => `<div><span class="lbl">Months</span><div class="chips tight">${LOCK_MONTHS.map(n => `<label class="chip"><input type="radio" name="months" value="${n}" ${n === sel ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
-function lockFeeWire(f, rentOf, onChange) {
+const lockMonthsHTML = (sel = 1, from = null) => `<div><span class="lbl">How long</span><div class="chips tight">${LOCK_MONTHS.map(n => `<label class="chip"><input type="radio" name="months" value="${n}" ${n === sel ? 'checked' : ''}>${n} mo</label>`).join('')}<label class="chip"><input type="radio" name="months" value="c">Custom dates</label></div></div>
+  <div class="grid2 lk-dates" hidden>${from === null ? `<label>From<input type="date" name="start" value="${todayISO()}"></label>` : `<label>From<input type="date" value="${from}" disabled></label>`}<label>To<input type="date" name="until"></label></div>
+  <p class="muted small lk-period"></p>`;
+// list fee for the chosen period: monthly fee × months, or × days ÷ 30 for chosen dates
+function lockPeriod(f, rent, from) {
+  const custom = f.months.value === 'c', start = custom ? (f.start?.value || from || todayISO()) : (from || todayISO());
+  if (!custom) { const mo = Number(f.months.value || 1), e = new Date(start); e.setMonth(e.getMonth() + mo); e.setDate(e.getDate() - 1);
+    return { mo, until: null, end: e.toISOString().slice(0, 10), list: rent * mo, start }; }
+  const until = f.until.value; if (!until) return { mo: 1, until: null, end: null, list: 0, start, need: true };
+  const days = Math.round((new Date(until) - new Date(start)) / 864e5) + 1;
+  return { mo: 1, until, end: until, days, list: days > 0 ? Math.round(rent * days / 30) : 0, start };
+}
+function lockFeeWire(f, rentOf, onChange, from = null) {
   const amt = f.amount, note = f.querySelector('.lk-fee-note');
   const upd = () => {
-    const r = rentOf(), mo = Number(f.months.value || 1), list = r * mo;
+    const r = rentOf(), pd = lockPeriod(f, r, from), list = pd.list;
+    f.querySelector('.lk-dates').hidden = f.months.value !== 'c';
+    const per = f.querySelector('.lk-period');
+    if (per) per.textContent = pd.need ? 'Choose the last day.' : pd.end ? `Locker from ${fmtDay(pd.start)} to ${fmtDay(pd.end)}${pd.days ? ` (${pd.days} day${pd.days === 1 ? '' : 's'})` : ''}` : '';
     if (!amt.dataset.touched) amt.value = list || '';
     const diff = amt.value !== '' && Number(amt.value) !== list && list > 0;
     note.hidden = !diff;
     note.textContent = diff ? `List fee is ${money(list)}.${isBossRole(ME.role) ? '' : ' The administrator and manager will be told.'}` : '';
     onChange && onChange();
   };
-  f.querySelectorAll('[name=months]').forEach(x => x.addEventListener('change', upd));
+  f.querySelectorAll('[name=months]').forEach(x => x.addEventListener('change', () => { delete amt.dataset.touched; upd(); }));
+  f.querySelectorAll('[name=start], [name=until]').forEach(x => x.addEventListener('change', () => { delete amt.dataset.touched; upd(); }));
   amt.addEventListener('input', () => { amt.dataset.touched = '1'; upd(); });
   f.querySelectorAll('[name=method]').forEach(r => r.addEventListener('change', () => { f.querySelector('.lk-ref').hidden = f.method.value === 'cash'; }));
   upd();
@@ -250,9 +265,11 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
     }
     if (!mem) return toast('Choose the member from the list', 'bad');
     await busy($('lk-save'), 'Saving…', async () => {
-      const { data, error } = await sb.rpc('locker_assign', { p_locker: l.id, p_member: mem.id, p_months: Number(f.months.value), p_amount: f.amount.value === '' ? null : Number(f.amount.value),
+      const pd = lockPeriod(f, Number(l.rent));
+      if (pd.need || (pd.until && pd.days < 1)) return toast('Choose a last day after the first day', 'bad');
+      const { data, error } = await sb.rpc('locker_assign', { p_locker: l.id, p_member: mem.id, p_months: pd.mo, p_start: f.months.value === 'c' ? pd.start : null, p_until: pd.until, p_amount: f.amount.value === '' ? null : Number(f.amount.value),
         p_method: f.method.value, p_ref: f.ref.value.trim() || null, p_deposit: Number(f.deposit.value || 0), p_note: f.note.value.trim() || null, p_recv: f.recv_by?.value || ME.user.id });
-      if (error) return toast(isSetupErr(error) ? 'Run 070_lockers.sql in Supabase first' : errText(error), 'bad');
+      if (error) return toast(isSetupErr(error) || /p_until|p_start|function/i.test(error.message || '') ? 'Run 075_locker_dates.sql in Supabase first' : errText(error), 'bad');
       toast(`Locker ${l.number} given to ${mem.full_name}`, 'good');
       await lockLoad(); lockRefresh();
       if (data.sale) lockReceipt(data.sale); else { closeModal(); after && after(); }
@@ -262,10 +279,11 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
 
 function lockRenew(u, l, after) {
   const from = u.paid_until && u.paid_until >= todayISO() ? `after ${fmtDay(u.paid_until)}` : 'from today';
+  const rfrom = u.paid_until && u.paid_until >= addDaysISO(todayISO(), -1) ? addDaysISO(u.paid_until, 1) : todayISO();
   const body = openModal({ title: `Locker ${esc(l.number)}: take fee`, body: `
     <form id="lk-rform" class="form" novalidate>
       <p class="muted small" style="margin:0"><b>${esc(lockHolder(u))}</b> · paid till ${u.paid_until ? fmtDay(u.paid_until) : '—'}. New months count ${from}.</p>
-      ${lockMonthsHTML(1)}
+      ${lockMonthsHTML(1, rfrom)}
       <label>Fee <span class="muted small">(Rs)</span><input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
       <p class="small lk-fee-note shop-price-note" hidden></p>
       ${lockMethodsHTML()}
@@ -273,12 +291,14 @@ function lockRenew(u, l, after) {
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="lk-rsave">Take fee &amp; get receipt</button></div>
     </form>` });
   const f = body.querySelector('#lk-rform');
-  lockFeeWire(f, () => Number(l.rent));
+  lockFeeWire(f, () => Number(l.rent), null, rfrom);
   f.addEventListener('submit', async e => {
     e.preventDefault();
+    const pd = lockPeriod(f, Number(l.rent), rfrom);
+    if (pd.need || (pd.until && pd.days < 1)) return toast(`Choose a last day after ${fmtDay(addDaysISO(rfrom, -1))}`, 'bad');
     if (f.amount.value === '' || Number(f.amount.value) <= 0) return toast('Enter the fee', 'bad');
     await busy($('lk-rsave'), 'Saving…', async () => {
-      const { data, error } = await sb.rpc('locker_renew', { p_use: u.id, p_months: Number(f.months.value), p_amount: Number(f.amount.value),
+      const { data, error } = await sb.rpc('locker_renew', { p_use: u.id, p_months: pd.mo, p_until: pd.until, p_amount: Number(f.amount.value),
         p_method: f.method.value, p_ref: f.ref.value.trim() || null, p_recv: f.recv_by?.value || ME.user.id });
       if (error) return toast(errText(error), 'bad');
       toast(`Locker ${l.number}: paid till ${fmtDay(data.use.paid_until)}`, 'good');

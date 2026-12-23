@@ -2342,3 +2342,6 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .task { flex-wrap: wrap; } .task-main { flex: 1 1 260px; } .task-actions { flex: 0 1 auto; max-width: 100%; }
 .fee-task { margin: 0; font-size: .82rem; color: var(--brand-text); }
 .fa-list ul { margin: .4rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; }
+.mem-ids.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .mem-ids.three { grid-template-columns: 1fr 1fr; } .mem-ids.three .lk { grid-column: 1 / -1; } }
+.lk-period { margin: -.2rem 0 0; }
