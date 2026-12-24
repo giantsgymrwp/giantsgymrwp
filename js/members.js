@@ -2,6 +2,8 @@
 const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false, recent: { kind: '', days: 7 }, renewals: null };
 
 const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
+// fees and receipts: the administrator, managers and receptionists can correct them (077); everyone but the administrator gives a reason and the administrator and managers are told
+const canEditFee = () => canWrite();
 const isOwner = () => isBossRole(ME.role);
 // everything a member still owes (all memberships, once 014 is run)
 const owedOf = s => Math.max(Number(s?.total_owed) || 0, Number(s?.balance) || 0);   // owner or manager: discounts, approvals, plans
@@ -616,14 +618,14 @@ async function openMember(id) {
     ${(subs.data || []).length ? `<ul class="hist">${subs.data.map(x => `
       <li><span><strong>${esc(x.plans?.name || 'Plan')}</strong><br><span class="muted small">${fmtDay(x.start_date)} – ${fmtDay(x.end_date)}</span></span>
           <span class="hist-right"><span class="num">${money(Number(x.price) + Number(x.admission_fee || 0))}</span>
-          ${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-dates="${x.id}">Edit fee / dates</button>` : ''}</span></li>`).join('')}</ul>`
+          ${canEditFee() ? `<button class="btn btn-ghost sm" data-dates="${x.id}">Edit fee / dates</button>` : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No plans yet.</p>'}
 
     <h3 class="sub-h">Payments</h3>
     ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => { const ps = (subs.data || []).find(x => x.id === p.subscription_id); return `
-      <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span>${ps ? ` <span class="muted small">· ${esc(ps.plans?.name || 'Plan')}</span>` : (subs.data || []).length && !p.subscription_id ? ` <span class="pay-unlinked small">Not counted towards a plan${ME.role === 'owner' ? ': tap Edit' : ''}</span>` : ''}<br>
+      <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span>${ps ? ` <span class="muted small">· ${esc(ps.plans?.name || 'Plan')}</span>` : (subs.data || []).length && !p.subscription_id ? ` <span class="pay-unlinked small">Not counted towards a plan${canEditFee() ? ': tap Edit' : ''}</span>` : ''}<br>
           <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', p.time_unknown ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
-          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span><button class="btn btn-ghost sm" data-payrc="${p.id}" title="See or print this receipt as it is now">Receipt</button>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${ME.role === 'owner' ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`; }).join('')}</ul>`
+          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span><button class="btn btn-ghost sm" data-payrc="${p.id}" title="See or print this receipt as it is now">Receipt</button>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${canEditFee() ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`; }).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
 
@@ -686,48 +688,55 @@ async function openMember(id) {
   body.querySelector('#m-restore')?.addEventListener('click', e => setActive(true, e.currentTarget));
 }
 
-// Change a membership's start date (the end date moves with it)
-function changeDates(mem, sub) {
+// Change a membership's dates and fee (administrator, managers, receptionists; others give a reason)
+const FEE_WHY = () => ME.role === 'owner' ? '' : `<label>Reason *<input name="why" maxlength="120" required placeholder="e.g. Fee was Rs 3,500, typed 3,000"></label>
+      <p class="muted small">The administrator and managers are told about this change.</p>`;
+function changeDates(mem, sub, back) {
   if (!sub) return;
-  const boss = isOwner(), plan = sub.plans || {};
-  const hasLen = plan.duration_days || plan.duration_months;
-  const body = setModal(`Change dates · ${esc(sub.plans?.name || 'Plan')}`, `
+  const plan = sub.plans || {}, hasLen = plan.duration_days || plan.duration_months, owner = ME.role === 'owner';
+  const body = setModal(`Edit fee / dates · ${esc(sub.plans?.name || 'Plan')}`, `
     <form id="dt-form" class="form" novalidate>
       <p class="muted" style="margin-top:0">${esc(mem.full_name)} · now ${fmtDay(sub.start_date)} – ${fmtDay(sub.end_date)}</p>
       <div class="grid2">
         <label>Start date<input type="date" name="start" value="${sub.start_date}" required></label>
-        <label>End date ${boss ? '' : '<span class="muted small">(follows the plan)</span>'}<input type="date" name="end" value="${sub.end_date}" ${boss ? '' : 'readonly'}></label>
+        <label>End date<input type="date" name="end" value="${sub.end_date}"></label>
       </div>
-      ${boss ? '<p class="muted small">The end date moves with the start date by the plan’s length. You can also set it yourself (e.g. to give extra days).</p>' : ''}
-      ${ME.role === 'owner' ? `<div class="grid2">
-        <label>Plan fee (Rs)<input type="number" name="price" min="0" step="1" value="${Number(sub.price)}"></label>
-        <label>Admission fee (Rs)<input type="number" name="adm" min="0" step="1" value="${Number(sub.admission_fee || 0)}"></label>
-      </div><p class="muted small" id="dt-total"></p>` : ''}
+      <p class="muted small">The end date moves with the start date by the plan’s length. You can also set it yourself (e.g. to give extra days).</p>
+      <div class="grid2">
+        <label>Plan fee (Rs)<input type="number" name="price" min="0" step="1" value="${Number(sub.price)}" inputmode="numeric"></label>
+        <label>Admission fee (Rs)<input type="number" name="adm" min="0" step="1" value="${Number(sub.admission_fee || 0)}" inputmode="numeric"></label>
+      </div><p class="muted small" id="dt-total"></p>
+      ${FEE_WHY()}
       <p class="error" id="dt-err" hidden></p>
-      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="dt-back">Back</button><button class="btn btn-primary" id="dt-save">Save dates</button></div>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="dt-back">Back</button><button class="btn btn-primary" id="dt-save">Save</button></div>
     </form>`);
   const f = body.querySelector('#dt-form');
   f.start.addEventListener('change', () => { if (hasLen && f.start.value) f.end.value = planEnd(plan, f.start.value); });
-  const tot = () => { const t = body.querySelector('#dt-total'); if (t) t.textContent = `Total for this membership: ${money(Number(f.price.value || 0) + Number(f.adm.value || 0))} (was ${money(Number(sub.price) + Number(sub.admission_fee || 0))}). What the member owes changes with it.`; };
-  f.price?.addEventListener('input', tot); f.adm?.addEventListener('input', tot); tot();
-  body.querySelector('#dt-back').addEventListener('click', () => openMember(mem.id));
+  const tot = () => { body.querySelector('#dt-total').textContent = `Total for this membership: ${money(Number(f.price.value || 0) + Number(f.adm.value || 0))} (was ${money(Number(sub.price) + Number(sub.admission_fee || 0))}). What the member owes changes with it.`; };
+  f.price.addEventListener('input', tot); f.adm.addEventListener('input', tot); tot();
+  body.querySelector('#dt-back').addEventListener('click', () => back ? back() : openMember(mem.id));
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const err = body.querySelector('#dt-err'); err.hidden = true;
-    if (!f.start.value || !f.end.value) { err.textContent = 'Choose the dates.'; err.hidden = false; return; }
-    if (f.end.value < f.start.value) { err.textContent = 'The end date is before the start date.'; err.hidden = false; return; }
+    const bad = t => { err.textContent = t; err.hidden = false; };
+    if (!f.start.value || !f.end.value) return bad('Choose the dates.');
+    if (f.end.value < f.start.value) return bad('The end date is before the start date.');
+    const why = f.why ? f.why.value.trim() : '';
+    if (f.why && !why) { f.why.focus(); return bad('Write the reason for the change.'); }
     await busy(body.querySelector('#dt-save'), 'Saving…', async () => {
-      const upd = { start_date: f.start.value, end_date: f.end.value };
-      if (f.price) { upd.price = Math.max(0, Number(f.price.value || 0)); upd.admission_fee = Math.max(0, Number(f.adm.value || 0)); }
-      const { error } = await sb.from('subscriptions').update(upd).eq('id', sub.id);
-      if (error) { err.textContent = errText(error); err.hidden = false; return; }
-      toast('Membership updated', 'good'); openMember(mem.id);
+      const price = Math.max(0, Number(f.price.value || 0)), adm = Math.max(0, Number(f.adm.value || 0));
+      let { data, error } = await sb.rpc('edit_fee', { p_sub: sub.id, p_start: f.start.value, p_end: f.end.value, p_price: price, p_adm: adm, p_reason: why });
+      if (error && isSetupErr(error) && owner) {   // 077 not run yet: the administrator can still save the old way
+        ({ error } = await sb.from('subscriptions').update({ start_date: f.start.value, end_date: f.end.value, price, admission_fee: adm }).eq('id', sub.id));
+      }
+      if (error) return bad(isSetupErr(error) ? 'Run 077_desk_fee_edits.sql in Supabase first.' : errText(error));
+      toast(data?.summary ? `Saved: ${data.summary}` : 'Membership updated', 'good'); back ? back() : openMember(mem.id);
     });
   });
 }
 
-// Administrator: correct a payment's amount or method (the change is written into the receipt's note)
-function editPayment(mem, p, subs = []) {
+// Correct a payment: amount, mode, date, plan, received by (the change is written into the receipt's note and the edit log)
+function editPayment(mem, p, subs = [], back) {
   if (!p) return;
   // which plan this payment counts towards: a payment taken before the plan was added has none
   const guess = !p.subscription_id && subs.length ? (subs.find(x => x.start_date <= new Date(p.paid_at).toLocaleDateString('en-CA') && x.end_date >= new Date(p.paid_at).toLocaleDateString('en-CA')) || subs[0]) : null;
@@ -745,13 +754,14 @@ function editPayment(mem, p, subs = []) {
       ${subSel}
       <label>Date paid<input type="date" name="paid_on" value="${new Date(p.paid_at).toLocaleDateString('en-CA')}" max="${todayISO()}"></label>
       ${recvByHTML().replace('<select name="recv_by" class="recv-select">', `<select name="recv_by" class="recv-select" data-current="${p.received_by || ''}">`)}
-      <label>Reason <span class="muted small">(kept with the receipt)</span><input name="why" maxlength="120" placeholder="e.g. Typed 5000 instead of 500"></label>
+      <label>Reason ${ME.role === 'owner' ? '<span class="muted small">(kept with the receipt)</span>' : '*'}<input name="why" maxlength="120" ${ME.role === 'owner' ? '' : 'required'} placeholder="e.g. Typed 5000 instead of 500"></label>
+      ${ME.role === 'owner' ? '' : '<p class="muted small">The administrator and managers are told about this change.</p>'}
       <p class="muted small">What the member owes, Payments, statements and Analysis all update. A day already closed keeps its counted cash.</p>
       <p class="error" id="pe-err" hidden></p>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" id="pe-back">Back</button><button class="btn btn-primary" id="pe-save">Save payment</button></div>
     </form>`);
   const f = body.querySelector('#pe-form');
-  body.querySelector('#pe-back').addEventListener('click', () => openMember(mem.id));
+  body.querySelector('#pe-back').addEventListener('click', () => back ? back() : openMember(mem.id));
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const err = body.querySelector('#pe-err'); err.hidden = true;
@@ -761,7 +771,8 @@ function editPayment(mem, p, subs = []) {
     const day0 = new Date(p.paid_at).toLocaleDateString('en-CA'), day = f.paid_on.value || day0;
     if (day > todayISO()) { err.textContent = 'The date can’t be in the future.'; err.hidden = false; return; }
     const sub = f.sub ? (f.sub.value || null) : (p.subscription_id || null), subTo = subs.find(x => x.id === sub);
-    if (amt === Number(p.amount) && method === p.method && recv === p.received_by && day === day0 && sub === (p.subscription_id || null)) return openMember(mem.id);
+    if (amt === Number(p.amount) && method === p.method && recv === p.received_by && day === day0 && sub === (p.subscription_id || null)) return back ? back() : openMember(mem.id);
+    if (ME.role !== 'owner' && !f.why.value.trim()) { f.why.focus(); err.textContent = 'Write the reason for the change.'; err.hidden = false; return; }
     const what = [amt !== Number(p.amount) ? `${money(p.amount)} → ${money(amt)}` : '', method !== p.method ? `${METHOD_LABEL[p.method]} → ${METHOD_LABEL[method]}` : '',
       recv !== p.received_by ? `received by ${f.recv_by.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}` : '',
       day !== day0 ? `date ${fmtDay(day0)} → ${fmtDay(day)}` : '',
@@ -771,9 +782,13 @@ function editPayment(mem, p, subs = []) {
       const upd = { amount: amt, method, note, received_by: recv, subscription_id: sub };
       if (method !== p.method && method !== 'cash') { upd.verified_at = null; }
       if (day !== day0) { upd.paid_at = new Date(`${day}T12:00:00`).toISOString(); upd.time_unknown = true; }
-      let { error } = await sb.from('payments').update(upd).eq('id', p.id);
-      if (error && /verified_at|time_unknown/i.test(error.message)) { delete upd.verified_at; delete upd.time_unknown; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
-      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      let { data, error } = await sb.rpc('edit_payment', { p_payment: p.id, p_amount: amt, p_method: method, p_paid_on: day, p_recv: recv || null, p_sub: sub, p_reason: f.why.value.trim() });
+      if (!error && data) Object.assign(upd, { note: data.note, paid_at: data.paid_at, verified_at: data.verified_at });
+      if (error && isSetupErr(error) && ME.role === 'owner') {   // 077 not run yet: the administrator can still save the old way
+        ({ error } = await sb.from('payments').update(upd).eq('id', p.id));
+        if (error && /verified_at|time_unknown/i.test(error.message)) { delete upd.verified_at; delete upd.time_unknown; ({ error } = await sb.from('payments').update(upd).eq('id', p.id)); }
+      }
+      if (error) { err.textContent = isSetupErr(error) ? 'Run 077_desk_fee_edits.sql in Supabase first.' : errText(error); err.hidden = false; return; }
       toast(`Payment updated: ${what}`, 'good');
       paymentReceipt(mem, Object.assign({}, p, upd), subs, null);   // show the corrected receipt straight away
     });

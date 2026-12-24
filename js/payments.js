@@ -359,6 +359,7 @@ async function openReceipt(r) {
     </div>` : ''}
     <div class="btn-row end no-print">
       ${r.t === 'fee' && !pend ? '<button class="btn btn-ghost danger" id="rc-cancel">Cancel this receipt…</button>' : ''}
+      ${r.t === 'fee' && typeof canEditFee === 'function' && canEditFee() ? '<button class="btn btn-ghost" id="rc-edit">Edit receipt</button>' : ''}
       ${r.t === 'sale' && (ME.role === 'owner' || (r.by === ME.user.id && Date.now() - new Date(r.at) < 12 * 36e5)) ? '<button class="btn btn-ghost danger" id="rc-del">Delete</button>' : ''}
       ${num ? `<a class="btn wa" href="${esc(waHref(num, text))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
       <button class="btn btn-ghost" onclick="window.print()">Print</button>
@@ -386,6 +387,13 @@ async function openReceipt(r) {
     toast('Deleted'); closeModal();
   }); });
   $('rc-cancel')?.addEventListener('click', () => cancelForm(r));
+  $('rc-edit')?.addEventListener('click', e => busy(e.currentTarget, '…', async () => {
+    const [m, pay, subs] = await Promise.all([sb.from('members').select('*').eq('id', r.member_id).single(),
+      sb.from('payments').select('*').eq('id', r.id).single(),
+      sb.from('subscriptions').select('*, plans(name, duration_days, duration_months)').eq('member_id', r.member_id).order('start_date', { ascending: false })]);
+    if (m.error || pay.error) return toast(errText(m.error || pay.error), 'bad');
+    editPayment(m.data, pay.data, subs.data || [], () => openReceipt(r));
+  }));
 }
 
 function cancelForm(r) {
