@@ -2358,3 +2358,14 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .mem-code:hover { text-decoration-color: currentColor; }
 .mem-code:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 @media print { .mem-code { color: inherit; text-decoration: none; font-weight: inherit; } }
+
+/* Fees Due: Remove… */
+.fr-opts { display: grid; gap: .45rem; }
+.fr-opt { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.fr-opt:has(input:checked) { border-color: var(--brand-text); background: color-mix(in srgb, var(--brand-text) 8%, transparent); }
+.form .fr-opt input[type=radio] { width: 18px; height: 18px; min-height: 0; flex: none; padding: 0; margin: .15rem 0 0; border: 0; box-shadow: none; accent-color: #ffe600; }
+.form .fr-opt { flex-direction: row; }
+.fr-opt span { display: grid; gap: .15rem; }
+.fr-opt small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.fee-hidden { margin-top: 1.2rem; }
+.fee-hidden .hist { margin-top: .6rem; }

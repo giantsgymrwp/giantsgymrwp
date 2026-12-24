@@ -1,6 +1,6 @@
 // Fees Due: who has a fee coming up or overdue, and reminding them on WhatsApp
 // (the gym version of the clinic's Follow-ups tab)
-const FEES = { tab: null, q: '', sec: '', rows: [], plans: [], rem: {}, ok: true, tasks: {}, taskOk: true };
+const FEES = { tab: null, q: '', sec: '', rows: [], plans: [], rem: {}, ok: true, tasks: {}, taskOk: true, hidden: {}, hideOk: false, showHidden: false };
 
 const FEE_TABS = [
   ['overdue', 'Overdue', 'Membership ended, not renewed yet (last 60 days)'],
@@ -65,6 +65,9 @@ async function loadFees() {
   ]);
   FEES.rows = (Array.isArray(rows) ? rows : []).filter(m => !isTestId(m.member_id));   // test members (065) aren't chased for fees
   FEES.plans = plans.data || [];
+  const hid = await sb.from('fee_due_hidden').select('*');   // taken off Fees Due (079)
+  FEES.hideOk = !hid.error; FEES.hidden = {};
+  (hid.data || []).forEach(h => { FEES.hidden[h.member_id] = h; });
   FEES.ok = !rem.error;
   FEES.rem = {};
   (rem.data || []).forEach(r => { (FEES.rem[r.member_id] = FEES.rem[r.member_id] || []).push(r); });
@@ -75,12 +78,15 @@ async function loadFees() {
   (tk.data || []).forEach(k => { if (k.member_id) (FEES.tasks[k.member_id] = FEES.tasks[k.member_id] || []).push(k); });
 }
 
+// taken off Fees Due for this membership end (a renewal brings them back)
+const isFeeHidden = m => FEES.hidden[m.member_id] && FEES.hidden[m.member_id].end_date === m.end_date;
 function feeLists() {
   const t = todayISO(), q = FEES.q.toLowerCase(), digits = FEES.q.replace(/\D/g, '');
   const match = m => (!FEES.sec || m.section === FEES.sec) && (!q || (m.full_name || '').toLowerCase().includes(q)
     || (m.member_code || '').toLowerCase().includes(q) || (digits.length >= 3 && String(m.phone || '').replace(/\D/g, '').includes(digits)));
   const out = Object.fromEntries(FEE_TABS.map(([k]) => [k, []]));
   FEES.rows.filter(match).forEach(m => {
+    if (isFeeHidden(m)) return;
     const g = feeGroup(m, t); if (g) out[g].push(m);
     if (feeOwed(m) > 0 && m.status !== 'rejected' && m.status !== 'pending') out.balance.push(m);
   });
@@ -113,6 +119,20 @@ function drawFees() {
   box.innerHTML = (!FEES.ok ? '<p class="hint small">To keep a record of reminders (who reminded whom, and when), run <b>013_fee_reminders.sql</b> in Supabase. WhatsApp reminders still work without it.</p>' : '')
     + (list.length ? `<div class="fee-cards">${list.map((m, i) => feeCard(m, i)).join('')}</div>`
       : `<div class="empty-big"><strong>${FEES.q ? 'No one matches your search' : { overdue: 'No overdue renewals', today: 'No memberships end today', week: 'No memberships end in the next 7 days', month: 'Nothing due in 8–30 days', balance: 'No unpaid balances' }[FEES.tab]}</strong><p class="muted">Nice work.</p></div>`);
+  // taken off Fees Due: a quiet line to see them and put them back
+  const hidden = FEES.rows.filter(m => isFeeHidden(m) && (!FEES.sec || m.section === FEES.sec));
+  if (hidden.length) {
+    box.insertAdjacentHTML('beforeend', `<section class="fee-hidden"><button type="button" class="link-btn" id="fee-hid-tog">${hidden.length} taken off Fees Due · ${FEES.showHidden ? 'Hide' : 'Show'}</button>
+      ${FEES.showHidden ? `<ul class="hist">${hidden.map(m => { const h = FEES.hidden[m.member_id]; return `<li><span><strong>${esc(m.full_name)}</strong> <span class="muted small">${memCode(m.member_code, m.member_id)}</span><br>
+        <span class="muted small">Membership ended ${fmtDay(m.end_date)}${h.reason ? ` · “${esc(h.reason)}”` : ''} · by ${esc(nameOf(h.hidden_by))}, ${fmtDay(new Date(h.hidden_at).toLocaleDateString('en-CA'))}</span></span>
+        <span class="hist-right">${canEditFee() ? `<button class="btn btn-ghost sm" data-funhide="${m.member_id}">Put back</button>` : ''}</span></li>`; }).join('')}</ul>` : ''}</section>`);
+    $('fee-hid-tog').addEventListener('click', () => { FEES.showHidden = !FEES.showHidden; drawFees(); });
+    box.querySelectorAll('[data-funhide]').forEach(b => b.addEventListener('click', () => busy(b, '…', async () => {
+      const { error } = await sb.rpc('fee_due_remove', { p_member: b.dataset.funhide, p_mode: 'unhide' });
+      if (error) return toast(errText(error), 'bad');
+      delete FEES.hidden[b.dataset.funhide]; toast('Back on Fees Due', 'good'); drawFees();
+    })));
+  }
   wireFeeCards(box);
 }
 
@@ -166,6 +186,7 @@ function feeCard(m, i = 0) {
       ${isBossRole(ME.role) && FEES.taskOk ? `<button class="btn btn-ghost sm" data-assign="${m.member_id}">${(FEES.tasks[m.member_id] || []).length ? 'Assign again' : 'Assign to staff'}</button>` : ''}
       ${tab === 'balance' ? `<button class="btn btn-primary sm" data-collect="${m.member_id}">Collect</button>` : `<button class="btn btn-primary sm" data-renew="${m.member_id}">Renew</button>`}
       <button class="btn btn-ghost sm" data-open="${m.member_id}">Open</button>
+      ${typeof canEditFee === 'function' && canEditFee() ? `<button class="btn btn-ghost sm" data-fremove="${m.member_id}">Remove…</button>` : ''}
     </div>
   </article>`;
 }
@@ -198,6 +219,73 @@ function wireFeeCards(box) {
   };
   box.querySelectorAll('[data-renew]').forEach(b => b.addEventListener('click', () => withMember(b.dataset.renew, openRenewal)));
   box.querySelectorAll('[data-collect]').forEach(b => b.addEventListener('click', () => withMember(b.dataset.collect, openCollect)));
+  box.querySelectorAll('[data-fremove]').forEach(b => b.addEventListener('click', () => feeRemove(find(b.dataset.fremove), FEES.tab)));
+}
+
+// "Remove…": the member is on Fees Due by mistake. Say why, and the app fixes the cause (079_fee_due_remove.sql)
+async function feeRemove(m, tab) {
+  const owed = feeOwed(m), owner = ME.role === 'owner', bal = tab === 'balance';
+  const body = openModal({ title: `Remove from Fees Due · ${esc(m.full_name)}`, body: '<div class="charging"><span></span></div>', onClose: async () => { await loadFees(); drawFees(); } });
+  // payments that don't count towards any plan: often the reason a balance shows
+  const { data: loose } = bal ? await sb.from('payments').select('id, amount, method, paid_at, receipt_no, time_unknown').eq('member_id', m.member_id).is('subscription_id', null).order('paid_at', { ascending: false }).limit(10) : { data: [] };
+  const opts = bal ? [
+    ['paid', 'They already paid', `Enter the payment on the day it was paid${owed ? ` (${money(owed)} owed)` : ''}.`],
+    ...((loose || []).length ? [['link', 'The payment is already entered', 'It was saved without a plan, so it isn’t counted. Count it towards the plan.']] : []),
+    ['nothing_owed', 'Nothing is owed: the fee was entered wrong', `The fee is lowered so ${money(owed)} is no longer owed.`],
+  ] : [
+    ['renewed', 'They already renewed', 'Enter the renewal and set its start date (it can be earlier than today). To put the payment on the day they paid, tap Edit on that payment afterwards.'],
+    ['dates', 'The end date is wrong', 'Correct the membership dates.'],
+    ['hide', 'Not renewing, or on the list by mistake', 'Take them off Fees Due. They come back if they renew later.'],
+  ];
+  const methods = ['cash', 'jazzcash', 'easypaisa', 'bank_transfer', 'card'];
+  setModal(`Remove from Fees Due · ${esc(m.full_name)}`, `
+    <form id="fr-form" class="form" novalidate>
+      <p class="muted" style="margin-top:0">${memCode(m.member_code, m.member_id)} · ${esc(m.plan_name || 'Plan')} · ${bal ? `${money(owed)} owed` : `ended ${fmtDay(m.end_date)}`}</p>
+      <div class="fr-opts" role="radiogroup" aria-label="Why">${opts.map(([k, l, h], i) => `<label class="fr-opt"><input type="radio" name="mode" value="${k}" ${i ? '' : 'checked'}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</div>
+      <div data-for="paid">
+        <div class="grid2">
+          <label>Amount (Rs)<input name="amount" type="number" min="1" step="1" inputmode="numeric" value="${owed || ''}"></label>
+          <label>Date paid<input name="date" type="date" value="${todayISO()}" max="${todayISO()}"></label>
+        </div>
+        <div><span class="lbl">Mode of payment</span><div class="chips tight">${methods.map((k, i) => `<label class="chip"><input type="radio" name="method" value="${k}" ${i ? '' : 'checked'}>${METHOD_LABEL[k]}</label>`).join('')}</div></div>
+        <label>Gym receipt no. <span class="muted small">(optional, from the paper receipt)</span><input name="paper" inputmode="numeric" maxlength="20"></label>
+      </div>
+      <div data-for="link">${(loose || []).map((p, i) => `<label class="fr-opt"><input type="radio" name="pay" value="${p.id}" ${i ? '' : 'checked'}><span><b>${money(p.amount)} · ${METHOD_LABEL[p.method] || p.method}</b><small>Receipt ${p.receipt_no} · ${fmtDay(new Date(p.paid_at).toLocaleDateString('en-CA'))}</small></span></label>`).join('')}</div>
+      <label data-for="paid link nothing_owed hide">Reason ${owner ? '<span class="muted small">(optional)</span>' : '*'}<input name="why" maxlength="120" placeholder="e.g. Paid cash on 10 Dec, wasn’t entered"></label>
+      ${owner ? '' : '<p class="muted small" data-for="paid link nothing_owed hide">The administrator and managers are told about this.</p>'}
+      ${FEES.hideOk ? '' : '<p class="hint small">This needs <b>079_fee_due_remove.sql</b> run in Supabase.</p>'}
+      <p class="error" id="fr-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="fr-go">Continue</button></div>
+    </form>`);
+  const f = $('fr-form'), mode = () => f.querySelector('[name=mode]:checked').value;
+  const show = () => { const k = mode(); f.querySelectorAll('[data-for]').forEach(x => { x.hidden = !x.dataset.for.split(' ').includes(k); });
+    $('fr-go').textContent = { paid: 'Save payment', link: 'Count it', nothing_owed: 'Lower the fee', hide: 'Take off Fees Due', renewed: 'Open renewal', dates: 'Edit dates' }[k]; };
+  f.addEventListener('change', show); show();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const k = mode(), err = $('fr-err'), why = f.why.value.trim(); err.hidden = true;
+    const bad = t => { err.textContent = t; err.hidden = false; };
+    if (k === 'renewed' || k === 'dates') {
+      const { data: mem, error } = await sb.from('members').select('*').eq('id', m.member_id).single();
+      if (error) return bad(errText(error));
+      if (k === 'renewed') return openRenewal(mem, m);
+      const { data: sub } = await sb.from('subscriptions').select('*, plans(name, duration_days, duration_months)').eq('id', m.subscription_id).single();
+      return changeDates(mem, sub, async () => { closeModal(); });
+    }
+    if (!owner && !why) { f.why.focus(); return bad('Write the reason.'); }
+    const args = { p_member: m.member_id, p_mode: k, p_reason: why };
+    if (k === 'paid') {
+      const amt = Number(f.amount.value || 0); if (amt <= 0) return bad('Enter the amount.');
+      if (!f.date.value || f.date.value > todayISO()) return bad('Choose the date it was paid (today or earlier).');
+      Object.assign(args, { p_amount: amt, p_method: f.querySelector('[name=method]:checked').value, p_date: f.date.value, p_paper: f.paper.value.trim() || null });
+    }
+    if (k === 'link') args.p_payment = f.querySelector('[name=pay]:checked')?.value;
+    await busy($('fr-go'), 'Saving…', async () => {
+      const { data, error } = await sb.rpc('fee_due_remove', args);
+      if (error) return bad(isSetupErr(error) ? 'Run 079_fee_due_remove.sql in Supabase first.' : errText(error));
+      toast(data?.summary || 'Done', 'good'); closeModal();
+    });
+  });
 }
 
 function feeNoteForm(m) {
