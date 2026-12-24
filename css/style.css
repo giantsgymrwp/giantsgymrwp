@@ -2369,3 +2369,4 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .fr-opt small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .fee-hidden { margin-top: 1.2rem; }
 .fee-hidden .hist { margin-top: .6rem; }
+@media (max-width: 760px) { .mw-note { display: none; } }

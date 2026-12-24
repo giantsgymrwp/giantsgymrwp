@@ -644,7 +644,7 @@ VIEWS.myworkout = {
       setTimeout(() => templatePicker(m), 400);
     });
     // fit the frame to the screen so there's one scroll (inside it), on phones, tablets and computers
-    const fit = () => { const f = $('mw-frame'); if (!f) return removeEventListener('resize', fit); f.style.height = Math.max(460, innerHeight - f.getBoundingClientRect().top - 34) + 'px'; };
+    const fit = () => { const f = $('mw-frame'); if (!f) return removeEventListener('resize', fit); f.style.height = Math.max(460, innerHeight - f.getBoundingClientRect().top - (innerWidth <= 760 ? 4 : 34)) + 'px'; };
     fit(); addEventListener('resize', fit); setTimeout(fit, 300);
   },
 };

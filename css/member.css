@@ -659,6 +659,12 @@ html.mb-self, html.mb-self body.mb-body { background: transparent !important; }
 html.mb-self .mb-body { --mb-bg: #0b0b0c; --mb-plate: #151517; --mb-plate-rgb: 21 21 23; }
 html.mb-self[data-theme="light"] .mb-body { --mb-bg: #f4f4f1; --mb-plate: #ffffff; --mb-plate-rgb: 255 255 255; }
 html.mb-self #mb-tabs { display: none !important; }
-html.mb-self .mb-body .mb-root { max-width: 640px; margin: 0; padding: 0 2px 1.5rem; }
+html.mb-self .mb-body .mb-root { max-width: 640px; margin: 0; padding: 0 2px 8rem; }
 html.mb-self .mb-body .mb-h { display: none; }
 html.mb-self .mb-page > :first-child { margin-top: 0; }
+
+/* rest timer in My workout: at the bottom (no menu bar there); between-exercise rest has 2–5 min choices */
+html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+.mb-rest-min { flex-basis: 100%; display: flex; gap: .35rem; }
+.mb-rest-min button { flex: 1; min-height: 34px; border-radius: 10px; border: 1px solid var(--mb-steel); background: transparent; color: inherit; font: inherit; font-size: .8rem; font-weight: 700; }
+.mb-rest-min button[aria-pressed="true"] { background: var(--mb-accent); border-color: var(--mb-accent); color: #111; }

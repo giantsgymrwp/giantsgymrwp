@@ -651,14 +651,19 @@ function workoutHTML(D, W) {
 }
 // rest timer: a ring that counts down above the menu; buzzes when it's time for the next set
 const REST = { end: 0, total: 0, t: null };
-function restStart(sec, label) {
+// My workout: a longer rest after the last set of an exercise, 2–5 minutes (remembered on this phone)
+const exRestMin = () => { const n = Number((() => { try { return localStorage.getItem('gg-m-exrest'); } catch (_) { return 0; } })()); return n >= 2 && n <= 5 ? n : 2; };
+function restStart(sec, label, between) {
   clearInterval(REST.t);
   REST.total = sec; REST.end = Date.now() + sec * 1000;
   let el = $('mb-rest');
   if (!el) { el = document.createElement('div'); el.id = 'mb-rest'; el.className = 'mb-rest'; el.setAttribute('role', 'timer'); document.body.append(el); }
   el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="trk"/><circle cx="24" cy="24" r="20" class="val" id="mb-rest-arc" transform="rotate(-90 24 24)"/></svg>
-    <span class="mb-rest-txt"><b id="mb-rest-s">${sec}</b><small>Rest · ${esc(label)}</small></span>
-    <button class="btn btn-ghost sm" id="mb-rest-add">+15s</button><button class="btn btn-ghost sm" id="mb-rest-skip">Skip</button>`;
+    <span class="mb-rest-txt"><b id="mb-rest-s">${sec}</b><small>${between ? 'Rest before ' : 'Rest · '}${esc(label)}</small></span>
+    <button class="btn btn-ghost sm" id="mb-rest-add">+15s</button><button class="btn btn-ghost sm" id="mb-rest-skip">Skip</button>
+    ${between ? `<div class="mb-rest-min" role="group" aria-label="Rest between exercises">${[2, 3, 4, 5].map(n => `<button type="button" data-exmin="${n}" aria-pressed="${n * 60 === sec}">${n} min</button>`).join('')}</div>` : ''}`;
+  el.classList.toggle('between', !!between);
+  el.querySelectorAll('[data-exmin]').forEach(b => b.onclick = () => { try { localStorage.setItem('gg-m-exrest', b.dataset.exmin); } catch (_) {} restStart(Number(b.dataset.exmin) * 60, label, true); });
   el.classList.remove('ding'); el.hidden = false; requestAnimationFrame(() => el.classList.add('show'));
   $('mb-rest-add').onclick = () => { REST.end += 15000; REST.total += 15; tick(); };
   $('mb-rest-skip').onclick = () => restStop();
@@ -690,7 +695,10 @@ function wirePlan() {
       const nb = root().querySelector(`[data-set="${id}"]`); if (on && nb) { nb.classList.add('pop'); nb.focus({ preventScroll: true }); }
       const rest = Number(b.dataset.rest);
       const items = W.items.filter(i => i.day === MB.planDay), allDone = items.every((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean));
-      if (on && rest > 0 && !allDone) restStart(rest, b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
+      const x = Number(id.split('-')[0]), exDone = Array.from({ length: setsOf(items[x]) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean);
+      const next = items.find((i, j) => j !== x && !Array.from({ length: setsOf(i) }, (_, k) => done.has(`${j}-${k}`)).every(Boolean));
+      if (on && SELF && exDone && !allDone) restStart(exRestMin() * 60, next ? next.exercise : 'the next exercise', true);   // finished an exercise
+      else if (on && rest > 0 && !allDone) restStart(rest, b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
     }));
     $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); restStop(); draw(); });
   }
