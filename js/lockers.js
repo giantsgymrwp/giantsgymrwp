@@ -127,7 +127,7 @@ function lockSheet(l) {
       <div class="lk-sheet-top"><span class="lk-tile ${LOCK_ST[st][1]} big"><b>${esc(l.number)}</b></span>
         <div><span class="pill">${LOCK_ST[st][0]}</span><br><span class="muted small">${l.section ? SECTION_LABEL[l.section] : 'Both sections'} · fee ${money(l.rent)} a month${l.note ? ' · ' + esc(l.note) : ''}</span></div></div>
       ${u ? `<dl class="facts">
-        <div><dt>Given to</dt><dd>${u.staff_id ? `${esc(u.holder_name || 'Staff')} <span class="pill">Staff</span>` : u.members ? `<button type="button" class="link-btn" id="lk-mem">${esc(u.members.full_name)}</button> <span class="muted small">${esc(u.members.member_code || '')}</span>` : esc(u.holder_name || '—')}</dd></div>
+        <div><dt>Given to</dt><dd>${u.staff_id ? `${esc(u.holder_name || 'Staff')} <span class="pill">Staff</span>` : u.members ? `<button type="button" class="link-btn" id="lk-mem">${esc(u.members.full_name)}</button> <span class="muted small">${memCode(u.members.member_code, u.member_id)}</span>` : esc(u.holder_name || '—')}</dd></div>
         <div><dt>Since</dt><dd>${fmtDay(u.start_date)}</dd></div>
         <div><dt>Fee paid till</dt><dd class="${st === 'due' ? 'due' : ''}">${u.staff_id ? 'Staff locker · no fee' : u.paid_until ? fmtDay(u.paid_until) : Number(l.rent) > 0 ? 'Not paid' : 'Free locker'}</dd></div>
         ${Number(u.deposit) ? `<div><dt>Key deposit</dt><dd>${money(u.deposit)}</dd></div>` : ''}
@@ -199,7 +199,7 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
   const body = openModal({ title: locker ? `Give locker ${esc(locker.number)}` : `Locker for ${esc(member.full_name)}`, body: `
     <form id="lk-form" class="form" novalidate autocomplete="off">
       ${locker ? '' : `<label>Locker<select name="locker">${free.map(l => `<option value="${l.id}">${esc(l.number)}${l.section ? '' : ' (both)'} · ${money(l.rent)}/month</option>`).join('')}</select></label>`}
-      ${member ? `<p class="muted small" style="margin:0">For <b>${esc(member.full_name)}</b> ${esc(member.member_code || '')}</p>` : `
+      ${member ? `<p class="muted small" style="margin:0">For <b>${esc(member.full_name)}</b> ${memCode(member.member_code, member.id)}</p>` : `
       <div class="seg lk-for" role="radiogroup" aria-label="Give to"><button type="button" data-for="member" aria-selected="true">Member</button><button type="button" data-for="staff" aria-selected="false">Staff</button></div>
       <label class="lk-staff-pick" hidden>Staff member<select name="staff"><option value="">Loading…</option></select></label>
       <label class="lk-mem-pick">Member

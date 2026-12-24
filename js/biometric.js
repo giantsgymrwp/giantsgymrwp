@@ -160,7 +160,7 @@ async function drawBioPanel(box) {
       </div>
       ${rep && memOnM.length > 450 ? '<p class="small warn-text">The machine is getting full (a K50 holds about 500 fingerprints). Ask the supplier about the capacity of yours.</p>' : ''}
       ${memNeed.length ? `<details class="bio-need-list"><summary>${memNeed.length} member${memNeed.length === 1 ? '' : 's'} still to scan a finger</summary>
-        <ul>${memNeed.slice(0, 300).map(u => { const m = memById.get(u.id); return `<li><span>${esc(m.full_name)} <span class="muted small">${esc(m.member_code || '')}</span></span><span class="pill">ID ${u.id}</span></li>`; }).join('')}</ul>
+        <ul>${memNeed.slice(0, 300).map(u => { const m = memById.get(u.id); return `<li><span>${esc(m.full_name)} <span class="muted small">${memCode(m.member_code, m.id)}</span></span><span class="pill">ID ${u.id}</span></li>`; }).join('')}</ul>
         <p class="muted small">At the machine: M/OK → User Mgt. → All Users → their name → Edit → Fingerprint → same finger 3 times.</p></details>` : ''}
     </div>` : `<div class="panel"><h2>Members on the machine</h2><p class="hint">Run <b>044_member_biometric.sql</b> in Supabase to put members on the machine and turn their punches into check-ins.</p></div>`}
     <div id="bio-off-box"></div>

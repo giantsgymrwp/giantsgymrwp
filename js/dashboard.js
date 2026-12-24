@@ -272,7 +272,7 @@ async function renderStaffDashboard() {
         </section>
         <section class="panel"><div class="panel-head"><h2>Renewals due</h2><span class="muted">${expiring.length}</span></div>
           ${expiring.length ? `<table class="table"><tbody>${expiring.slice(0, 8).map(m => `<tr>
-            <td><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')} · ${esc(m.plan_name || '')}</span></td>
+            <td><strong>${esc(m.full_name)}</strong><br><span class="muted small">${memCode(m.member_code, m.member_id)} · ${esc(m.plan_name || '')}</span></td>
             <td class="nowrap">${fmtDay(m.end_date)}</td><td>${statusPill(m.status, m.days_left)}</td><td class="num">${remind(m, 'renew')}</td></tr>`).join('')}</tbody></table>`
             : '<p class="empty">No renewals due this week.</p>'}
         </section>
@@ -286,10 +286,10 @@ async function renderStaffDashboard() {
             ${x.on_leave ? '<span class="pill pill-blue">On leave</span>' : x.checked_in ? '<span class="pill pill-green">In</span>' : '<span class="pill">Not in</span>'}</li>`).join('')}</ul>`
             : '<p class="empty">No one is rostered today.</p>'}</section>` : ''}
         ${canSeeMoney ? `<section class="panel"><div class="panel-head"><h2>Fees owed</h2><span class="muted">${money(duesTotal)}</span></div>
-          ${dues.length ? `<ul class="hist">${dues.slice(0, 6).map(m => `<li><span><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')}</span></span>
+          ${dues.length ? `<ul class="hist">${dues.slice(0, 6).map(m => `<li><span><strong>${esc(m.full_name)}</strong><br><span class="muted small">${memCode(m.member_code, m.member_id)}</span></span>
             <span class="row-end"><b class="due">${money(m.balance)}</b>${remind(m, 'due')}</span></li>`).join('')}</ul>` : '<p class="empty">Nobody owes anything.</p>'}</section>` : ''}
         ${(checkins.data || []).length ? `<section class="panel"><div class="panel-head"><h2>Today's check-ins</h2><span class="muted">${checkins.data.length}</span></div>
-          <ul class="list">${checkins.data.map(a2 => `<li><span><strong>${esc(a2.members?.full_name || 'Member')}</strong> <span class="muted small">${esc(a2.members?.member_code || '')}</span></span>
+          <ul class="list">${checkins.data.map(a2 => `<li><span><strong>${esc(a2.members?.full_name || 'Member')}</strong> <span class="muted small">${memCode(a2.members?.member_code, a2.member_id)}</span></span>
             <span class="muted">${new Date(a2.checked_in_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></li>`).join('')}</ul></section>` : ''}
       </div>
     </div>`;

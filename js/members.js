@@ -1018,7 +1018,7 @@ async function openWaivers() {
   if (error) return setModal('Admission fee switch-offs', `<p class="error">${esc(errText(error))}</p>`);
   const b = setModal('Admission fee switch-offs', data.length ? `<div class="cx-list">${data.map(w => `
     <article class="cx-card requested">
-      <div class="cx-top"><b>${esc(w.members?.full_name || '')} <span class="muted small">${esc(w.members?.member_code || '')} · ${SECTION_LABEL[w.section] || ''}</span></b><b>${money(w.amount)}</b></div>
+      <div class="cx-top"><b>${esc(w.members?.full_name || '')} <span class="muted small">${memCode(w.members?.member_code, w.member_id)} · ${SECTION_LABEL[w.section] || ''}</span></b><b>${money(w.amount)}</b></div>
       ${w.reason ? `<p class="cx-reason">“${esc(w.reason)}”</p>` : ''}
       <p class="muted small">Asked by ${esc(STAFF_NAMES?.[w.requested_by] || 'staff')}, ${new Date(w.requested_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
       <div class="btn-row"><button class="btn btn-primary sm" data-waive="${w.id}:1">Switch it off</button><button class="btn btn-ghost sm" data-waive="${w.id}:0">Keep the fee</button><button class="btn btn-ghost sm" data-openm="${w.member_id}">Open member</button></div>
@@ -1272,7 +1272,7 @@ async function openRegistration() {
         <ul>${data.map(d => {
           const x = stMap[d.id];
           return `<li>
-            <span><b>${esc(d.full_name)}</b> <span class="muted small">${esc(d.member_code || '')} · ${esc(d.phone || '')}</span><br>
+            <span><b>${esc(d.full_name)}</b> <span class="muted small">${memCode(d.member_code, d.id)} · ${esc(d.phone || '')}</span><br>
               <span class="small">${x ? `${statusPill(x.status, x.days_left)} ${x.plan_name ? `${esc(x.plan_name)}, ends ${fmtDay(x.end_date)}` : ''}` : '<span class="muted">Removed member</span>'}</span></span>
             <button type="button" class="btn btn-ghost sm" data-renew="${d.id}">Renew this member</button></li>`; }).join('')}</ul>
       </div>`;
@@ -1416,7 +1416,7 @@ async function openRenewal(mem, s) {
   const body = setModal(`Renew · ${esc(mem.full_name)}`, `
     <form id="ren-form" class="form" novalidate>
       <div class="mem-mini"><span class="avatar sec-${mem.section}">${esc(initials(mem.full_name))}</span>
-        <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${esc(mem.member_code || '')}</span><br>
+        <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${memCode(mem.member_code, mem.id)}</span><br>
         <span class="small">${s.plan_name ? `Last plan: ${esc(s.plan_name)}, ${running ? 'ends' : 'ended'} ${fmtDay(s.end_date)}` : 'No plan yet'}</span>
         ${owedOf(s) > 0 ? `<br><span class="small due">Still owed from before: ${money(owedOf(s))} (collect it separately)</span>` : ''}</span></div>
       <div class="plan-box">${planPickerHTML(offered, current)}</div>

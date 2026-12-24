@@ -305,7 +305,7 @@ function receiptTable(list, { compact = false } = {}) {
     <tbody>${list.map(r => `<tr>
       <td class="muted">${r.no}</td>
       <td>${compact ? rcClock(r) : rcWhen(r)}</td>
-      <td><b>${esc(r.who)}</b>${r.code ? ` <span class="muted small">${esc(r.code)}</span>` : ''}${r.section ? ` <span class="sec-dot sec-${r.section}" title="${SECTION_LABEL[r.section]}"></span>` : ''}</td>
+      <td><b>${esc(r.who)}</b>${r.code ? ` <span class="muted small">${memCode(r.code, r.member_id)}</span>` : ''}${r.section ? ` <span class="sec-dot sec-${r.section}" title="${SECTION_LABEL[r.section]}"></span>` : ''}</td>
       <td>${esc(r.what)}</td>
       <td>${METHOD_LABEL[r.method]}${isOnline(r.method) ? (r.verified ? ' <span class="pill pill-green" title="Verified">✓</span>' : ' <span class="pill" title="Not verified yet">?</span>') : ''}</td>
       <td class="num"><b>${money(r.amount)}</b></td>${compact ? '' : `<td>${esc(nameOf(r.by))}</td>`}
@@ -338,7 +338,7 @@ async function openReceipt(r) {
       <div class="rc-head"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(ME.gym?.name || 'Giants Gym')}</strong><span>Payment receipt</span></div>
         <div class="rc-no">No. ${esc(r.no)}<span>${new Date(r.at).toLocaleDateString('en-GB')}${r.notime ? '' : ' ' + tsTime(r.at)}</span></div></div>
       <dl class="rc-rows">
-        <div><dt>${r.t === 'fee' ? 'Member' : 'Item'}</dt><dd>${esc(r.who)} ${r.code ? `<span class="muted">${esc(r.code)}</span>` : ''}</dd></div>
+        <div><dt>${r.t === 'fee' ? 'Member' : 'Item'}</dt><dd>${esc(r.who)} ${r.code ? `<span class="muted">${memCode(r.code, r.member_id)}</span>` : ''}</dd></div>
         ${r.section ? `<div><dt>Section</dt><dd>${SECTION_LABEL[r.section]}</dd></div>` : ''}
         <div><dt>For</dt><dd>${esc(r.what)}${r.t === 'fee' && plan?.plan_name ? ` · ${esc(plan.plan_name)}` : ''}</dd></div>
         <div><dt>Method</dt><dd>${METHOD_LABEL[r.method]}${r.ref ? ` · ${esc(r.ref)}` : ''}</dd></div>

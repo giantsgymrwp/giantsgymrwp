@@ -321,7 +321,7 @@ function drawAnalysis(a) {
         <div class="panel wide"><h3>Renewals due in the next 4 weeks</h3><p class="muted small">If everyone renews at their plan price</p>
           <div class="fig short" id="fig-fc"><svg role="img" aria-label="Renewals due"></svg></div></div>
         <div class="panel"><h3>Who owes the most</h3><p class="muted small">Unpaid balance on their current plan</p>
-          ${a.dues.length ? `<ul class="hist">${a.dues.slice(0, 6).map(s => `<li><span><strong>${esc(s.full_name)}</strong><br><span class="muted small">${esc(s.member_code || '')} · ${SECTION_LABEL[s.section] || ''}</span></span>
+          ${a.dues.length ? `<ul class="hist">${a.dues.slice(0, 6).map(s => `<li><span><strong>${esc(s.full_name)}</strong><br><span class="muted small">${memCode(s.member_code, s.member_id)} · ${SECTION_LABEL[s.section] || ''}</span></span>
             <span class="row-end"><b class="due">${money(s.balance)}</b>${waNumber(s.phone) ? `<a class="btn btn-ghost sm wa" target="_blank" rel="noopener" href="${esc(waHref(waNumber(s.phone), waFill(tplText('due'), s)))}">Remind</a>` : ''}</span></li>`).join('')}</ul>`
             : '<p class="muted">Nobody owes anything.</p>'}</div>
       </div>

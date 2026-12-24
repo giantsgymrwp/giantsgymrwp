@@ -37,7 +37,7 @@ async function nuMembersPane(box) {
     </div>
     ${rows.length ? `<div class="table-wrap"><table class="table compact nu-otable"><thead><tr><th>Member</th><th class="num">Days logged</th><th class="num">Avg kcal</th><th class="num">Avg protein</th><th>Last logged</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr data-nu-mem="${r.member_id}" tabindex="0">
-        <td><b>${esc(r.full_name)}</b><br><span class="muted small">${esc(r.member_code || '')}${r.section ? ' · ' + SECTION_LABEL[r.section] : ''}</span></td>
+        <td><b>${esc(r.full_name)}</b><br><span class="muted small">${memCode(r.member_code, r.member_id)}${r.section ? ' · ' + SECTION_LABEL[r.section] : ''}</span></td>
         <td class="num">${r.days_logged}<span class="muted small">/${NU.days}</span></td>
         <td class="num">${r.avg_kcal ? nFmt(r.avg_kcal) : '—'}${r.goal_kcal ? `<br><span class="muted small">goal ${nFmt(r.goal_kcal)}</span>` : ''}</td>
         <td class="num">${r.avg_protein ? r.avg_protein + ' g' : '—'}${r.goal_protein ? `<br><span class="muted small">goal ${r.goal_protein} g</span>` : ''}</td>

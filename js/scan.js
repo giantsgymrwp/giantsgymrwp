@@ -287,7 +287,7 @@ async function showScanForm({ img, parsed, scan = null }) {
     if (!ors.length) { prevBox.innerHTML = ''; return; }
     const { data } = await sb.from('members').select('id, full_name, member_code, phone').eq('section', section).or(ors.join(',')).limit(4);
     prevBox.innerHTML = data?.length ? `<div class="prev"><strong>Already a member? Found in your records:</strong><ul>${data.map(d => `<li>
-      <span><b>${esc(d.full_name)}</b> <span class="muted small">${esc(d.member_code || '')} · ${esc(d.phone || '')}</span></span>
+      <span><b>${esc(d.full_name)}</b> <span class="muted small">${memCode(d.member_code, d.id)} · ${esc(d.phone || '')}</span></span>
       <button type="button" class="btn btn-ghost sm" data-renew="${d.id}">Renew this member</button></li>`).join('')}</ul></div>` : '';
     prevBox.querySelectorAll('[data-renew]').forEach(b => b.addEventListener('click', async () => {
       const [{ data: mem }, { data: s }] = await Promise.all([sb.from('members').select('*').eq('id', b.dataset.renew).single(), sb.from('member_status').select('*').eq('member_id', b.dataset.renew).maybeSingle()]);

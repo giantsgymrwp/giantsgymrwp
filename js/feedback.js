@@ -46,7 +46,7 @@ function fbCard(x) {
     </div>
     ${x.tags?.length ? `<div class="fb-tags">${x.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     <p class="fb-msg" dir="auto">${esc(x.message)}</p>
-    ${x.name || x.phone || x.member_code ? `<p class="fb-who small">${esc(x.name || '')}${x.member_code ? ` <a href="#members" data-mc="${esc(x.member_code)}">${esc(x.member_code)}</a>` : ''}${x.phone ? ` · ${esc(x.phone)}` : ''}</p>` : '<p class="fb-who small muted">Anonymous</p>'}
+    ${x.name || x.phone || x.member_code ? `<p class="fb-who small">${esc(x.name || '')}${x.member_code ? ` ${memCode(x.member_code, x.member_id, true)}` : ''}${x.phone ? ` · ${esc(x.phone)}` : ''}</p>` : '<p class="fb-who small muted">Anonymous</p>'}
     ${x.note ? `<p class="fb-note small"><b>Note:</b> ${esc(x.note)}</p>` : ''}
     <div class="btn-row wrap">
       ${x.status !== 'in_progress' && x.status !== 'resolved' ? '<button class="btn btn-ghost sm" data-st="in_progress">Working on it</button>' : ''}
@@ -72,7 +72,6 @@ function wireFbCard(c, x) {
     if (error) return toast(errText(error), 'bad');
     toast('Deleted'); route(true);
   });
-  c.querySelector('[data-mc]')?.addEventListener('click', ev => { ev.preventDefault(); MEM.q = x.member_code; location.hash = '#members'; });
 }
 function fbBadge(n) {
   const a = document.querySelector('#nav [data-view="feedback"]'); if (!a) return;

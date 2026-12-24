@@ -258,7 +258,7 @@ function wirePicker() {
     if (!q) { $('wp-results').innerHTML = ''; return; }
     const hits = W.all.filter(m => m.full_name.toLowerCase().includes(q) || (m.member_code || '').toLowerCase().includes(q)
       || (digits.length >= 3 && (m.phone || '').includes(digits))).slice(0, 12);
-    $('wp-results').innerHTML = hits.length ? hits.map(m => `<li><span><strong>${esc(m.full_name)}</strong><br><span class="muted small">${esc(m.member_code || '')}${m.phone ? ' · ' + esc(m.phone) : ' · no phone'}</span></span>
+    $('wp-results').innerHTML = hits.length ? hits.map(m => `<li><span><strong>${esc(m.full_name)}</strong><br><span class="muted small">${memCode(m.member_code, m.id)}${m.phone ? ' · ' + esc(m.phone) : ' · no phone'}</span></span>
       ${W.picked.has(m.member_id) ? '<span class="pill pill-green">Added</span>' : `<button class="btn btn-ghost sm" data-pick="${m.member_id}">Add</button>`}</li>`).join('') : '<li class="muted">No match.</li>';
     $('wp-results').querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
       const m = W.all.find(x => x.member_id === b.dataset.pick); W.picked.set(m.member_id, m); resetSending(); search(); drawChips(); drawWaAll();
@@ -296,7 +296,7 @@ function drawWaSend() {
     ${rows.length > 40 ? '<p class="muted small">Large group: WhatsApp may restrict numbers that send many identical messages to people who haven’t saved the gym’s number. For big announcements, a broadcast list is safer (see below).</p>' : ''}
     <ul class="hist wa-list">${rows.map(r => `<li>
       <span><strong>${esc(r.m.full_name)}</strong>${r.also.length ? ` <span class="muted small">+ ${r.also.map(a => esc(a.full_name)).join(', ')}</span>` : ''}<br>
-        <span class="muted small">${esc(r.m.member_code || '')} · +${r.num}${r.m.end_date ? ' · ends ' + fmtDay(r.m.end_date) : ''}${Number(r.m.balance) > 0 ? ' · due ' + money(r.m.balance) : ''}</span></span>
+        <span class="muted small">${memCode(r.m.member_code, r.m.id || r.m.member_id)} · +${r.num}${r.m.end_date ? ' · ends ' + fmtDay(r.m.end_date) : ''}${Number(r.m.balance) > 0 ? ' · due ' + money(r.m.balance) : ''}</span></span>
       ${W.sent.has(r.num) ? '<span class="pill pill-green">Sent</span>' : `<a class="btn btn-ghost sm wa" href="${esc(waHref(r.num, waFill(W.body, r.m)))}" target="_blank" rel="noopener" data-num="${r.num}">Send</a>`}</li>`).join('')}</ul>
     <h3 class="sub-h">Broadcast list instead</h3>
     <p class="muted small">Save these numbers to the gym phone, make a WhatsApp broadcast list with them, and paste the message once. Only members who have saved the gym's number receive broadcast messages.</p>

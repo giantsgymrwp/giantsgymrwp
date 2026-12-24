@@ -145,7 +145,7 @@ function feeCard(m, i = 0) {
   const howWord = { whatsapp: 'WhatsApp reminder sent', call: 'Called', note: 'Note' };
   return `<article class="fee-card ${r ? 'reminded' : ''}" data-m="${m.member_id}" style="--i:${Math.min(i, 12)}">
     <div class="fee-top">
-      <div class="fee-who"><b>${esc(m.full_name)}</b><span class="muted small">${esc(m.member_code || '')} · <span class="sec-badge sec-${m.section}">${SECTION_LABEL[m.section] || ''}</span></span></div>
+      <div class="fee-who"><b>${esc(m.full_name)}</b><span class="muted small">${memCode(m.member_code, m.member_id)} · <span class="sec-badge sec-${m.section}">${SECTION_LABEL[m.section] || ''}</span></span></div>
       ${badge}
     </div>
     <div class="fee-facts">

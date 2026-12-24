@@ -4,6 +4,21 @@ const VIEWS = {};            // screens register themselves here: VIEWS.members 
 const ME = {};               // filled in by the app shell: identity, role, section, desk status
 
 const isBossRole = r => r === 'owner' || r === 'manager';
+// A member's number anywhere in the app: tap it to open their member card.
+// (byCode: only the number is known, e.g. feedback, so it's looked up first.)
+const memCode = (code, id, byCode) => !code ? '' : (id || byCode)
+  ? `<span class="mem-code" role="link" tabindex="0" ${id ? `data-open-mem="${esc(id)}"` : `data-open-code="${esc(code)}"`} title="Open member card">${esc(code)}</span>` : esc(code);
+async function openMemCode(el) {
+  let id = el.dataset.openMem;
+  if (!id) { const { data } = await sb.from('members').select('id').eq('member_code', el.dataset.openCode).limit(1).maybeSingle(); id = data?.id; }
+  if (!id) return toast('Member not found', 'bad');
+  if (typeof openMember === 'function') openMember(id);
+}
+['click', 'keydown'].forEach(t => document.addEventListener(t, e => {
+  const el = e.target.closest?.('[data-open-mem], [data-open-code]'); if (!el) return;
+  if (t === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); e.stopPropagation(); openMemCode(el);
+}, true));
 const SECTION_LABEL = { gents: 'Gents', ladies: 'Ladies' };
 const METHOD_LABEL = { cash: 'Cash', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 
@@ -168,7 +183,7 @@ function receiptHTML(r) {
       <div class="rc-no">${r.receipt_no ? `No. ${esc(r.receipt_no)}` : ''}<span>${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>
     </div>
     <dl class="rc-rows">
-      <div><dt>Member</dt><dd>${esc(r.full_name)} <span class="muted">${esc(r.member_code || '')}</span></dd></div>
+      <div><dt>Member</dt><dd>${esc(r.full_name)} <span class="muted">${memCode(r.member_code, r.member_id)}</span></dd></div>
       <div><dt>Section</dt><dd>${SECTION_LABEL[r.section] || ''}</dd></div>
       ${r.plan_name ? `<div><dt>Plan</dt><dd>${esc(r.plan_name)}</dd></div>
       <div><dt>Period</dt><dd>${fmtDay(r.start_date)} – ${fmtDay(r.end_date)}</dd></div>

@@ -113,7 +113,7 @@ function drawPtRequests(box) {
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<section class="panel pt-reqs"><h2>Personal training requests <span class="muted">${list.length}</span></h2>
     <ul class="hr-list">${list.map(r => { const plan = (WK.plans || []).find(p => p.member_id === r.member_id && p.created_by === r.trainer_id && p.status !== 'archived'); return `<li>
-      <span><b>${esc(r.members?.full_name || 'Member')}</b> <span class="muted small">${esc(r.members?.member_code || '')} · ${SECTION_LABEL[r.members?.section] || ''}</span><br>
+      <span><b>${esc(r.members?.full_name || 'Member')}</b> <span class="muted small">${memCode(r.members?.member_code, r.member_id)} · ${SECTION_LABEL[r.members?.section] || ''}</span><br>
         <span class="small">${esc(realName(r.trainer_id) || 'Trainer')} asks${r.members?.pt_trainer && r.members.pt_trainer !== r.trainer_id ? ` <span class="muted">(now with ${esc(realName(r.members.pt_trainer))})</span>` : ''}${r.note ? ` · “${esc(r.note)}”` : ''}</span>
         ${plan ? `<br><span class="muted small">Plan: ${esc(plan.name)} · ${WK_STATUS[plan.status][0]}</span>` : ''}</span>
       <span class="muted small">${notifAgoSafe(r.created_at)}</span>
@@ -184,7 +184,7 @@ async function drawPtMembers(body) {
       <div class="wk-card as-div">
         <span class="wk-av sec-${m.section || 'gents'}">${esc(initials(m.full_name))}</span>
         <span class="wk-main"><strong>${esc(m.full_name)}</strong>
-          <span class="muted small">${esc(m.member_code || '')} · ${SECTION_LABEL[m.section] || ''}${m.pt_trainer ? ' · trainer ' + esc(nameOf(m.pt_trainer)) : ''}</span>
+          <span class="muted small">${memCode(m.member_code, m.id)} · ${SECTION_LABEL[m.section] || ''}${m.pt_trainer ? ' · trainer ' + esc(nameOf(m.pt_trainer)) : ''}</span>
           <span class="muted small">${p ? `${esc(p.name)} · <span class="${WK_STATUS[p.status][1]} tiny">${WK_STATUS[p.status][0]}</span>` : 'No plan yet'}</span></span>
         <span class="btn-row">
           ${p ? `<button class="btn btn-ghost sm" data-plan="${p.id}">Open plan</button>` : `<button class="btn btn-primary sm" data-newfor="${m.id}">New plan</button>`}
@@ -352,7 +352,7 @@ async function drawPlanEditor(el, id) {
       <div class="wk-ed-head">
         <button class="btn btn-ghost sm" id="wk-back">← Plans</button>
         <div class="wk-ed-title"><h2>${esc(p.members?.full_name || 'Member')} <span class="${st[1]}">${st[0]}</span></h2>
-          <span class="muted small">${esc(p.members?.member_code || '')} · ${SECTION_LABEL[p.members?.section] || ''} · version ${p.version} · made by ${esc(nameOf(p.created_by))}</span></div>
+          <span class="muted small">${memCode(p.members?.member_code, p.member_id)} · ${SECTION_LABEL[p.members?.section] || ''} · version ${p.version} · made by ${esc(nameOf(p.created_by))}</span></div>
       </div>
       ${p.status !== 'approved' ? `<div class="wk-draftbar">DRAFT · not approved · not to be shared with the member</div>` : approvedTag}
       ${p.review_note && p.status !== 'approved' ? `<div class="hint wk-review-note"><b>${p.status === 'changes' ? 'Sent back' : 'Note'} by ${esc(realName(p.reviewed_by) || 'the medical supervisor')}:</b> ${esc(p.review_note)}</div>` : ''}

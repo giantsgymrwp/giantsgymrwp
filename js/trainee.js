@@ -38,7 +38,7 @@ async function renderTrainees(el) {
       <button class="wk-card" data-tm="${m.member_id}">
         <span class="wk-av sec-${m.section || 'gents'}">${esc(initials(m.full_name))}</span>
         <span class="wk-main"><strong>${esc(m.full_name)}</strong>
-          <span class="muted small">${esc(m.member_code || '')} · ${SECTION_LABEL[m.section] || ''}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>
+          <span class="muted small">${memCode(m.member_code, m.member_id)} · ${SECTION_LABEL[m.section] || ''}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>
           <span class="muted small">${m.plan ? `Workout plan: <span class="${WK_STATUS[m.plan.status][1]} tiny">${WK_STATUS[m.plan.status][0]}</span>` : 'No workout plan yet'}</span></span>
         ${m.requested ? '<span class="pill pill-yellow">Asked · waiting for approval</span>' : statusPill(m.status, m.days_left)}
       </button>`).join('')}</div>`
@@ -146,7 +146,7 @@ async function trFind() {
   const { data, error } = await sb.rpc('pt_search', { q });
   if (error) { box.innerHTML = `<p class="small error">${/pt_search|function|schema cache/i.test(error.message) ? 'Ask the medical supervisor to run 030_pt_requests.sql in Supabase.' : esc(errText(error))}</p>`; return; }
   box.innerHTML = data.length ? `<ul class="tr-found">${data.map(m => `<li>
-      <span><span class="sec-dot sec-${m.section}"></span> <b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}</span>
+      <span><span class="sec-dot sec-${m.section}"></span> <b>${esc(m.full_name)}</b> <span class="muted small">${memCode(m.member_code, m.id)}</span>
         ${m.has_trainer ? '<span class="muted small"> · has another trainer</span>' : ''}</span>
       ${m.mine ? '<span class="pill pill-green">Yours</span>' : m.requested ? '<span class="pill pill-yellow">Asked</span>'
         : `<button class="btn btn-primary sm" data-ask="${m.member_id}">Ask for personal training</button>`}

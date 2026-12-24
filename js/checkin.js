@@ -64,7 +64,7 @@ VIEWS.attendance = {
         return `<li class="${bad(r) ? 'chk-bad' : ''}">
           <span class="chk-time">${new Date(r.checked_in_at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
           <button class="chk-who" data-chk-open="${r.member_id}"><strong>${esc(m.full_name || 'Member')}</strong>
-            <span class="muted small">${testPill(r.member_id)}${esc(m.member_code || '')}${secs.length > 1 && m.section ? ' · ' + SECTION_LABEL[m.section] : ''}${s?.plan_name ? ' · ' + esc(s.plan_name) : ''}</span></button>
+            <span class="muted small">${testPill(r.member_id)}${memCode(m.member_code, r.member_id)}${secs.length > 1 && m.section ? ' · ' + SECTION_LABEL[m.section] : ''}${s?.plan_name ? ' · ' + esc(s.plan_name) : ''}</span></button>
           <span class="chk-tags"><span class="pill ${mc}">${ml}</span>${s ? statusPill(s.status, s.days_left) : ''}${owes(r) && ME.role !== 'trainer' ? `<span class="pill pill-red">Owes ${money(s.total_owed || s.balance)}</span>` : ''}${noFp && r.method !== 'biometric' ? '<span class="pill pill-yellow">Finger not scanned</span>' : ''}</span>
           ${isBossRole(ME.role) ? `<button class="btn btn-ghost sm danger chk-del" data-chk-del="${r.id}" title="Remove this check-in">✕</button>` : ''}
         </li>`; }).join('')}</ul></div>`
@@ -115,7 +115,7 @@ VIEWS.attendance = {
         data = (data || []).filter(m => !isSelfId(m.member_id));
         const inToday = new Set((att.data || []).filter(a => Date.now() - new Date(a.checked_in_at) < 3 * 3600e3).map(a => a.member_id));
         found.innerHTML = (data || []).length ? `<ul class="chk-found">${data.map(m => `<li>
-            <span><strong>${esc(m.full_name)}</strong> <span class="muted small">${esc(m.member_code || '')}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>${rcpt.has(m.member_id) ? ` <span class="pill">${esc(rcpt.get(m.member_id))}</span>` : ''}<br>${statusPill(m.status, m.days_left)}</span>
+            <span><strong>${esc(m.full_name)}</strong> <span class="muted small">${memCode(m.member_code, m.member_id)}${m.plan_name ? ' · ' + esc(m.plan_name) : ''}</span>${rcpt.has(m.member_id) ? ` <span class="pill">${esc(rcpt.get(m.member_id))}</span>` : ''}<br>${statusPill(m.status, m.days_left)}</span>
             ${inToday.has(m.member_id) ? '<span class="muted small">Checked in</span>' : `<button class="btn ${['expired', 'no_plan'].includes(m.status) ? 'btn-ghost' : 'btn-primary'} sm" data-chk-in="${m.member_id}" data-bad="${['expired', 'no_plan'].includes(m.status) ? 1 : ''}">Check in</button>`}
           </li>`).join('')}</ul>` : '<p class="muted small">No member found.</p>';
         found.querySelectorAll('[data-chk-in]').forEach(b => b.addEventListener('click', async e => {

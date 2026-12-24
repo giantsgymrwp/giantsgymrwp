@@ -107,7 +107,7 @@ VIEWS.requests = {
           <div class="mreq-top"><span class="pill ${KIND[1]}">${KIND[0]}</span>
             ${r.status !== 'new' ? `<span class="pill ${r.status === 'done' ? 'pill-green' : 'pill-red'}">${r.status === 'done' ? 'Done' : 'Declined'}</span>` : ''}
             <span class="muted small">${new Date(r.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
-          <h3><button class="linkish" data-open="${r.member_id}">${esc(m.full_name || 'Member')}</button> <span class="muted small">${esc(m.member_code || '')}</span></h3>
+          <h3><button class="linkish" data-open="${r.member_id}">${esc(m.full_name || 'Member')}</button> <span class="muted small">${memCode(m.member_code, r.member_id)}</span></h3>
           ${r.kind === 'renewal' ? `<p class="mreq-line"><b>${esc(P[r.plan_id] || 'Plan')}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
           ${r.kind === 'plus' ? `<p class="mreq-line"><b>${r.months || 1} month${r.months === 1 ? '' : 's'}</b>${r.amount != null && canSeeMoney() ? ` · ${money(r.amount)}` : ''} · ${METHOD_TXT[r.method] || 'Cash at desk'}${r.txn_ref ? ` · Ref <b>${esc(r.txn_ref)}</b>` : ''}</p>` : ''}
           ${r.note ? `<p class="mreq-note" dir="auto">“${esc(r.note)}”</p>` : ''}
