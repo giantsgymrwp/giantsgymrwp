@@ -27,7 +27,8 @@ VIEWS.plans = {
           ${list.length ? `<ul class="hist plans-list">${list.map(p => `
             <li class="${p.active ? '' : 'off'}">
               <span><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="pill">Hidden</span>'}<br>
-                <span class="muted small">${planLength(p)}${p.includes_pt ? ' · with personal trainer' : ''}</span></span>
+                <span class="muted small">${planLength(p)}${p.includes_pt ? ' · with personal trainer' : ''}</span>
+                ${lenMismatch(p) ? `<br><span class="small warn-text">The name says ${lenMismatch(p)} months but the length is ${planLength(p)}.</span> <button class="btn btn-ghost sm" data-fixlen="${p.id}">Make it ${lenMismatch(p)} months</button>` : ''}</span>
               <span class="row-end"><b>${money(p.price)}</b><button class="btn btn-ghost sm" data-edit="${p.id}">Edit</button></span>
             </li>`).join('')}</ul>`
           : `<div class="empty-big"><strong>No ${hasSec && PLANS_TAB.sec !== 'both' ? SECTION_LABEL[PLANS_TAB.sec].toLowerCase() + ' ' : ''}plans yet</strong><span class="muted">Add your packages, e.g. Monthly, 3 Months, Monthly + Trainer.</span></div>`}
@@ -60,6 +61,12 @@ VIEWS.plans = {
     el.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => { PLANS_TAB.sec = b.dataset.ptab; route(true); }));
     el.querySelector('#plan-add').addEventListener('click', () => planForm(null, hasSec));
     el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => planForm(plans.find(p => p.id === b.dataset.edit), hasSec)));
+    el.querySelectorAll('[data-fixlen]').forEach(b => b.addEventListener('click', () => busy(b, 'Saving…', async () => {
+      const p = plans.find(x => x.id === b.dataset.fixlen), n = lenMismatch(p);
+      const { error } = await sb.from('plans').update({ duration_months: n, duration_days: n * 30 }).eq('id', p.id);
+      if (error) return toast(errText(error), 'bad');
+      MEM.plans = null; toast(`“${p.name}” is now ${n} months. Members who already got 1 month: run 078_plan_lengths.sql to correct their end dates.`, 'good'); route(true);
+    })));
     el.querySelector('#adm-form').addEventListener('submit', async e => {
       e.preventDefault();
       await busy(el.querySelector('#adm-save'), 'Saving…', async () => {
@@ -108,6 +115,19 @@ function dpTypeRow(t) {
     <button type="button" class="btn btn-ghost sm" data-dp-del aria-label="Remove">✕</button></div>`;
 }
 
+// The number of months a plan's name says ("3 Months", "6 Month", "Yearly", "1 Year"…), or null (same rule as 078_plan_lengths.sql)
+function planMonthsFromName(name) {
+  const n = String(name || '').toLowerCase(); let m;
+  if (/\b(day|days|week|weeks|visit)\b/.test(n)) return null;
+  if ((m = n.match(/(\d+)\s*-?\s*(months?|mon|mnths?|mths?|m)\b/))) return Math.min(36, +m[1]);
+  if ((m = n.match(/(\d+)\s*-?\s*(years?|yrs?)\b/))) return Math.min(36, +m[1] * 12);
+  if (/\b(half[ -]?year(ly)?|six[ -]?months?|semi[ -]?annual)\b/.test(n)) return 6;
+  if (/\b(yearly|annual|annually|year)\b/.test(n)) return 12;
+  if (/\b(quarter|quarterly|three[ -]?months?)\b/.test(n)) return 3;
+  return null;
+}
+const lenMismatch = p => { const n = planMonthsFromName(p.name); return n && n !== (p.duration_months || 0) ? n : null; };
+
 function planForm(p, hasSec = true) {
   const unit = !p || p.duration_months ? 'months' : 'days';
   const n = p ? (p.duration_months || p.duration_days) : 1;
@@ -129,6 +149,11 @@ function planForm(p, hasSec = true) {
         <button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="pl-save">Save plan</button></div>
     </form>` });
   const form = body.querySelector('#plan-form');
+  // typing "3 Months" sets the length to 3 months (unless the length was changed by hand)
+  let lenTouched = false;
+  form.elements.n.addEventListener('input', () => { lenTouched = true; }); form.elements.unit.addEventListener('change', () => { lenTouched = true; });
+  form.elements.name.addEventListener('input', () => { const n = planMonthsFromName(form.elements.name.value); if (n && !lenTouched) { form.elements.n.value = n; form.elements.unit.value = 'months'; } });
+  if (p && lenMismatch(p)) { form.elements.n.value = lenMismatch(p); form.elements.unit.value = 'months'; }
   body.querySelector('#pl-del')?.addEventListener('click', async e => {
     const btn = e.currentTarget;
     if (!confirmInline(btn, 'Tap again to delete')) return;
