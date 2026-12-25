@@ -56,7 +56,15 @@ async function mwLoadVideos() {
 const mwWorkout = () => (MW.home?.workout || [])[0] || null;
 const mwLib = name => (MW.lifts?.lib || []).find(e => e.name.toLowerCase() === String(name || '').toLowerCase()) || null;
 const mwLogs = (eid, day) => (MW.lifts?.logs || []).filter(l => l.e === eid && (!day || l.d === day)).sort((a, b) => a.s - b.s);
-const mwVideo = name => (MW.videos || []).find(v => (v.exercise || '').toLowerCase() === String(name || '').toLowerCase());
+const mwVideos = name => (MW.videos || []).filter(v => (v.exercise || '').toLowerCase() === String(name || '').toLowerCase());
+const mwVLang = v => (v.language === 'ur' || v.language === 'both' ? v.language : 'en');
+// one button per language, like the member app: ▶ English · ▶ اردو
+function mwHowto(name) {
+  const by = {}; mwVideos(name).forEach(v => { const l = mwVLang(v); by[l] = by[l] || v; });
+  const keys = ['en', 'ur', 'both'].filter(k => by[k]);
+  if (!keys.length) return '';
+  return `<span class="mw-howto">${keys.map(k => `<button type="button" class="btn btn-ghost sm" data-vid="${esc(by[k].id)}" ${k === 'ur' ? 'lang="ur"' : ''}>▶ ${k === 'ur' ? 'اردو' : k === 'en' ? 'English' : 'Watch'}</button>`).join('')}</span>`;
+}
 
 // which plan day to show: the one already started today, else the one after the last day trained, else the last one picked
 function mwPickDay(W) {
@@ -143,14 +151,14 @@ function mwDrawWorkout() {
       if (!ex) { const on = tick.has(`${x}-${k}`); return `<button class="mw-set ${on ? 'on' : ''}" data-tick="${x}-${k}" aria-pressed="${on}">${on ? '✓' : `Set ${k + 1}`}</button>`; }
       return `<button class="mw-set ${k === logs.length ? 'next' : ''}" data-x="${x}" data-k="${k}" ${k > logs.length ? 'disabled' : ''}>Set ${k + 1}</button>`;
     }).join('');
-    const fin = done >= n, vid = mwVideo(i.exercise);
+    const fin = done >= n, how = mwHowto(i.exercise);
     const meta = [`${i.sets || n} × ${i.reps || '—'}`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`, ex && mwLastText(ex.id, load)].filter(Boolean).join(' · ');
     return `<li class="mw-ex ${fin ? 'fin' : ''} ${!fin && done > 0 ? 'cur' : ''}">
       <div class="mw-ex-h"><b>${esc(i.exercise)}</b>${fin ? '<span class="mw-done">✓ done</span>' : ''}</div>
       <span class="muted small">${esc(meta)}</span>
       ${i.notes ? `<span class="small mw-ex-note">${esc(i.notes)}</span>` : ''}
       <div class="mw-sets" role="group" aria-label="Sets of ${esc(i.exercise)}">${chips}</div>
-      ${vid ? `<button class="link-btn small" data-vid="${esc(vid.id)}">▶ How to do it</button>` : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
+      ${how || (i.video ? `<span class="mw-howto"><a class="btn btn-ghost sm" href="${esc(i.video)}" target="_blank" rel="noopener">▶ Watch</a></span>` : '')}
     </li>`;
   }).join('');
   const all = total && got >= total;
