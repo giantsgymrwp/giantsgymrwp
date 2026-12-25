@@ -23,7 +23,7 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
 // Pages that open from the More menu (each with its own Back button)
-const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Shop', clinic: 'Ask the clinic', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
+const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Gear', clinic: 'Ask the clinic', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
 const isPlace = k => TABS.some(t => t[0] === k) || (!SELF && !!PAGES[k]);
 // ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
 // so never sign out from here, and only the training, food and progress tabs.
@@ -348,13 +348,13 @@ function todayHTML(D) {
   if ((D.requests || []).some(r => r.kind === 'pt' && r.status === 'new')) return '<p class="mb-note">✓ Personal training request sent. The trainer will contact you.</p>';
   return `<section class="mb-card mb-getpt"><div><h2>Want a plan made for you?</h2><p class="muted small">A trainer designs it for your goal and our medical supervisor checks it.</p></div><button class="btn btn-ghost sm" id="mb-pt">Ask</button></section>`;
 }
-// Giants Plus and Giants Shop, side by side
+// Giants Plus and Giants Gear (the gym's shop), side by side
 function brandsHTML(D) {
   const p = D.plus, has = p && plusKeys(p).length;
   const st = !has ? '' : p.on ? (p.paid_until ? `Active until ${dayFmt(p.paid_until)}` : 'Free for now') : plusWaiting(D) ? 'Request sent' : Number(p.price) ? `${money(p.price)} a month` : 'See what you get';
   return `<div class="mb-brands ${has ? '' : 'one'}">
     ${has ? `<button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: ${st}">${plusWordmark(D)}<small>${st}</small></button>` : ''}
-    <button type="button" class="mb-brand" data-page="shop" aria-label="Open Giants Shop">${shopMark()}<small>Gear and supplements</small></button></div>`;
+    <button type="button" class="mb-brand gear" data-page="shop" aria-label="Open Giants Gear, the gym shop"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><small>Gym gear and supplements</small></button></div>`;
 }
 
 function homeHTML(D) {
@@ -1078,12 +1078,6 @@ document.addEventListener('click', e => {
   b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
 });
 
-/* Giants Shop brand: bag badge + two-tone wordmark */
-const GS_BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M9.5 14.5h5M12 12v5"/></svg>';
-function shopMark(label = '') {
-  return `<span class="gs-mark"${label ? ` aria-label="${label}"` : ''}><span class="gs-badge">${GS_BAG}</span><span class="gs-word"><b>GIANTS</b><b>SHOP</b></span></span>`;
-}
-
 /* ---------------- gym shop: what's for sale and whether it's in (066) ---------------- */
 const SHOP_CAT = { equipment: 'Gym equipment', supplement: 'Supplements', drink: 'Drinks & snacks', apparel: 'Clothing', accessory: 'Accessories', other: 'Other' };
 async function shopItems() {
@@ -1093,7 +1087,7 @@ async function shopItems() {
   MB.shop = { at: Date.now(), items: data || [] };
   return MB.shop.items;
 }
-const SHOP_LOOK = {   // category → colour + line icon (there are no product photos, so each category gets its own artwork)
+const SHOP_LOOK = {   // category → colour + line icon (used when an item has no photo)
   equipment: ['#ffe600', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
   supplement: ['#b48cff', '<path d="M8 3h8v3H8z"/><path d="M7 6h10l1 3v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9z"/><path d="M9 13h6"/>'],
   drink: ['#5ec8ff', '<path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 13h8"/>'],
@@ -1111,7 +1105,7 @@ function shopCardHTML(i, k) {
   const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, [sl, sc] = SHOP_ST[i.state] || SHOP_ST.in, off = shopOff(i);
   return `<li class="sh-card ${i.state === 'out' ? 'is-out' : ''}" style="--sh:${col}">
     <button type="button" class="sh-hit" data-shk="${k}" aria-expanded="false">
-      <span class="sh-art ${i.photo ? 'has-photo' : ''}" aria-hidden="true">${i.photo ? `<img src="${esc(sb.storage.from('shop-photos').getPublicUrl(i.photo).data?.publicUrl || '')}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`}
+      <span class="sh-art ${i.photo ? 'has-photo' : ''}" aria-hidden="true">${i.photo ? `<img src="${esc(sb.storage.from('shop-photos').getPublicUrl(i.photo).data?.publicUrl || '')}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg><img class="sh-wm" src="assets/gear-head-line.svg" alt="">`}
         ${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}${i.state === 'out' ? '<em class="sh-soldout">Sold out</em>' : ''}</span>
       <span class="sh-txt"><b class="sh-name">${esc(i.name)}</b>${i.note ? `<small class="sh-note">${esc(i.note)}</small>` : ''}
         <span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span>
@@ -1133,10 +1127,13 @@ function shopAskLink(i) {
 }
 function shopListHTML(items) {
   if (!items) return '<p class="muted small">The shop isn’t open in the app yet.</p>';
-  if (!items.length) return '<div class="sh-empty"><p><b>Nothing for sale right now.</b></p><p class="muted small">New stock is announced here. Ask at reception.</p></div>';
+  if (!items.length) return '<div class="sh-empty"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><p><b>Nothing for sale right now.</b></p><p class="muted small">New stock is announced here. Ask at reception.</p></div>';
   const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, inN = list.filter(i => i.state !== 'out').length;
   MB.shopList = list;
-  return `<div class="sh-hero"><span class="gs-wm" aria-hidden="true">${GS_BAG}</span><div><b>${inN} item${inN === 1 ? '' : 's'} in stock</b><span>Official Giants Gym gear. Pay and collect at reception.</span></div>${offers ? `<em>${offers} offer${offers === 1 ? '' : 's'} on now</em>` : ''}</div>
+  return `<div class="gg-hero">
+      <div class="gg-hero-t"><img src="assets/gear-words.svg" alt="" width="706" height="308"><p>See it, try it and pay at reception.</p></div>
+      <img class="gg-hero-man" src="assets/gear-bust.svg" alt="" width="585" height="424">
+      <div class="gg-hero-bar"><b>${inN} item${inN === 1 ? '' : 's'} in stock</b>${offers ? `<b class="gg-sale">${offers} offer${offers === 1 ? '' : 's'} on now</b>` : ''}</div></div>
     ${cats.length > 1 ? `<div class="sh-chips" role="tablist" aria-label="Categories"><button type="button" role="tab" aria-selected="true" data-shc="">All</button>${cats.map(c => `<button type="button" role="tab" aria-selected="false" data-shc="${c}">${SHOP_CAT[c] || 'Other'}</button>`).join('')}</div>` : ''}
     <ul class="sh-grid">${list.map((i, k) => shopCardHTML(i, k).replace('<li class="sh-card', `<li data-cat="${i.category}" class="sh-card`)).join('')}</ul>
     <p class="muted small sh-foot">Prices and stock can change. Reception has the final word.</p>`;
@@ -1179,7 +1176,7 @@ function moreHTML(D) {
       row('notes', 'Notifications', '', undefined, undefined, `<em class="mm-n" id="mb-new-n" ${n ? '' : 'hidden'}>${n}</em>`)])}
     ${group('Extras', [
       D.plus && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
-      row('shop', 'Giants Shop', 'Gear, supplements and drinks'),
+      row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
       D.plus?.consult && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
@@ -1219,7 +1216,7 @@ ${x}</section>`;
   }[p] || (() => '');
   const back = MB.from ? (TABS.find(t => t[0] === MB.from) || [])[1] : 'More';
   return `<div class="mb-sub-top"><button type="button" class="mb-back" id="mb-back" aria-label="Back to ${back}">${ic('<path d="m15 18-6-6 6-6"/>')}<span>${back}</span></button></div>
-    <h1 class="mb-h ${p === 'plus' ? 'sr-only' : ''}">${p === 'shop' ? shopMark('Giants Shop') : p === 'plus' ? esc(plusName(D)) : PAGES[p]}</h1>${body()}`;
+    <h1 class="mb-h ${p === 'plus' || p === 'shop' ? 'sr-only' : ''}">${p === 'plus' ? esc(plusName(D)) : PAGES[p]}</h1>${body()}`;
 }
 function wirePages() { root().querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.page))); }
 function wireMore(D) {

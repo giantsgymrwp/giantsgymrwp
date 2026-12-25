@@ -12,7 +12,7 @@ const shopLow = i => i.low_at != null && Number(i.stock) <= Number(i.low_at);
 const shopOfferOn = i => i.offer_type && Number(i.offer_value) > 0 && (!i.offer_until || i.offer_until >= todayISO());
 const shopPrice = i => !shopOfferOn(i) ? Number(i.price) : i.offer_type === 'pct'
   ? Math.max(0, Math.round(Number(i.price) * (1 - Math.min(Number(i.offer_value), 100) / 100))) : Math.max(0, Number(i.price) - Number(i.offer_value));
-// item pictures (081): a public folder, so the members' Giants Shop can show them too
+// item pictures (081): a public folder, so the members' Giants Gear can show them too
 const shopPhotoUrl = path => path ? sb.storage.from('shop-photos').getPublicUrl(path).data?.publicUrl || '' : '';
 const shopCanPhoto = () => isBossRole(ME.role) || ME.role === 'front_desk';
 async function shopSavePhoto(item, file) {
@@ -36,7 +36,7 @@ function shopPhoto(i) {
   const draw = () => {
     const src = shopPhotoUrl(i.photo_path);
     return `<div class="shp-prev">${src ? `<img src="${esc(src)}" alt="${esc(i.name)}">` : '<span class="muted">No picture yet</span>'}</div>
-      <p class="muted small">Shown on the Shop cards here and in the members’ Giants Shop. A clear photo on a plain background works best.</p>
+      <p class="muted small">Shown on the Shop cards here and in the members’ Giants Gear. A clear photo on a plain background works best.</p>
       <div class="btn-row end">
         ${src ? '<button type="button" class="btn btn-ghost danger" id="shp-del">Remove</button>' : ''}
         <label class="btn btn-primary"><input type="file" accept="image/*" id="shp-file" hidden>${src ? 'Change picture' : 'Add picture'}</label>
@@ -361,7 +361,7 @@ function shopForm(i) {
       <label>Note <span class="muted small">(optional: sizes, colours, supplier)</span><input name="note" maxlength="200" value="${esc(i?.note || '')}"></label>
       <div class="shf-photo"><span class="shf-photo-prev" id="shf-pp">${i?.photo_path ? `<img src="${esc(shopPhotoUrl(i.photo_path))}" alt="">` : ''}</span>
         <label class="btn btn-ghost sm"><input type="file" name="photo" accept="image/*" hidden>${i?.photo_path ? 'Change picture' : '＋ Add a picture'}</label>
-        <span class="muted small">Optional. Shown here and in the members’ Giants Shop.</span></div>
+        <span class="muted small">Optional. Shown here and in the members’ Giants Gear.</span></div>
       ${edit ? `<label class="switch"><input type="checkbox" name="active" ${i.active ? 'checked' : ''}><span class="track"></span><span><strong>Still selling this</strong><br><span class="muted small">Switch off to hide it from Sell; its history stays.</span></span></label>` : ''}
       <div class="btn-row end"><button class="btn btn-primary" id="shf-save">${edit ? 'Save' : 'Add item'}</button></div>
     </form>` });

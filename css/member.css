@@ -526,10 +526,6 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
   -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>') center / contain no-repeat;
           mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>') center / contain no-repeat; }
 /* ---------- gym shop ---------- */
-.sh-hero { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .9rem 1rem; border-radius: 18px; margin: 0 0 .8rem;
-  background: radial-gradient(120% 140% at 100% 0%, rgba(255, 230, 0, .22), transparent 60%), var(--mb-deep); }
-.sh-hero div { display: grid; gap: .1rem; } .sh-hero b { font-size: 1.05rem; } .sh-hero span { font-size: .8rem; color: var(--mb-soft); }
-.sh-hero em, .sh-line em { font-style: normal; flex: none; font-size: .74rem; font-weight: 800; color: #000; background: var(--mb-yellow); border-radius: 99px; padding: .3rem .65rem; }
 .sh-line { margin: 0 0 .6rem; }
 .sh-chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin: 0 -.2rem .8rem; padding: 0 .2rem; }
 .sh-chips::-webkit-scrollbar { display: none; }
@@ -575,8 +571,6 @@ html[data-theme="light"] .sh-st.few { color: #c25a00; }
 .sh-mini { display: grid; gap: .3rem; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sh-mini .sh-name { font-size: .84rem; -webkit-line-clamp: 1; }
 .sh-mini .sh-price b { font-size: 1.15rem; }
-.sh-modal { min-width: 0; }
-.sh-modal .modal-body { padding-top: .4rem; min-width: 0; }
 .sh-chips { min-width: 0; max-width: 100%; }
 @media (min-width: 560px) { .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* bigger tap targets on phones (launch check) */
@@ -627,30 +621,6 @@ html[data-theme="light"] .mb-theme .sun { display: block; } html[data-theme="lig
 .mb-theme:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .mb-theme { transition: none; } }
 
-/* ---------- Giants Shop brand ---------- */
-.gs-mark { display: inline-flex; align-items: center; gap: .55rem; vertical-align: middle; }
-.gs-badge { width: 2.1em; height: 2.1em; flex: none; border-radius: .6em; background: #ffe600; color: #000; display: grid; place-items: center; transform: rotate(-6deg);
-  box-shadow: 0 .25em .7em rgba(255, 230, 0, .28), inset 0 -.15em 0 rgba(0, 0, 0, .12); }
-.gs-badge svg { width: 62%; height: 62%; }
-.gs-word { display: inline-flex; gap: .28em; font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 1.15em; letter-spacing: .04em; line-height: 1; text-transform: uppercase; }
-.gs-word b:first-child { color: var(--mb-chalk); } .gs-word b:last-child { color: #000; background: #ffe600; padding: .08em .3em .02em; border-radius: .2em; }
-.gs-h { margin: 0 0 .7rem; font-size: 1.1rem; }
-.gs-promo { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .3rem .8rem; text-align: left; cursor: pointer; font: inherit; color: var(--mb-chalk);
-  padding: .9rem 1rem; border-radius: 18px; border: 1px solid rgba(255, 230, 0, .35); min-height: 64px; -webkit-tap-highlight-color: transparent;
-  background: radial-gradient(120% 160% at 100% 0%, rgba(255, 230, 0, .2), transparent 55%), repeating-linear-gradient(-45deg, rgb(var(--mb-fg) / .025) 0 2px, transparent 2px 12px), var(--mb-plate); }
-.gs-promo .gs-mark { font-size: 1.05rem; }
-.gs-promo .gs-tag { grid-column: 1 / 3; grid-row: 2; font-size: .8rem; color: var(--mb-soft); }
-.gs-promo .gs-go { grid-column: 3; grid-row: 1 / 3; font-size: 1.8rem; line-height: 1; color: var(--mb-accent); }
-.gs-promo:active { transform: scale(.98); }
-.gs-promo:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
-.sh-modal #modal-title { font-size: 1.15rem; }
-.sh-hero { position: relative; overflow: hidden; }
-.sh-hero .gs-wm { position: absolute; right: -14px; bottom: -22px; width: 96px; height: 96px; color: rgba(255, 230, 0, .14); transform: rotate(-12deg); pointer-events: none; }
-.sh-hero .gs-wm svg { width: 100%; height: 100%; }
-.sh-hero > div, .sh-hero > em { position: relative; }
-html[data-theme="light"] .gs-word b:first-child { color: #111; }
-html[data-theme="light"] .sh-hero .gs-wm { color: rgba(180, 140, 0, .16); }
-
 /* self mode (076): inside the staff app */
 html.mb-self #mb-note-ask, html.mb-self .mb-install, html.mb-self #mb-shop-open, html.mb-self .mb-req-link { display: none !important; }
 
@@ -669,7 +639,7 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-rest-min button { flex: 1; min-height: 34px; border-radius: 10px; border: 1px solid var(--mb-steel); background: transparent; color: inherit; font: inherit; font-size: .8rem; font-weight: 700; }
 .mb-rest-min button[aria-pressed="true"] { background: var(--mb-accent); border-color: var(--mb-accent); color: #111; }
 
-/* Giants Shop: item photo instead of the icon */
+/* Giants Gear: item photo instead of the icon */
 .sh-art.has-photo { padding: 0; }
 .sh-art.has-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sh-art.has-photo .sh-rib, .sh-art.has-photo .sh-soldout { z-index: 1; }
@@ -714,7 +684,6 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-brand { min-width: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: .7rem; min-height: 96px; text-align: left; border: 0; border-radius: 20px; padding: 1rem; background: var(--mb-plate); color: var(--mb-chalk); font: inherit; cursor: pointer; }
 .mb-brand small { color: var(--mb-soft); font-size: .78rem; font-weight: 600; }
 .mb-brand .px-word { gap: .22rem; } .mb-brand .px-word small { font-size: .95rem; color: var(--mb-chalk); font-weight: 800; } .mb-brand .px-word b { font-size: 1.6rem; } .mb-brand .px-word i { font-size: 1.1rem; transform: translateY(-.4rem); }
-.mb-brand .gs-mark { font-size: .86rem; min-width: 0; } .mb-brand .gs-word { flex-wrap: wrap; row-gap: .15em; }
 
 .mm-group { margin-bottom: 1.2rem; }
 .mm-group h2 { font-size: .86rem; font-weight: 700; color: var(--mb-soft); margin: 0 0 .5rem .2rem; }
@@ -731,7 +700,6 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-sub-top { margin: .3rem 0 -.6rem -.5rem; }
 .mb-back { display: inline-flex; align-items: center; gap: .15rem; min-height: 44px; padding: 0 .7rem 0 .2rem; border: 0; border-radius: 12px; background: none; color: var(--mb-mid); font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer; }
 .mb-back svg { width: 24px; height: 24px; }
-.mb-h .gs-mark { font-size: 1.6rem; }
 .mb-open:focus-visible, .mb-pass-link:focus-visible, .mb-today:focus-visible, .mb-brand:focus-visible, .mb-back:focus-visible, .nu-plus:focus-visible, .mb-rest-list button:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
 .mm-list button:focus-visible, .mm-list a:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: -3px; border-radius: 18px; }
 
@@ -777,3 +745,25 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-week li i { max-width: 100%; aspect-ratio: 1; height: auto; } .mb-week ol { min-width: 0; } .mb-week li { min-width: 0; }
 @media (max-width: 350px) { .mb-brand { padding: .9rem .75rem; } .mb-brand .px-word b { font-size: 1.35rem; } .mb-brand .px-word small { font-size: .8rem; } }
 .mb-body .mb-pass + :not(.mb-pass-link) { margin-top: .9rem; }
+
+/* ---------- Giants Gear: the shop's brand (yellow on black in both themes, red only for offers) ---------- */
+.gg-hero { position: relative; overflow: hidden; background: #0b0b0c; color: #fff; border-radius: 22px; margin: .4rem 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 50%; align-items: end; }
+.gg-hero-t { padding: 1.3rem 0 1.1rem 1.1rem; align-self: center; }
+.gg-hero-t img { display: block; width: 100%; max-width: 210px; height: auto; }
+.gg-hero-t p { margin: .8rem 0 0; font-size: .82rem; line-height: 1.4; color: #c9c9cf; }
+.gg-hero-man { display: block; width: 100%; max-width: 270px; justify-self: end; height: auto; margin: 1.1rem 0 0; padding-right: 8px; }
+.gg-hero-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 44px; padding: .4rem .5rem .4rem 1.1rem; background: #ffe600; color: #0b0b0c; font-size: .88rem; }
+.gg-hero-bar b { font-weight: 800; }
+.gg-sale { background: #c8102e; color: #fff; border-radius: 10px; padding: .35rem .7rem; font-size: .8rem; }
+.mb-brand.gear { background: #0b0b0c; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 230, 0, .4); }
+.mb-brand.gear img { display: block; width: 100%; max-width: 230px; height: auto; }
+.mb-brand.gear small { color: #c9c9cf; }
+.mm-ic.shop img { display: block; width: 28px; height: 28px; border-radius: 7px; }
+.sh-card { --sh: #ffe600 !important; }
+.sh-art:not(.has-photo) { background: #0b0b0c; color: #ffe600; overflow: hidden; }
+.sh-art:not(.has-photo) svg { width: 36%; max-width: 54px; filter: none; position: relative; z-index: 1; }
+.sh-wm { position: absolute; right: -6%; bottom: -14%; width: 46%; height: auto; opacity: .13; }
+.sh-price b { background: #ffe600; color: #0b0b0c; padding: .28rem .6rem .24rem .5rem; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); border-radius: 5px 0 0 5px; }
+.sh-rib { background: #c8102e; color: #fff; }
+.sh-chips button[aria-selected="true"] { background: #ffe600; border-color: #ffe600; color: #0b0b0c; }
+.sh-empty img { width: 230px; max-width: 80%; height: auto; padding: 1rem; border-radius: 18px; background: #0b0b0c; margin-bottom: .6rem; }
