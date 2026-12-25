@@ -1,0 +1,488 @@
+// My workout: the administrator's own training page in the staff app (076).
+// One page: a summary, today's workout (tap a set to log weight and reps), food today and progress.
+// The private profile is a hidden member linked to the administrator's login, so the member functions
+// (member_home, member_lifts, member_lift_save, member_log_measure, food_log) work for it.
+
+const MW = { home: null, lifts: null, food: null, foods: null, recent: [], videos: null, day: null, plan: null, err: null, seq: 0 };
+const MW_MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snacks', 'Snacks']];
+const mwBuzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
+const mwNum = v => (v == null || v === '' ? null : Number(v));
+const mwN = n => Math.round(Number(n) || 0).toLocaleString('en-PK');
+const mwIso = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const mwAdd = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return mwIso(d); };
+const mwToday = () => MW.home?.member?.today || todayISO();
+const mwFirstNum = s => { const m = String(s || '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : null; };
+
+VIEWS.myworkout = {
+  title: 'My workout',
+  async render(el) {
+    const seq = ++MW.seq;
+    el.innerHTML = '<div class="charging"><span></span></div>';
+    const prof = await sb.rpc('my_workout_profile');
+    if (seq !== MW.seq || currentView !== 'myworkout') return;
+    if (prof.error) {
+      el.innerHTML = isSetupErr(prof.error) || /my_workout_profile|function/i.test(prof.error.message || '')
+        ? '<div class="hint">My workout needs <b>076_my_workout.sql</b> run in Supabase (SQL Editor). Then reload the app.</div>'
+        : `<p class="error">${esc(errText(prof.error))}</p>`;
+      return;
+    }
+    SELF_IDS.add(prof.data.member_id);
+    MW.me = prof.data.member_id;
+    const [home, lifts, plan] = await Promise.all([
+      sb.rpc('member_home'), sb.rpc('member_lifts'),
+      sb.from('workout_plans').select('id, name, status').eq('member_id', MW.me).neq('status', 'archived').order('updated_at', { ascending: false }).limit(1)]);
+    if (seq !== MW.seq || currentView !== 'myworkout') return;
+    if (home.error) { el.innerHTML = `<p class="error">${esc(errText(home.error))}</p>`; return; }
+    MW.home = home.data; MW.lifts = lifts.error ? { on: false, lib: [], logs: [] } : lifts.data; MW.plan = (plan.data || [])[0] || null;
+    await mwLoadFood();
+    if (seq !== MW.seq || currentView !== 'myworkout') return;
+    MW.el = el;
+    mwDraw();
+    if (MW.videos === null) mwLoadVideos().then(() => { if (currentView === 'myworkout') mwDrawWorkout(); });
+  },
+};
+
+/* ---------- data ---------- */
+async function mwLoadFood(day = mwToday()) {
+  const [lg, gl] = await Promise.all([
+    sb.from('food_log').select('*').eq('member_id', MW.me).eq('day', day).order('created_at'),
+    sb.from('nutrition_goals').select('*').eq('member_id', MW.me).maybeSingle()]);
+  MW.food = { day, rows: lg.data || [], goals: gl.data || null, err: lg.error ? errText(lg.error) : null };
+}
+async function mwLoadVideos() {
+  const { data } = await sb.rpc('member_videos_list');
+  MW.videos = data || [];
+}
+const mwWorkout = () => (MW.home?.workout || [])[0] || null;
+const mwLib = name => (MW.lifts?.lib || []).find(e => e.name.toLowerCase() === String(name || '').toLowerCase()) || null;
+const mwLogs = (eid, day) => (MW.lifts?.logs || []).filter(l => l.e === eid && (!day || l.d === day)).sort((a, b) => a.s - b.s);
+const mwVideo = name => (MW.videos || []).find(v => (v.exercise || '').toLowerCase() === String(name || '').toLowerCase());
+
+// which plan day to show: the one already started today, else the one after the last day trained, else the last one picked
+function mwPickDay(W) {
+  const days = [...new Set(W.items.map(i => i.day))].sort((a, b) => a - b), today = mwToday();
+  if (MW.day && days.includes(MW.day)) return MW.day;
+  const idsOf = d => W.items.filter(i => i.day === d).map(i => mwLib(i.exercise)?.id).filter(Boolean);
+  const started = days.find(d => idsOf(d).some(id => mwLogs(id, today).length));
+  if (started) return started;
+  const past = (MW.lifts?.logs || []).filter(l => l.d < today).sort((a, b) => (a.d < b.d ? 1 : -1));
+  for (const l of past) { const d = days.find(x => idsOf(x).includes(l.e)); if (d) return days[(days.indexOf(d) + 1) % days.length]; }
+  let saved = null; try { saved = Number(localStorage.getItem('gg-mw-day')); } catch (_) {}
+  return days.includes(saved) ? saved : days[0];
+}
+
+/* ---------- page ---------- */
+function mwDraw() {
+  const el = MW.el; if (!el) return;
+  el.innerHTML = `
+    <div class="mw-sum" id="mw-sum"></div>
+    <div class="mw-grid">
+      <section class="panel mw-wo" id="mw-wo" aria-label="Today's workout"></section>
+      <div class="mw-side">
+        <section class="panel" id="mw-food" aria-label="Food today"></section>
+        <section class="panel" id="mw-prog" aria-label="Progress"></section>
+      </div>
+    </div>`;
+  mwDrawSum(); mwDrawWorkout(); mwDrawFood(); mwDrawProg();
+}
+
+function mwDrawSum() {
+  const W = mwWorkout(), today = mwToday(), prog = (MW.home?.progress || []).filter(r => r.weight != null);
+  const mon = (() => { const d = new Date(today + 'T12:00:00'); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return mwIso(d); })();
+  const trained = new Set((MW.lifts?.logs || []).filter(l => l.d >= mon && l.d <= today).map(l => l.d)).size;
+  const last = prog[prog.length - 1], prev = prog[prog.length - 2];
+  const diff = last && prev ? (Number(last.weight) - Number(prev.weight)).toFixed(1) : null;
+  const kcal = (MW.food?.rows || []).reduce((n, r) => n + Number(r.kcal || 0), 0), goal = MW.food?.goals?.kcal;
+  const dayName = W ? ((W.day_names || [])[mwPickDay(W) - 1] || `Day ${mwPickDay(W)}`) : 'No plan yet';
+  $('mw-sum').innerHTML = `
+    <div class="mw-tile"><span>Today</span><b>${esc(dayName)}</b></div>
+    <div class="mw-tile"><span>This week</span><b>${trained}${W?.days_per_week ? ` of ${W.days_per_week}` : ''} workout${trained === 1 && !W?.days_per_week ? '' : 's'}</b></div>
+    <div class="mw-tile"><span>Weight</span><b>${last ? `${Number(last.weight)} kg` : '—'}${diff && Number(diff) ? ` <small class="${diff < 0 ? 'good' : 'up'}">${diff > 0 ? '+' : ''}${diff}</small>` : ''}</b></div>
+    <div class="mw-tile"><span>Calories</span><b>${mwN(kcal)}${goal ? ` <small>/ ${mwN(goal)}</small>` : ''}</b></div>`;
+}
+
+/* ---------- today's workout ---------- */
+const mwLoad = ex => ex?.load || 'kg';
+function mwSetText(l, load) {
+  if (load === 'time') return `${Number(l.min)} min`;
+  if (load === 'plate') return `P${l.p} × ${l.r}`;
+  if (load === 'reps') return `× ${l.r}`;
+  return `${Number(l.kg)} kg × ${l.r}`;
+}
+function mwLastText(eid, load) {
+  const today = mwToday(), past = (MW.lifts?.logs || []).filter(l => l.e === eid && l.d < today);
+  if (!past.length) return '';
+  const d = past.reduce((m, l) => (l.d > m ? l.d : m), past[0].d), sets = past.filter(l => l.d === d);
+  const top = sets.reduce((a, b) => ((load === 'kg' ? Number(b.kg) : load === 'plate' ? b.p : load === 'time' ? Number(b.min) : b.r) > (load === 'kg' ? Number(a.kg) : load === 'plate' ? a.p : load === 'time' ? Number(a.min) : a.r) ? b : a));
+  return `last ${mwSetText(top, load)}`;
+}
+function mwDrawWorkout() {
+  const box = $('mw-wo'); if (!box) return;
+  const W = mwWorkout(), P = MW.plan;
+  const planBtn = !P ? '<button class="btn btn-primary sm" id="mw-plan">Make my plan</button>'
+    : `<button class="btn btn-ghost sm" id="mw-plan">${P.status === 'approved' ? 'Change my plan' : 'Finish my plan'}</button>`;
+  if (!W) {
+    box.innerHTML = `<div class="panel-head"><h2>Today’s workout</h2></div>
+      <p class="muted">${P ? `Your plan “${esc(P.name)}” shows here once you approve it: open it and tap <b>Approve</b>.` : 'Make your plan with the plan builder (Push / Pull / Legs, Upper / Lower and more). It shows here once you approve it.'}</p>
+      <div class="btn-row">${planBtn}</div>`;
+    return mwWirePlanBtn(box);
+  }
+  const days = [...new Set(W.items.map(i => i.day))].sort((a, b) => a - b), day = mwPickDay(W), today = mwToday();
+  MW.day = day;
+  const name = d => (W.day_names || [])[d - 1] || `Day ${d}`;
+  const items = W.items.filter(i => i.day === day);
+  let total = 0, got = 0;
+  const rows = items.map((i, x) => {
+    const ex = mwLib(i.exercise), load = mwLoad(ex), n = Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
+    const logs = ex ? mwLogs(ex.id, today) : [], tick = ex ? null : mwTicks(day);
+    const done = ex ? logs.length : [...Array(n).keys()].filter(k => tick.has(`${x}-${k}`)).length;
+    total += n; got += Math.min(n, done);
+    const chips = [...Array(Math.max(n, logs.length)).keys()].map(k => {
+      const l = logs[k];
+      if (l) return `<button class="mw-set on" data-x="${x}" data-k="${k}" aria-label="Set ${k + 1}: ${esc(mwSetText(l, load))}. Change">${esc(mwSetText(l, load))}</button>`;
+      if (!ex) { const on = tick.has(`${x}-${k}`); return `<button class="mw-set ${on ? 'on' : ''}" data-tick="${x}-${k}" aria-pressed="${on}">${on ? '✓' : `Set ${k + 1}`}</button>`; }
+      return `<button class="mw-set ${k === logs.length ? 'next' : ''}" data-x="${x}" data-k="${k}" ${k > logs.length ? 'disabled' : ''}>Set ${k + 1}</button>`;
+    }).join('');
+    const fin = done >= n, vid = mwVideo(i.exercise);
+    const meta = [`${i.sets || n} × ${i.reps || '—'}`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`, ex && mwLastText(ex.id, load)].filter(Boolean).join(' · ');
+    return `<li class="mw-ex ${fin ? 'fin' : ''} ${!fin && done > 0 ? 'cur' : ''}">
+      <div class="mw-ex-h"><b>${esc(i.exercise)}</b>${fin ? '<span class="mw-done">✓ done</span>' : ''}</div>
+      <span class="muted small">${esc(meta)}</span>
+      ${i.notes ? `<span class="small mw-ex-note">${esc(i.notes)}</span>` : ''}
+      <div class="mw-sets" role="group" aria-label="Sets of ${esc(i.exercise)}">${chips}</div>
+      ${vid ? `<button class="link-btn small" data-vid="${esc(vid.id)}">▶ How to do it</button>` : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
+    </li>`;
+  }).join('');
+  const all = total && got >= total;
+  box.innerHTML = `
+    <div class="panel-head mw-wo-head">
+      <h2>Today’s workout</h2>
+      <div class="mw-wo-tools">
+        ${days.length > 1 ? `<label class="mw-daysel"><span class="sr-only">Plan day</span><select id="mw-day">${days.map(d => `<option value="${d}" ${d === day ? 'selected' : ''}>${esc(name(d))}</option>`).join('')}</select></label>` : `<span class="muted small">${esc(name(day))}</span>`}
+        <details class="mw-menu"><summary class="icon-btn" aria-label="Plan options">⋯</summary>
+          <div class="mw-menu-pop">
+            <button type="button" id="mw-plan">${P && P.status !== 'approved' ? 'Finish my plan' : 'Change my plan'}</button>
+            <button type="button" id="mw-about">About this plan</button>
+            <button type="button" id="mw-exrest">Rest between exercises: ${mwExRest()} min</button>
+          </div></details>
+      </div>
+    </div>
+    <div class="mw-prog"><div class="mw-bar"><i style="width:${total ? (got / total * 100).toFixed(1) : 0}%"></i></div><span><b>${got}</b> of ${total} sets</span></div>
+    ${all ? '<p class="mw-alldone">Workout done. Well trained! Log your weight under Progress if you weighed today.</p>' : got ? '' : '<p class="muted small">Tap a set when you finish it to note the weight and reps. The rest timer starts by itself.</p>'}
+    ${MW.lifts && MW.lifts.on === false ? '<p class="hint small">The workout log is part of Giants Plus, which is off for this profile. Run 076 again in Supabase.</p>' : ''}
+    <ol class="mw-exs">${rows}</ol>`;
+  $('mw-day')?.addEventListener('change', e => { MW.day = Number(e.target.value); try { localStorage.setItem('gg-mw-day', MW.day); } catch (_) {} mwDrawWorkout(); mwDrawSum(); });
+  box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => mwSetForm(items, Number(b.dataset.x), Number(b.dataset.k))));
+  box.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', () => {
+    const t = mwTicks(day), k = b.dataset.tick, on = !t.has(k); on ? t.add(k) : t.delete(k); mwTicksSave(day, t); mwBuzz(on ? 12 : 6);
+    mwDrawWorkout(); const [x] = k.split('-').map(Number), it = items[x];
+    if (on) mwAfterSet(items, x, Number(it.rest) || 0, [...Array(Math.max(1, parseInt(it.sets, 10) || 3)).keys()].every(j => t.has(`${x}-${j}`)));
+  }));
+  box.querySelectorAll('[data-vid]').forEach(b => b.addEventListener('click', () => mwPlay(b.dataset.vid)));
+  $('mw-about')?.addEventListener('click', () => { box.querySelector('.mw-menu').open = false; openModal({ title: esc(W.name), body: `
+    <p class="muted">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
+    ${W.precautions ? `<p class="hint"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}${W.notes ? `<p>${esc(W.notes)}</p>` : ''}
+    <p class="muted small">Approved${W.approved_at ? ` ${fmtDay(String(W.approved_at).slice(0, 10))}` : ''}</p>` }); });
+  $('mw-exrest')?.addEventListener('click', () => {
+    const n = mwExRest() >= 5 ? 2 : mwExRest() + 1; try { localStorage.setItem('gg-m-exrest', n); } catch (_) {}
+    $('mw-exrest').textContent = `Rest between exercises: ${n} min`;
+  });
+  mwWirePlanBtn(box);
+}
+const mwTicks = day => { try { return new Set(JSON.parse(localStorage.getItem(`gg-mw-tick:${mwToday()}:${day}`) || '[]')); } catch (_) { return new Set(); } };
+const mwTicksSave = (day, s) => { try { localStorage.setItem(`gg-mw-tick:${mwToday()}:${day}`, JSON.stringify([...s])); } catch (_) {} };
+const mwExRest = () => { let n = 2; try { n = Number(localStorage.getItem('gg-m-exrest')) || 2; } catch (_) {} return n >= 2 && n <= 5 ? n : 2; };
+
+function mwWirePlanBtn(box) {
+  box.querySelector('#mw-plan')?.addEventListener('click', async e => {
+    const m = box.querySelector('.mw-menu'); if (m) m.open = false;
+    if (MW.plan) return openPlan(MW.plan.id);
+    await busy(e.currentTarget, '…', async () => {
+      const { data: mem, error } = await sb.from('members').select('*').eq('id', MW.me).single();
+      if (error) return toast(errText(error), 'bad');
+      location.hash = '#workouts'; setTimeout(() => templatePicker(mem), 400);
+    });
+  });
+}
+
+// note one set: weight (or plate / time) and reps, filled in from the set before or last time
+function mwSetForm(items, x, k) {
+  const it = items[x], ex = mwLib(it.exercise); if (!ex) return;
+  const load = mwLoad(ex), today = mwToday(), logs = mwLogs(ex.id, today), cur = logs[k];
+  const past = (MW.lifts.logs || []).filter(l => l.e === ex.id && l.d < today);
+  const lastDay = past.length ? past.reduce((m, l) => (l.d > m ? l.d : m), past[0].d) : null;
+  const ref = cur || logs[k - 1] || (lastDay && past.find(l => l.d === lastDay && l.s === k + 1)) || (lastDay && past.filter(l => l.d === lastDay).pop()) || null;
+  const v = { kg: ref?.kg ?? it.kg ?? '', p: ref?.p ?? '', r: ref?.r ?? mwFirstNum(it.reps) ?? '', min: ref?.min ?? '' };
+  const field = (n, l, val, step, max) => `<label>${l}<input name="${n}" type="number" inputmode="decimal" min="0" max="${max}" step="${step}" value="${val ?? ''}" required></label>`;
+  const body = openModal({ title: `${esc(it.exercise)} · set ${k + 1}`, body: `
+    <form id="mws-form" class="form" novalidate>
+      <div class="grid2">
+        ${load === 'kg' ? field('kg', 'Weight (kg)', v.kg, 0.5, 500) : load === 'plate' ? field('p', 'Plate number', v.p, 1, 40) : load === 'time' ? field('min', 'Minutes', v.min, 1, 600) : ''}
+        ${load !== 'time' ? field('r', 'Reps', v.r, 1, 300) : ''}
+      </div>
+      ${lastDay ? `<p class="muted small">Last time (${fmtDay(lastDay)}): ${past.filter(l => l.d === lastDay).map(l => esc(mwSetText(l, load))).join(', ')}</p>` : ''}
+      <p class="error" id="mws-err" hidden></p>
+      <div class="btn-row end">${cur ? '<button type="button" class="btn btn-ghost danger" id="mws-del">Remove set</button>' : ''}<button class="btn btn-primary" id="mws-save">${cur ? 'Save' : 'Done'}</button></div>
+    </form>` });
+  const f = body.querySelector('#mws-form');
+  setTimeout(() => { const i = f.querySelector('input'); i?.focus(); i?.select?.(); }, 80);
+  const save = async (list, btn) => {
+    const { data, error } = await sb.rpc('member_lift_save', { p_exercise: ex.id, p_day: today, p_sets: list });
+    if (error) { const e = body.querySelector('#mws-err'); e.textContent = errText(error); e.hidden = false; return false; }
+    MW.lifts.logs = (MW.lifts.logs || []).filter(l => !(l.e === ex.id && l.d === today))
+      .concat(list.map((s, i) => ({ e: ex.id, d: today, s: i + 1, kg: s.kg ?? null, p: s.p ?? null, r: s.r ?? null, min: s.min ?? null })));
+    if (data?.pr) toast(`New best on ${it.exercise}: ${data.load === 'kg' ? `${data.best} kg` : data.load === 'plate' ? `plate ${data.best}` : data.load === 'time' ? `${data.best} min` : `${data.best} reps`}`, 'good');
+    return true;
+  };
+  const sets = () => logs.map(l => ({ kg: l.kg, p: l.p, r: l.r, min: l.min }));
+  body.querySelector('#mws-del')?.addEventListener('click', e => busy(e.currentTarget, 'Removing…', async () => {
+    const list = sets(); list.splice(k, 1);
+    if (await save(list)) { closeModal(); mwDrawWorkout(); mwDrawSum(); mwDrawProg(); }
+  }));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = n => (f.elements[n] ? mwNum(f.elements[n].value) : null);
+    const s = { kg: load === 'kg' ? g('kg') : undefined, p: load === 'plate' ? g('p') : undefined, r: load !== 'time' ? g('r') : undefined, min: load === 'time' ? g('min') : undefined };
+    const err = body.querySelector('#mws-err');
+    if ((load === 'kg' && s.kg == null) || (load === 'plate' && !s.p) || (load === 'time' && !s.min) || (load !== 'time' && !s.r)) { err.textContent = 'Fill in the set.'; err.hidden = false; return; }
+    Object.keys(s).forEach(key => s[key] === undefined && delete s[key]);
+    await busy(body.querySelector('#mws-save'), 'Saving…', async () => {
+      const list = sets(); if (cur) list[k] = s; else list.push(s);
+      if (!(await save(list))) return;
+      closeModal(); mwBuzz(12); mwDrawWorkout(); mwDrawSum(); mwDrawProg();
+      if (!cur) { const n = Math.max(1, Math.min(10, parseInt(it.sets, 10) || 3)); mwAfterSet(items, x, Number(it.rest) || 0, list.length >= n); }
+    });
+  });
+}
+
+// after a set: the plan's rest; after the last set of an exercise: the longer rest before the next one
+function mwAfterSet(items, x, rest, exDone) {
+  const today = mwToday();
+  const isDone = (i, j) => { const ex = mwLib(i.exercise), n = Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
+    return ex ? mwLogs(ex.id, today).length >= n : [...Array(n).keys()].every(k => mwTicks(MW.day).has(`${j}-${k}`)); };
+  const next = items.find((i, j) => j !== x && !isDone(i, j));
+  if (!next && exDone) { mwRestStop(); mwBuzz([40, 60, 40, 60, 120]); return; }
+  if (exDone) return mwRest(mwExRest() * 60, `Rest before ${next.exercise}`, true);
+  if (rest > 0) mwRest(rest, `Rest · ${items[x].exercise}`);
+}
+const MWR = { end: 0, total: 0, t: null };
+function mwRest(sec, label, between) {
+  clearInterval(MWR.t); MWR.total = sec; MWR.end = Date.now() + sec * 1000;
+  let el = $('mw-rest');
+  if (!el) { el = document.createElement('div'); el.id = 'mw-rest'; el.className = 'mw-rest'; el.setAttribute('role', 'timer'); document.body.append(el); }
+  el.innerHTML = `<span class="mw-rest-ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" class="trk"/><circle cx="24" cy="24" r="20" class="val" id="mw-rest-arc" transform="rotate(-90 24 24)"/></svg></span>
+    <span class="mw-rest-txt"><b id="mw-rest-s"></b><small>${esc(label)}</small></span>
+    <button class="btn btn-ghost sm" id="mw-rest-add">+15s</button><button class="btn btn-ghost sm" id="mw-rest-skip">Skip</button>
+    ${between ? `<div class="mw-rest-min" role="group" aria-label="Rest between exercises">${[2, 3, 4, 5].map(n => `<button type="button" data-exmin="${n}" aria-pressed="${n * 60 === sec}">${n} min</button>`).join('')}</div>` : ''}`;
+  el.classList.remove('ding'); el.hidden = false; requestAnimationFrame(() => el.classList.add('show'));
+  $('mw-rest-add').onclick = () => { MWR.end += 15000; MWR.total += 15; tick(); };
+  $('mw-rest-skip').onclick = () => mwRestStop();
+  el.querySelectorAll('[data-exmin]').forEach(b => b.onclick = () => { try { localStorage.setItem('gg-m-exrest', b.dataset.exmin); } catch (_) {} mwRest(Number(b.dataset.exmin) * 60, label, true); });
+  const C = 2 * Math.PI * 20;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((MWR.end - Date.now()) / 1000)), s = $('mw-rest-s'), arc = $('mw-rest-arc');
+    if (!s) return clearInterval(MWR.t);
+    s.textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left;
+    arc.setAttribute('stroke-dasharray', `${(C * left / Math.max(1, MWR.total)).toFixed(1)} ${C.toFixed(1)}`);
+    if (left <= 0) {
+      clearInterval(MWR.t); el.classList.add('ding'); s.textContent = 'Go'; mwBuzz([180, 90, 180]);
+      try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .4); o.start(); o.stop(a.currentTime + .4); } catch (_) {}
+      setTimeout(mwRestStop, 2500);
+    }
+  };
+  tick(); MWR.t = setInterval(tick, 250);
+}
+function mwRestStop() { clearInterval(MWR.t); const el = $('mw-rest'); if (el) { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 250); } }
+addEventListener('hashchange', () => { if (location.hash !== '#myworkout') mwRestStop(); });
+
+async function mwPlay(id) {
+  const v = (MW.videos || []).find(x => x.id === id); if (!v) return;
+  const y = (String(v.video_url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
+  if (y) return openModal({ title: esc(v.title), wide: true, body: `<div class="mv-frame"><iframe src="https://www.youtube-nocookie.com/embed/${y}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe></div>` });
+  if (!v.video_path) return window.open(v.video_url, '_blank', 'noopener');
+  const { data, error } = await sb.storage.from('member-videos').createSignedUrl(v.video_path, 4 * 3600);
+  if (error) return toast(errText(error), 'bad');
+  openModal({ title: esc(v.title), wide: true, body: `<video class="mv-video" src="${esc(data.signedUrl)}" controls autoplay playsinline style="width:100%;border-radius:12px"></video>${v.description ? `<p>${esc(v.description)}</p>` : ''}` });
+}
+
+/* ---------- food today ---------- */
+function mwDrawFood() {
+  const box = $('mw-food'); if (!box) return;
+  const F = MW.food, G = F.goals, rows = F.rows, tot = k => rows.reduce((n, r) => n + Number(r[k] || 0), 0);
+  const kcal = tot('kcal'), pct = G?.kcal ? Math.min(100, kcal / G.kcal * 100) : 0;
+  box.innerHTML = `
+    <div class="panel-head"><h2>Food today</h2><button class="btn btn-ghost sm" id="mw-addfood">+ Add food</button></div>
+    ${F.err ? `<p class="muted small">${esc(F.err)}</p>` : `
+    <div class="mw-kcal"><b>${mwN(kcal)}</b> <span class="muted">${G ? `of ${mwN(G.kcal)} kcal` : 'kcal'}</span>${G && kcal > G.kcal ? ' <span class="small up">over</span>' : ''}</div>
+    ${G ? `<div class="mw-bar ${kcal > G.kcal ? 'over' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}
+    <p class="muted small mw-macros">Protein ${mwN(tot('protein'))}${G ? ` / ${G.protein_g}` : ''} g · Carbs ${mwN(tot('carbs'))} g · Fat ${mwN(tot('fat'))} g</p>
+    <ul class="mw-meals">${MW_MEALS.map(([k, l]) => { const r = rows.filter(x => x.meal === k), n = r.reduce((s, x) => s + Number(x.kcal || 0), 0);
+      return `<li><span>${l}</span><span class="muted small mw-meal-items">${r.length ? r.map(x => esc(x.name)).join(', ') : '—'}</span><b>${r.length ? mwN(n) : ''}</b></li>`; }).join('')}</ul>
+    <div class="btn-row"><button class="link-btn" id="mw-fooddiary">Full diary${G ? '' : ' · set a daily goal'}</button></div>`}`;
+  $('mw-addfood').addEventListener('click', () => mwAddFood());
+  $('mw-fooddiary')?.addEventListener('click', () => mwDiary(F.day));
+}
+const mwMealNow = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 19 ? 'snacks' : 'dinner'; };
+async function mwFoods() {
+  if (MW.foods) return;
+  const [fs, rc] = await Promise.all([
+    sb.from('foods').select('id, name, name_ur, category, serving, kcal, protein').eq('active', true).order('name').limit(2000),
+    sb.from('food_log').select('food_id, created_at').eq('member_id', MW.me).not('food_id', 'is', null).gte('day', mwAdd(mwToday(), -30)).order('created_at', { ascending: false }).limit(200)]);
+  MW.foods = fs.data || [];
+  const seen = new Set(); MW.recent = (rc.data || []).filter(r => !seen.has(r.food_id) && seen.add(r.food_id)).slice(0, 15).map(r => r.food_id);
+}
+async function mwAddFood(day = MW.food.day, meal = mwMealNow(), after) {
+  const body = openModal({ title: 'Add food', body: '<div class="charging"><span></span></div>', onClose: after });
+  await mwFoods();
+  let q = '', pick = null, qty = 1;
+  const list = () => {
+    const s = q.trim().toLowerCase();
+    const recent = MW.recent.map(id => MW.foods.find(f => f.id === id)).filter(Boolean);
+    const hits = s ? MW.foods.filter(f => `${f.name} ${f.name_ur || ''} ${f.category || ''}`.toLowerCase().includes(s)).slice(0, 40) : recent;
+    return hits.length ? `${s ? '' : '<p class="muted small" style="margin:.2rem 0">Recent</p>'}<ul class="mw-foodlist">${hits.map(f => `<li><button type="button" data-food="${f.id}"><span><b>${esc(f.name)}</b><small class="muted">${esc(f.serving || '1 serving')}</small></span><span class="muted small">${mwN(f.kcal)} kcal</span></button></li>`).join('')}</ul>`
+      : `<p class="muted small">${s ? 'No food matches. Try another word.' : 'Search for a food, e.g. roti, daal, chicken.'}</p>`;
+  };
+  const draw = () => {
+    if (pick) {
+      const f = pick;
+      setModal(`Add ${esc(f.name)}`, `<form id="mwf-form" class="form" novalidate>
+        <div class="chips tight">${MW_MEALS.map(([k, l]) => `<label class="chip"><input type="radio" name="meal" value="${k}" ${k === meal ? 'checked' : ''}>${l}</label>`).join('')}</div>
+        <div class="mw-qty"><button type="button" class="icon-btn" data-q="-0.5" aria-label="Less">−</button><b id="mwf-q">${qty}</b><span class="muted">× ${esc(f.serving || 'serving')}</span><button type="button" class="icon-btn" data-q="0.5" aria-label="More">+</button></div>
+        <p class="mw-kcal" id="mwf-k"></p>
+        <p class="error" id="mwf-err" hidden></p>
+        <div class="btn-row end"><button type="button" class="btn btn-ghost" id="mwf-back">Back</button><button class="btn btn-primary" id="mwf-add">Add</button></div></form>`);
+      const k = () => { $('mwf-q').textContent = qty; $('mwf-k').innerHTML = `<b>${mwN(f.kcal * qty)}</b> <span class="muted">kcal · ${mwN(f.protein * qty)} g protein</span>`; };
+      k();
+      document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { qty = Math.max(0.5, Math.min(20, qty + Number(b.dataset.q))); k(); }));
+      document.querySelectorAll('#mwf-form [name=meal]').forEach(r => r.addEventListener('change', () => { meal = r.value; }));
+      $('mwf-back').addEventListener('click', () => { pick = null; draw(); });
+      $('mwf-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        await busy($('mwf-add'), 'Adding…', async () => {
+          const { error } = await sb.from('food_log').insert({ member_id: MW.me, day, meal, food_id: f.id, qty });
+          if (error) { const x = $('mwf-err'); x.textContent = errText(error); x.hidden = false; return; }
+          MW.recent = [f.id, ...MW.recent.filter(id => id !== f.id)];
+          toast(`Added ${f.name}`, 'good'); closeModal();
+        });
+      });
+      return;
+    }
+    setModal('Add food', `<input type="search" id="mwf-q-in" placeholder="Search food, e.g. roti" value="${esc(q)}" autocomplete="off"><div id="mwf-list">${list()}</div>`);
+    const inp = $('mwf-q-in'); inp.focus(); inp.setSelectionRange(q.length, q.length);
+    inp.addEventListener('input', () => { q = inp.value; $('mwf-list').innerHTML = list(); wire(); });
+    wire();
+  };
+  const wire = () => document.querySelectorAll('[data-food]').forEach(b => b.addEventListener('click', () => { pick = MW.foods.find(f => f.id === b.dataset.food); qty = 1; draw(); }));
+  draw();
+  if (!after) $('modal')._onClose = async () => { await mwLoadFood(MW.food.day); mwDrawFood(); mwDrawSum(); };
+}
+// the full diary for any day: entries by meal, remove, add, daily goal
+async function mwDiary(day) {
+  const { data, error } = await sb.from('food_log').select('*').eq('member_id', MW.me).eq('day', day).order('created_at');
+  const rows = data || [], G = MW.food.goals, today = mwToday();
+  const onClose = async () => { await mwLoadFood(mwToday()); mwDrawFood(); mwDrawSum(); };
+  const html = `
+    <div class="mw-daynav"><button type="button" class="icon-btn" id="mwd-prev" aria-label="Previous day">‹</button><b>${day === today ? 'Today' : fmtDay(day)}</b><button type="button" class="icon-btn" id="mwd-next" aria-label="Next day" ${day >= today ? 'disabled' : ''}>›</button></div>
+    ${error ? `<p class="error">${esc(errText(error))}</p>` : ''}
+    ${MW_MEALS.map(([k, l]) => { const r = rows.filter(x => x.meal === k);
+      return `<h3 class="sub-h">${l} <span class="muted small">${r.length ? `${mwN(r.reduce((s, x) => s + Number(x.kcal || 0), 0))} kcal` : ''}</span></h3>
+        ${r.length ? `<ul class="hist">${r.map(x => `<li><span>${esc(x.name)} <span class="muted small">${Number(x.qty) !== 1 ? `× ${Number(x.qty)}` : ''} ${esc(x.serving || '')}</span></span><span class="hist-right"><span class="small">${mwN(x.kcal)} kcal</span><button class="icon-btn sm" data-del="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></span></li>`).join('')}</ul>` : '<p class="muted small">Nothing yet.</p>'}
+        <button class="link-btn small" data-addmeal="${k}">+ Add to ${l.toLowerCase()}</button>`; }).join('')}
+    <h3 class="sub-h">Daily goal</h3>
+    <form id="mwg-form" class="form grid2" novalidate>
+      <label>Calories<input name="kcal" type="number" min="800" max="6000" value="${G?.kcal || ''}" inputmode="numeric"></label>
+      <label>Protein (g)<input name="protein_g" type="number" min="0" max="500" value="${G?.protein_g || ''}" inputmode="numeric"></label>
+      <label>Carbs (g)<input name="carbs_g" type="number" min="0" max="900" value="${G?.carbs_g || ''}" inputmode="numeric"></label>
+      <label>Fat (g)<input name="fat_g" type="number" min="0" max="400" value="${G?.fat_g || ''}" inputmode="numeric"></label>
+      <div class="btn-row end" style="grid-column:1/-1"><button class="btn btn-ghost sm" id="mwg-save">Save goal</button></div>
+    </form>`;
+  const title = 'Food diary';
+  const body = $('modal') ? setModal(title, html) : openModal({ title, body: html, onClose });
+  $('modal')._onClose = onClose;
+  $('mwd-prev').addEventListener('click', () => mwDiary(mwAdd(day, -1)));
+  $('mwd-next').addEventListener('click', () => { if (day < today) mwDiary(mwAdd(day, 1)); });
+  body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => busy(b, '…', async () => {
+    const { error: e } = await sb.from('food_log').delete().eq('id', b.dataset.del);
+    if (e) return toast(errText(e), 'bad'); mwDiary(day);
+  })));
+  body.querySelectorAll('[data-addmeal]').forEach(b => b.addEventListener('click', () => mwAddFood(day, b.dataset.addmeal, () => mwDiary(day))));
+  $('mwg-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, v = {}; ['kcal', 'protein_g', 'carbs_g', 'fat_g'].forEach(k => { v[k] = Number(f.elements[k].value || 0); });
+    if (v.kcal < 800 || v.kcal > 6000) return toast('Calories: 800 to 6,000', 'bad');
+    await busy($('mwg-save'), 'Saving…', async () => {
+      const { data: g, error: er } = await sb.from('nutrition_goals').upsert({ member_id: MW.me, ...v, set_by: 'member', updated_at: new Date().toISOString() }, { onConflict: 'member_id' }).select().single();
+      if (er) return toast(errText(er), 'bad');
+      MW.food.goals = g; toast('Goal saved', 'good');
+    });
+  });
+}
+
+/* ---------- progress ---------- */
+function mwBests() {
+  const lib = MW.lifts?.lib || [], by = {};
+  (MW.lifts?.logs || []).forEach(l => {
+    const ex = lib.find(e => e.id === l.e); if (!ex) return;
+    const load = mwLoad(ex), v = load === 'kg' ? Number(l.kg) : load === 'plate' ? l.p : load === 'time' ? Number(l.min) : l.r;
+    if (v == null) return;
+    const b = by[l.e];
+    if (!b || v > b.v || (v === b.v && l.d > b.d)) by[l.e] = { v, d: l.d, ex, l, load };
+  });
+  return Object.values(by).sort((a, b) => (a.d < b.d ? 1 : -1));
+}
+function mwChart(pts) {
+  if (pts.length < 2) return '<p class="muted small">Log your weight a few times to see the graph.</p>';
+  const W = 320, H = 90, ys = pts.map(r => Number(r.weight)), lo = Math.min(...ys) - 0.5, hi = Math.max(...ys) + 0.5;
+  const x = i => 6 + (i * (W - 12)) / (pts.length - 1), y = v => 8 + ((hi - v) * (H - 16)) / (hi - lo || 1);
+  const d = pts.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(r.weight)).toFixed(1)}`).join('');
+  return `<svg class="mw-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight from ${ys[0]} to ${ys[ys.length - 1]} kg"><path d="${d}" class="ln"/>${pts.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(Number(r.weight)).toFixed(1)}" r="${i === pts.length - 1 ? 4 : 2.5}" class="pt"><title>${fmtDay(r.date)}: ${r.weight} kg</title></circle>`).join('')}</svg>`;
+}
+function mwDrawProg() {
+  const box = $('mw-prog'); if (!box) return;
+  const pts = (MW.home?.progress || []).filter(r => r.weight != null).slice(-20), bests = mwBests();
+  const last = pts[pts.length - 1], first = pts[0];
+  box.innerHTML = `
+    <div class="panel-head"><h2>Progress</h2><button class="btn btn-ghost sm" id="mw-logw">+ Log weight</button></div>
+    ${last ? `<div class="mw-kcal"><b>${Number(last.weight)} kg</b> <span class="muted small">${fmtDay(last.date)}${first && first !== last ? ` · ${(Number(last.weight) - Number(first.weight) > 0 ? '+' : '')}${(Number(last.weight) - Number(first.weight)).toFixed(1)} kg since ${fmtDay(first.date)}` : ''}</span></div>` : ''}
+    ${mwChart(pts)}
+    ${bests.length ? `<p class="muted small mw-bests-h">Best lifts</p><ul class="mw-bests">${bests.slice(0, 4).map(b => `<li><span>${esc(b.ex.name)}</span><b>${esc(mwSetText(b.l, b.load))}</b></li>`).join('')}</ul>` : ''}
+    <button class="link-btn" id="mw-progall">All measurements and bests</button>`;
+  $('mw-logw').addEventListener('click', mwLogWeight);
+  $('mw-progall').addEventListener('click', mwProgAll);
+}
+function mwLogWeight() {
+  const body = openModal({ title: 'Log weight', body: `
+    <form id="mwm-form" class="form" novalidate>
+      <div class="grid2">
+        <label>Date<input name="date" type="date" value="${mwToday()}" max="${mwToday()}"></label>
+        <label>Weight (kg)<input name="weight" type="number" step="0.1" min="20" max="300" inputmode="decimal" required></label>
+      </div>
+      <details><summary class="small">Add measurements (optional)</summary><div class="grid2">
+        <label>Waist (cm)<input name="waist" type="number" step="0.5" inputmode="decimal"></label><label>Chest (cm)<input name="chest" type="number" step="0.5" inputmode="decimal"></label>
+        <label>Arms (cm)<input name="arms" type="number" step="0.5" inputmode="decimal"></label><label>Thighs (cm)<input name="thighs" type="number" step="0.5" inputmode="decimal"></label>
+        <label>Body fat (%)<input name="fat" type="number" step="0.1" inputmode="decimal"></label></div></details>
+      <p class="error" id="mwm-err" hidden></p>
+      <div class="btn-row end"><button class="btn btn-primary" id="mwm-save">Save</button></div>
+    </form>` });
+  const f = body.querySelector('#mwm-form'), n = k => mwNum(f.elements[k].value);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#mwm-err');
+    if (!n('weight')) { err.textContent = 'Write your weight.'; err.hidden = false; return; }
+    await busy(body.querySelector('#mwm-save'), 'Saving…', async () => {
+      const { error } = await sb.rpc('member_log_measure', { p_date: f.date.value || null, p_weight: n('weight'), p_waist: n('waist'), p_chest: n('chest'), p_arms: n('arms'), p_thighs: n('thighs'), p_fat: n('fat') });
+      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      const { data } = await sb.rpc('member_home'); if (data) MW.home = data;
+      closeModal(); toast('Weight saved', 'good'); mwDrawProg(); mwDrawSum();
+    });
+  });
+}
+function mwProgAll() {
+  const rows = [...(MW.home?.progress || [])].reverse(), bests = mwBests();
+  openModal({ title: 'Progress', wide: true, body: `
+    <h3 class="sub-h">Best lifts</h3>
+    ${bests.length ? `<ul class="hist">${bests.map(b => `<li><span>${esc(b.ex.name)}</span><span class="hist-right"><b>${esc(mwSetText(b.l, b.load))}</b> <span class="muted small">${fmtDay(b.d)}</span></span></li>`).join('')}</ul>` : '<p class="muted small">Log your sets in the workout to see your bests.</p>'}
+    <h3 class="sub-h">Weight and measurements</h3>
+    ${rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Weight</th><th>Waist</th><th>Chest</th><th>Arms</th><th>Thighs</th><th>Fat %</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${fmtDay(r.date)}</td><td>${r.weight ?? '—'}</td><td>${r.waist ?? '—'}</td><td>${r.chest ?? '—'}</td><td>${r.arms ?? '—'}</td><td>${r.thighs ?? '—'}</td><td>${r.fat ?? '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Nothing logged yet.</p>'}` });
+}
