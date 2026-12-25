@@ -2443,7 +2443,6 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 @media (max-width: 420px) { .mw-wo-head h2 { font-size: .95rem; } .mw-daysel select { max-width: 8.5rem; } }
 .mw-wo-head { flex-wrap: wrap; } .mw-wo-tools { margin-left: auto; }
 .mw-howto { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .2rem; }
-.mw-howto [lang=ur] { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif; }
 
 /* My workout: Analysis tab */
 .mw-tabs { margin-bottom: 1rem; max-width: 420px; }

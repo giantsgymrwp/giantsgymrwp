@@ -63,7 +63,7 @@ function mwHowto(name) {
   const by = {}; mwVideos(name).forEach(v => { const l = mwVLang(v); by[l] = by[l] || v; });
   const keys = ['en', 'ur', 'both'].filter(k => by[k]);
   if (!keys.length) return '';
-  return `<span class="mw-howto">${keys.map(k => `<button type="button" class="btn btn-ghost sm" data-vid="${esc(by[k].id)}" ${k === 'ur' ? 'lang="ur"' : ''}>▶ ${k === 'ur' ? 'اردو' : k === 'en' ? 'English' : 'Watch'}</button>`).join('')}</span>`;
+  return `<span class="mw-howto mb-howto-row">${keys.map(k => `<button type="button" class="btn btn-ghost sm mb-howto" data-vid="${esc(by[k].id)}">▶ ${k === 'ur' ? 'اردو' : k === 'en' ? 'English' : 'Watch'}</button>`).join('')}</span>`;
 }
 
 // which plan day to show: the one already started today, else the one after the last day trained, else the last one picked
