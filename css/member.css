@@ -679,7 +679,7 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-body .mb-acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; overflow: visible; margin: 0 0 1.1rem; padding: 0; }
 .mb-body .mb-acts button { width: auto; }
 
-.mb-brands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.mb-brands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-bottom: 1rem; }
 .mb-brands.one { grid-template-columns: 1fr; }
 .mb-brand { min-width: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: .7rem; min-height: 96px; text-align: left; border: 0; border-radius: 20px; padding: 1rem; background: var(--mb-plate); color: var(--mb-chalk); font: inherit; cursor: pointer; }
 .mb-brand small { color: var(--mb-soft); font-size: .78rem; font-weight: 600; }

@@ -366,6 +366,7 @@ function homeHTML(D) {
     <div data-install-slot="banner"></div>
     <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${openNow(D)}</div>
     ${passHTML(D)}
+    ${brandsHTML(D)}
     ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? `, by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
       : needRenew ? `<div class="mb-renewbox ${M.status === 'expired' ? 'bad' : ''}"><p>${M.status === 'expired' ? 'Your membership has ended. Renew to keep training.' : !M.plan ? 'You don’t have a plan yet.' : `Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}.`}</p><button class="btn btn-primary" id="mb-renew">${M.plan ? 'Renew' : 'Choose a plan'}</button></div>` : ''}
@@ -375,8 +376,7 @@ function homeHTML(D) {
     ${todayHTML(D)}
     ${actionsHTML(D, needRenew)}
     ${weekHTML(D)}
-    ${noteAskHTML()}
-    ${brandsHTML(D)}`;
+    ${noteAskHTML()}`;
 }
 function wireHome(D) {
   wirePlus(D);
