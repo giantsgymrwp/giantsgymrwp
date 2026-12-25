@@ -117,14 +117,32 @@ VIEWS.members = {
     $('mf-csv').addEventListener('click', () => {
       const rows = filteredMembers();
       downloadCSV(`members-${MEM.section}-${todayISO()}.csv`, [
-        ['S.No.', 'Membership no.', 'Name', 'Phone', 'Section', 'Plan', 'Start', 'End', 'Status', 'Owes', 'Joined', 'Gym receipt no.', 'Personal training', 'Trainer'],
+        ['S.No.', 'Membership no.', 'Name', 'Phone', 'Section', 'Plan', 'Start', 'End', 'Status', 'Owes', 'Joined', 'Gym receipt no.', 'Personal training', 'Trainer', 'Giants Plus until'],
         ...rows.map((r, i) => [i + 1, r.member_code || '', r.full_name, r.phone || '', SECTION_LABEL[r.section] || '', r.plan_name || '', r.start_date || '', r.end_date || '',
           { active: 'Active', expiring_soon: 'Ending soon', expired: 'Expired', pending: 'Awaiting approval', no_plan: 'No plan', removed: 'Removed', rejected: 'Rejected' }[r.status] || r.status,
-          owedOf(r) || '', r.join_date || '', MEM.extra[r.member_id]?.paper_receipt_no || '', onPT(r) ? 'Yes' : '', onPT(r) ? ptTrainer(r) : ''])]);
+          owedOf(r) || '', r.join_date || '', MEM.extra[r.member_id]?.paper_receipt_no || '', onPT(r) ? 'Yes' : '', onPT(r) ? ptTrainer(r) : '', plusTill(r)])]);
     });
     await loadMembers();
   },
 };
+
+// Giants Plus: who has PAID days running today (the free offer doesn't count, or everyone would be marked).
+// Left out: switched off since paying (085), or hidden for the member or their group (084)
+async function loadPlusPaid() {
+  const t = todayISO(), sec = MEM.section, no = () => ({});
+  const [pd, st, g] = await Promise.all([
+    sb.from('member_plus').select('member_id, end_date, created_at').lte('start_date', t).gte('end_date', t).then(r => r, no),
+    sb.from('members').select('id, plus_blocked, plus_off_at').eq('section', sec).or('plus_blocked.eq.true,plus_off_at.not.is.null').then(r => r, no),
+    sb.from('gyms').select('plus_block').eq('id', ME.gym.id).single().then(r => r, no)]);
+  const out = {}, stop = Object.fromEntries((st?.data || []).map(x => [x.id, x])), grp = g?.data?.plus_block;
+  if (grp !== 'all' && grp !== sec) (pd?.data || []).forEach(x => {
+    const k = stop[x.member_id];
+    if (k && (k.plus_blocked || (k.plus_off_at && new Date(x.created_at) <= new Date(k.plus_off_at)))) return;
+    if (!out[x.member_id] || x.end_date > out[x.member_id]) out[x.member_id] = x.end_date;
+  });
+  return out;
+}
+const plusTill = r => r.status === 'removed' ? '' : MEM.plusPaid?.[r.member_id] || '';
 
 // Personal training: on or off, and with which trainer
 async function loadStaffNames() {
@@ -162,7 +180,7 @@ async function loadMembers() {
     sb.rpc('bio_fp_status').then(r => r, () => ({}))]);
   if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
   MEM.fp = fp?.data || null;   // what the fingerprint machine last reported
-  await loadStaffNames();
+  [MEM.plusPaid] = await Promise.all([loadPlusPaid().catch(() => ({})), loadStaffNames()]);
   // latest app receipt for each member in this list
   MEM.lastRc = {};
   const ids = MEM.rows.map(r => r.member_id);
@@ -401,6 +419,7 @@ const FILTERS = [
   ['expired', 'Expired', r => r.status === 'expired' || r.status === 'no_plan'],
   ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
   ['pt', 'Personal training', r => onPT(r) && r.status !== 'removed' && r.status !== 'rejected'],
+  ['plus', 'Giants Plus', r => !!plusTill(r) && r.status !== 'rejected'],
   ['pending', 'Awaiting approval', r => r.status === 'pending'],
   ['incomplete', 'Needs details', r => r.details_pending && r.status !== 'removed'],
   ['onename', 'Full name missing', r => singleName(r.full_name) && r.status !== 'removed'],
@@ -476,7 +495,7 @@ function drawList() {
   drawRecent();
   const inRecent = r => !MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom());
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r) && (id === 'removed' || !isTestId(r.member_id))).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pt' || counts.pt || MEM.filter === 'pt') && (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => ((id !== 'pt' && id !== 'plus') || counts[id] || MEM.filter === id) && (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
@@ -500,8 +519,8 @@ function drawList() {
       <tbody>${rows.map((r, i) => `
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
-          <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong>${isTestId(r.member_id) ? ' ' + testPill(r.member_id) : ''}${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${onPT(r) ? `<span class="pt-tag">Personal training${ptTrainer(r) ? ` · ${esc(ptTrainer(r))}` : ''}</span>` : ''}${recentNote(r)}</span></div></td>
+          <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}${plusTill(r) ? `<span class="gp-badge" role="img" aria-label="Giants Plus" title="Giants Plus until ${fmtDay(plusTill(r))}">G+</span>` : ''}</span>
+              <span><strong${plusTill(r) ? ' class="gp-name"' : ''}>${esc(r.full_name)}</strong>${isTestId(r.member_id) ? ' ' + testPill(r.member_id) : ''}${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${onPT(r) ? `<span class="pt-tag">Personal training${ptTrainer(r) ? ` · ${esc(ptTrainer(r))}` : ''}</span>` : ''}${recentNote(r)}</span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
