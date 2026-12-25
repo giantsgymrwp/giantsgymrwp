@@ -90,7 +90,8 @@ async function loadTeam(from, to) {
   // Who appears in the management tabs: owner sees everyone but themself; manager sees receptionists and trainers
   const staff = boss ? all.filter(x => owner ? x.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(x.role)) : all;
   return { staff, everyone: all, shifts: sh.data || [], changes: ch.data || [], att: at.data || [], leave: lv.data || [],
-    rules: ru.data || { late_grace_min: 15, lates_per_cut: 3, track_from: null }, pay: pay.data };
+    rules: ru.data || { late_grace_min: 15, lates_per_cut: 3, track_from: null }, pay: pay.data,
+    holidays: boss ? await sb.from('gym_holidays').select('*').order('from_date', { ascending: false }).limit(60).then(r => (r.error ? null : r.data || [])) : [] };
 }
 
 // =====================================================================
@@ -320,11 +321,12 @@ function teamLeave(body, D) {
   const name = id => esc(D.everyone.find(p => p.id === id)?.full_name || 'Former staff');
   const L = D.leave.filter(l => mine.has(l.staff_id));
   const pending = L.filter(l => l.status === 'pending').sort((a, b) => a.from_date.localeCompare(b.from_date));
-  const approved = L.filter(l => l.status === 'approved'), past = L.filter(l => ['declined', 'cancelled'].includes(l.status));
+  const approved = L.filter(l => l.status === 'approved' && !l.holiday_id), past = L.filter(l => ['declined', 'cancelled'].includes(l.status));
   const line = l => `<span><strong>${name(l.staff_id)}</strong> · ${fmtDay(l.from_date)}${l.to_date !== l.from_date ? ' – ' + fmtDay(l.to_date) : ''}<br>
     <span class="muted small">${leaveDays(l)} day${leaveDays(l) === 1 ? '' : 's'}${l.reason ? ' · ' + esc(l.reason) : ''}${l.status === 'approved' ? (l.paid ? ' · paid' : ' · unpaid') : ''}${l.decision_note ? ' · ' + esc(l.decision_note) : ''}</span></span>`;
   body.innerHTML = `
     <div class="lv-top"><button class="btn btn-primary" id="lv-add">＋ Put someone on leave</button><span class="muted small">Urgent leave from today, or planned leave. It's approved straight away.</span></div>
+    ${holidaysHTML(D)}
     <div class="panel">
       <div class="panel-head"><h2>Waiting for you${pending.length ? ` (${pending.length})` : ''}</h2></div>
       ${pending.length ? `<ul class="hist">${pending.map(l => `<li>${line(l)}<span class="row-end"><button class="btn btn-primary sm" data-lvok="${l.id}">Approve</button><button class="btn btn-ghost sm" data-lvno="${l.id}">Decline</button></span></li>`).join('')}</ul>`
@@ -337,6 +339,7 @@ function teamLeave(body, D) {
       ${past.length ? `<details class="health"><summary>Declined or withdrawn (${past.length})</summary><ul class="hist">${past.map(l => `<li>${line(l)}<span class="pill">${l.status === 'declined' ? 'Declined' : 'Withdrawn'}</span></li>`).join('')}</ul></details>` : ''}
     </div>`;
   body.querySelector('#lv-add').addEventListener('click', () => leaveForm(D.staff));
+  wireHolidays(body, D);
   const decide = (id, ok) => {
     const l = L.find(x => x.id === id);
     const b = openModal({ title: `${ok ? 'Approve' : 'Decline'} leave`, onClose: () => route(true), body: `
@@ -372,6 +375,82 @@ function teamLeave(body, D) {
     });
   }));
 }
+// ---------- Public holidays (080): gym closed all day, half a day, or in gents / ladies time; paid leave for the staff chosen ----------
+const HOL_CLOSED = { full: 'Whole day', half: 'Half day', gents: 'Gents time', ladies: 'Ladies time' };
+const holWhen = h => h.closed === 'half' ? `Half day${h.part ? ` (${h.part})` : ''}` : h.closed === 'full' ? 'Gym closed all day' : `${HOL_CLOSED[h.closed]} closed`;
+function holidaysHTML(D) {
+  if (!isBossRole(ME.role)) return '';
+  if (D.holidays === null) return '<div class="panel"><h2>Public holidays</h2><p class="hint small">Run <b>080_public_holidays.sql</b> in Supabase to add public holidays.</p></div>';
+  const t = todayISO(), H = D.holidays || [], up = H.filter(h => h.to_date >= t).sort((a, b) => a.from_date.localeCompare(b.from_date)), past = H.filter(h => h.to_date < t);
+  const who = h => { const ids = D.leave.filter(l => l.holiday_id === h.id).map(l => l.staff_id); const n = ids.length, all = D.staff.length && ids.length >= D.staff.length;
+    return all ? 'All staff' : n ? ids.map(id => esc((D.everyone.find(p => p.id === id)?.full_name || '').split(' ')[0])).join(', ') : 'No staff'; };
+  const row = h => `<li><span><strong>${esc(h.name)}</strong> · ${fmtDay(h.from_date)}${h.to_date !== h.from_date ? ' – ' + fmtDay(h.to_date) : ''}<br>
+    <span class="muted small">${holWhen(h)} · ${who(h)}${h.paid ? '' : ' · unpaid'}${h.note ? ' · ' + esc(h.note) : ''}</span></span>
+    <span class="row-end"><button class="btn btn-ghost sm" data-holedit="${h.id}">Edit</button><button class="btn btn-ghost sm danger" data-holdel="${h.id}">Remove</button></span></li>`;
+  return `<div class="panel">
+    <div class="panel-head"><h2>Public holidays</h2><button class="btn btn-ghost sm" id="hol-add">＋ Public holiday</button></div>
+    ${up.length ? `<ul class="hist">${up.map(row).join('')}</ul>` : '<p class="muted">No public holidays coming up. Add Eid, 14 August and other days the gym is closed, fully or for part of the day.</p>'}
+    ${past.length ? `<details class="health"><summary>Past (${past.length})</summary><ul class="hist">${past.map(row).join('')}</ul></details>` : ''}
+  </div>`;
+}
+function wireHolidays(body, D) {
+  body.querySelector('#hol-add')?.addEventListener('click', () => holidayForm(D));
+  body.querySelectorAll('[data-holedit]').forEach(b => b.addEventListener('click', () => holidayForm(D, D.holidays.find(h => h.id === b.dataset.holedit))));
+  body.querySelectorAll('[data-holdel]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirmInline(b, 'Tap again')) return;
+    await busy(b, '…', async () => {
+      const { error } = await sb.rpc('holiday_delete', { p_id: b.dataset.holdel });
+      if (error) return toast(errText(error), 'bad'); toast('Public holiday removed, and its leave with it'); route(true);
+    });
+  }));
+}
+function holidayForm(D, h = null) {
+  const t = todayISO(), on = h ? new Set(D.leave.filter(l => l.holiday_id === h.id).map(l => l.staff_id)) : new Set(D.staff.map(p => p.id));
+  const names = ['Eid ul Fitr', 'Eid ul Adha', 'Ashura (9–10 Muharram)', '12 Rabi ul Awal', 'Kashmir Day', 'Pakistan Day', 'Labour Day', 'Independence Day', 'Iqbal Day', 'Quaid Day', 'Christmas'];
+  const body = openModal({ title: h ? 'Edit public holiday' : 'Public holiday', onClose: () => route(true), body: `
+    <form id="hol-form" class="form" novalidate>
+      <label>Name<input name="name" maxlength="80" value="${esc(h?.name || '')}" placeholder="e.g. Eid ul Fitr" list="hol-names" required></label>
+      <datalist id="hol-names">${names.map(n => `<option value="${n}">`).join('')}</datalist>
+      <div class="grid2"><label>From<input type="date" name="from" value="${h?.from_date || t}"></label><label>To<input type="date" name="to" value="${h?.to_date || t}"></label></div>
+      <div><span class="lbl">When is the gym closed?</span>
+        <div class="chips">${Object.entries(HOL_CLOSED).map(([k, l]) => `<label class="chip"><input type="radio" name="closed" value="${k}" ${(h?.closed || 'full') === k ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
+      <div id="hol-part" ${h?.closed === 'half' ? '' : 'hidden'}><span class="lbl">Which half?</span>
+        <div class="chips">${[['morning', 'Morning'], ['evening', 'Evening']].map(([k, l]) => `<label class="chip"><input type="radio" name="part" value="${k}" ${(h?.part || 'morning') === k ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
+      <div><div class="hol-staff-h"><span class="lbl">Staff who are off <span class="muted small" id="hol-n"></span></span>
+        <span class="chips tight"><button type="button" class="chip" data-holpick="all">All</button><button type="button" class="chip" data-holpick="gents">Gents</button><button type="button" class="chip" data-holpick="ladies">Ladies</button><button type="button" class="chip" data-holpick="none">None</button></span></div>
+        <div class="hol-staff">${D.staff.map(p => `<label class="check"><input type="checkbox" name="staff" value="${p.id}" data-sec="${p.section || ''}" ${on.has(p.id) ? 'checked' : ''}> ${esc(p.full_name)} <span class="muted small">${ROLE_OF(p.role)}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''}</span></label>`).join('')}</div>
+        <p class="muted small">Only the staff ticked get the day off. For a half day or one section's time, tick the staff whose shift falls in the closed time.</p></div>
+      <label class="check"><input type="checkbox" name="paid" ${h && !h.paid ? '' : 'checked'}> Paid (no salary cut)</label>
+      <label>Note <span class="muted small">(optional)</span><input name="note" maxlength="120" value="${esc(h?.note || '')}" placeholder="e.g. Gym opens 6 pm"></label>
+      <p class="error" id="hol-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="hol-go">${h ? 'Save' : 'Add holiday'}</button></div>
+    </form>` });
+  const f = body.querySelector('#hol-form'), boxes = () => [...f.querySelectorAll('[name=staff]')];
+  const count = () => { body.querySelector('#hol-n').textContent = `(${boxes().filter(b => b.checked).length} of ${boxes().length})`; };
+  const pick = k => boxes().forEach(b => { b.checked = k === 'all' || (k !== 'none' && b.dataset.sec === k); });
+  count(); f.addEventListener('change', count);
+  body.querySelectorAll('[data-holpick]').forEach(c => c.addEventListener('click', () => { pick(c.dataset.holpick); count(); }));
+  f.querySelectorAll('[name=closed]').forEach(r => r.addEventListener('change', () => {
+    body.querySelector('#hol-part').hidden = r.value !== 'half';
+    if (!h) { pick(r.value === 'gents' || r.value === 'ladies' ? r.value : 'all'); count(); }   // a good first guess; change as needed
+  }));
+  f.from.addEventListener('change', () => { if (f.to.value < f.from.value) f.to.value = f.from.value; });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = body.querySelector('#hol-err'), bad = m => { err.textContent = m; err.hidden = false; };
+    const staff = boxes().filter(b => b.checked).map(b => b.value), closed = f.querySelector('[name=closed]:checked').value;
+    if (!f.name.value.trim()) return bad('Write the name of the holiday.');
+    if (!f.from.value || !f.to.value || f.to.value < f.from.value) return bad('Choose the dates.');
+    if (!staff.length) return bad('Tick the staff who are off.');
+    await busy(body.querySelector('#hol-go'), 'Saving…', async () => {
+      const { error } = await sb.rpc('holiday_save', { p_id: h?.id || null, p_name: f.name.value.trim(), p_from: f.from.value, p_to: f.to.value, p_closed: closed,
+        p_part: closed === 'half' ? f.querySelector('[name=part]:checked')?.value || null : null, p_paid: f.paid.checked, p_note: f.note.value.trim() || null, p_staff: staff });
+      if (error) return bad(isSetupErr(error) ? 'Run 080_public_holidays.sql in Supabase first.' : errText(error));
+      toast(`${f.name.value.trim()} saved · ${staff.length} staff off${h ? '' : ' and told'}`, 'good'); closeModal();
+    });
+  });
+}
+
 // Staff request leave; owner/manager can put someone on leave (approved straight away, e.g. urgent leave today)
 function leaveForm(forStaff, opts = {}) {
   const boss = !!forStaff, t = todayISO(), tm = addDaysISO(t, 1);

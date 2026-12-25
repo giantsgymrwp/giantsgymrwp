@@ -2486,3 +2486,5 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .mw-an-hl .mw-hl { margin-top: 0; }
 @media (max-width: 860px) { .mw-range { width: auto; } }
 .mw-an-grid .panel-head { flex-wrap: wrap; gap: .3rem .8rem; align-items: center; } .mw-an-grid .panel-head select { max-width: 100%; }
+.hol-staff-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; }
+.hol-staff { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .3rem .8rem; max-height: 260px; overflow: auto; padding: .5rem 0; }
