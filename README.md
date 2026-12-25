@@ -35,3 +35,10 @@ Run `supabase/007_whatsapp.sql` in the SQL Editor (keeps a log of messages sent)
 Run `supabase/009_paper_forms.sql` (creates the private `paper-forms` photo storage and the review list).
 Members → Scan paper form. Text is read in the browser (Tesseract, free); unclear fields are flagged,
 and staff can send a form to the administrator to check.
+
+## Test version
+- Branch `test` -> test site (separate Vercel project, production branch = `test`) + separate TEST Supabase project.
+- `js/config.js`: only `giantsgymrwp.vercel.app` uses the live database; every other address uses `TEST_DB`.
+- Build the test database: run `supabase/test/loader.sql` in the TEST project's SQL Editor (it downloads `supabase/test/setup.sql`; stops on a project that already has a gym).
+- After adding a numbered SQL file: `python3 tools/build_test_setup.py`.
+- Release: push to `test`, check it on the test site, then merge `test` into `main` and run the new SQL on the live project.
