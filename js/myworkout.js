@@ -663,3 +663,34 @@ function mwStrength(ex, from) {
       <path d="${d}" class="ln"/>${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p === best ? 4.5 : 3}" class="pt"><title>${fmtDay(p.d)}: ${Number(p.l.kg)} kg × ${p.l.r} (≈ ${mwKg(p.v)})</title></circle>`).join('')}</svg>
     <p class="muted small" style="margin:.2rem 0 0">Best set: ${Number(best.l.kg)} kg × ${best.l.r} on ${fmtDay(best.d)}. The estimate turns a set into the weight you could lift once.</p>`;
 }
+
+/* ---------- dashboard: a small My workout summary (administrator) ---------- */
+async function drawHomeWorkout(box) {
+  const prof = await sb.rpc('my_workout_profile');
+  if (prof.error || !box.isConnected) return;               // 076 not run: nothing to show
+  MW.me = prof.data.member_id; SELF_IDS.add(MW.me);
+  const [home, lifts, food] = await Promise.all([sb.rpc('member_home'), sb.rpc('member_lifts'),
+    sb.from('food_log').select('kcal').eq('member_id', MW.me).eq('day', todayISO())]);
+  if (home.error || !box.isConnected) return;
+  MW.home = home.data; MW.lifts = lifts.error ? { lib: [], logs: [] } : lifts.data;
+  const W = mwWorkout(), today = mwToday(), logs = MW.lifts.logs || [];
+  const mon = mwWeekStart(today), week = new Set(logs.filter(l => l.d >= mon && l.d <= today).map(l => l.d)).size;
+  const doneToday = logs.filter(l => l.d === today).length;
+  let dayName = 'No plan yet', planned = 0;
+  if (W) { const d = mwPickDay(W); dayName = (W.day_names || [])[d - 1] || `Day ${d}`; planned = W.items.filter(i => i.day === d).reduce((n, i) => n + Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3)), 0); }
+  const prog = (MW.home.progress || []).filter(r => r.weight != null), last = prog[prog.length - 1];
+  const kcal = (food.data || []).reduce((n, r) => n + Number(r.kcal || 0), 0);
+  const tg = mwTargets(), byId = {}; (MW.lifts.lib || []).forEach(e => { byId[e.id] = e; });
+  const cnt = {}; logs.filter(l => l.d >= mon && l.d <= today).forEach(l => { const g = mwGroupOf(byId[l.e]?.muscle); if (g) cnt[g] = (cnt[g] || 0) + 1; });
+  const low = MW_GROUPS.map(([g]) => g).filter(g => g !== 'Core' && (cnt[g] || 0) < tg.min);
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="panel-head"><h2>My workout</h2><a class="btn btn-ghost sm" href="#myworkout">Open</a></div>
+    <div class="mw-home">
+      <div><span class="muted small">Today</span><b>${esc(dayName)}</b><span class="small">${W ? (doneToday ? `${Math.min(doneToday, planned)} of ${planned} sets done` : `${planned} sets planned`) : '<a href="#myworkout">Make my plan</a>'}</span></div>
+      <div><span class="muted small">This week</span><b>${week}${W?.days_per_week ? ` of ${W.days_per_week}` : ''}</b><span class="small">workouts</span></div>
+      <div><span class="muted small">Weight</span><b>${last ? `${Number(last.weight)} kg` : '—'}</b><span class="small">${last ? fmtDay(last.date) : 'not logged'}</span></div>
+      <div><span class="muted small">Calories today</span><b>${mwN(kcal)}</b><span class="small">${MW.food?.goals?.kcal ? `of ${mwN(MW.food.goals.kcal)}` : 'kcal'}</span></div>
+    </div>
+    ${logs.length && low.length ? `<p class="small mw-home-tip">Low this week: ${low.slice(0, 3).join(', ')} (aim ${tg.min}+ sets)</p>` : ''}`;
+}

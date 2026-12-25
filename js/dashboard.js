@@ -53,8 +53,9 @@ const NAV_ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
+  ['Personal', ['myworkout']],
   ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
-  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training', 'myworkout']],
+  ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
 const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICON[id] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
@@ -278,6 +279,7 @@ async function renderStaffDashboard() {
         </section>
       </div>
       <div class="home-col">
+        ${ME.role === 'owner' ? '<section class="panel" id="h-mw" hidden></section>' : ''}
         <section class="panel" id="h-tasks"><h2>${boss ? 'Staff tasks' : 'My tasks'}</h2><p class="muted">Loading…</p></section>
         ${boss ? '<section class="panel" id="h-fb"><h2>Feedback &amp; complaints</h2><p class="muted">Loading…</p></section>' : ''}
         ${boss ? '<section class="panel" id="h-how"><h2>How we’re doing</h2><p class="muted">Working it out…</p></section>' : ''}
@@ -301,6 +303,7 @@ async function renderStaffDashboard() {
   if ($('h-how')) drawHomeAnalysis($('h-how'));
   if ($('h-fb')) drawHomeFeedback($('h-fb'), fb);
   if ($('h-tasks')) drawHomeTasks($('h-tasks'));
+  if ($('h-mw') && typeof drawHomeWorkout === 'function') drawHomeWorkout($('h-mw'));
   refreshDayPassCount();
 }
 
