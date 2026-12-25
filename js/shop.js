@@ -23,7 +23,7 @@ async function shopSavePhoto(item, file) {
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); URL.revokeObjectURL(url);
     const path = `${ME.gym.id}/${item.id}-${Date.now()}.jpg`;
-    const up = await sb.storage.from('shop-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+    const up = await sb.storage.from('shop-photos').upload(path, blob, { contentType: 'image/jpeg' });
     if (up.error) throw up.error;
     const { data: old, error } = await sb.rpc('shop_item_photo', { p_item: item.id, p_path: path });
     if (error) { await sb.storage.from('shop-photos').remove([path]).catch(() => {}); throw error; }
