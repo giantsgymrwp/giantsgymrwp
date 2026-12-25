@@ -348,13 +348,30 @@ function todayHTML(D) {
   if ((D.requests || []).some(r => r.kind === 'pt' && r.status === 'new')) return '<p class="mb-note">✓ Personal training request sent. The trainer will contact you.</p>';
   return `<section class="mb-card mb-getpt"><div><h2>Want a plan made for you?</h2><p class="muted small">A trainer designs it for your goal and our medical supervisor checks it.</p></div><button class="btn btn-ghost sm" id="mb-pt">Ask</button></section>`;
 }
-// Giants Plus and Giants Gear (the gym's shop), side by side
+// Giants Plus and Giants Gear (the gym's shop). Members who have paid for Plus see the two side by side;
+// everyone else sees Plus as a full-width card that sells it, with Gear in a slim row under it.
 function brandsHTML(D) {
-  const p = D.plus, has = p && !plusBlocked(D) && plusKeys(p).length;
-  const st = !has ? '' : p.on ? (p.paid_until ? `Active until ${dayFmt(p.paid_until)}` : 'Free for now') : plusWaiting(D) ? 'Request sent' : Number(p.price) ? `${money(p.price)} a month` : 'See what you get';
-  return `<div class="mb-brands ${has ? '' : 'one'}">
-    ${has ? `<button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: ${st}">${plusWordmark(D)}<small>${st}</small></button>` : ''}
-    <button type="button" class="mb-brand gear" data-page="shop" aria-label="Open Giants Gear, the gym shop"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><small>Gym gear and supplements</small></button></div>`;
+  const p = D.plus, has = p && !plusBlocked(D) && plusKeys(p).length, paid = has && p.on && p.paid_until;
+  const gear = slim => `<button type="button" class="mb-brand gear ${slim ? 'slim' : ''}" data-page="shop" aria-label="Open Giants Gear, the gym shop"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><small>Gym gear and supplements</small></button>`;
+  if (paid) return `<div class="mb-brands">
+    <button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: active until ${dayFmt(p.paid_until)}">${plusWordmark(D)}<small>Active until ${dayFmt(p.paid_until)}</small></button>${gear()}</div>`;
+  return `${has ? plusPromoHTML(D) : ''}<div class="mb-brands one">${gear(true)}</div>`;
+}
+function plusPromoHTML(D) {
+  const p = D.plus, waiting = !p.on && plusWaiting(D);
+  const chip = p.on ? `<span class="px-chip gift">Free for now${p.free_until ? ` · until ${dayFmt(p.free_until)}` : ''}</span>`
+    : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
+  return `<section class="px-card px-promo" aria-label="${esc(plusName(D))}">
+    <div class="px-top">${plusWordmark(D)}${chip}</div>
+    <h2>${p.on ? 'Every extra is unlocked for you' : p.last_until && !waiting ? 'Get your extras back' : 'Get more from every workout'}</h2>
+    <div class="px-also">${plusKeys(p).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('')}</div>
+    <div class="px-buy">
+      ${p.on ? '<button type="button" class="btn px-btn" data-page="plus">See what you can use</button>'
+        : `${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
+      ${waiting ? '<p class="px-wait">✓ Reception will confirm it.</p>' : `<button type="button" class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}`}
+    </div>
+    ${p.on ? '' : '<button type="button" class="px-more" data-page="plus">See what you get <span aria-hidden="true">›</span></button>'}
+  </section>`;
 }
 
 function homeHTML(D) {
@@ -366,10 +383,10 @@ function homeHTML(D) {
     <div data-install-slot="banner"></div>
     <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${openNow(D)}</div>
     ${passHTML(D)}
-    ${brandsHTML(D)}
     ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? `, by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
       : needRenew ? `<div class="mb-renewbox ${M.status === 'expired' ? 'bad' : ''}"><p>${M.status === 'expired' ? 'Your membership has ended. Renew to keep training.' : !M.plan ? 'You don’t have a plan yet.' : `Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}.`}</p><button class="btn btn-primary" id="mb-renew">${M.plan ? 'Renew' : 'Choose a plan'}</button></div>` : ''}
+    ${brandsHTML(D)}
     ${lastReply ? (lastReply.kind === 'consult'
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
       : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
