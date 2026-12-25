@@ -12,6 +12,53 @@ const shopLow = i => i.low_at != null && Number(i.stock) <= Number(i.low_at);
 const shopOfferOn = i => i.offer_type && Number(i.offer_value) > 0 && (!i.offer_until || i.offer_until >= todayISO());
 const shopPrice = i => !shopOfferOn(i) ? Number(i.price) : i.offer_type === 'pct'
   ? Math.max(0, Math.round(Number(i.price) * (1 - Math.min(Number(i.offer_value), 100) / 100))) : Math.max(0, Number(i.price) - Number(i.offer_value));
+// item pictures (081): a public folder, so the members' Giants Shop can show them too
+const shopPhotoUrl = path => path ? sb.storage.from('shop-photos').getPublicUrl(path).data?.publicUrl || '' : '';
+const shopCanPhoto = () => isBossRole(ME.role) || ME.role === 'front_desk';
+async function shopSavePhoto(item, file) {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That file isn’t a photo.')); i.src = url; });
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)); URL.revokeObjectURL(url);
+    const path = `${ME.gym.id}/${item.id}-${Date.now()}.jpg`;
+    const up = await sb.storage.from('shop-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+    if (up.error) throw up.error;
+    const { data: old, error } = await sb.rpc('shop_item_photo', { p_item: item.id, p_path: path });
+    if (error) { await sb.storage.from('shop-photos').remove([path]).catch(() => {}); throw error; }
+    if (old) sb.storage.from('shop-photos').remove([old]).catch(() => {});
+    item.photo_path = path; return true;
+  } catch (e) { toast(isSetupErr(e) || /bucket|shop_item_photo/i.test(e.message || '') ? 'Run 081_shop_photos.sql in Supabase first' : 'Photo didn’t save: ' + errText(e), 'bad'); return false; }
+}
+// the Photo button on an item: see it, take or choose a new one, or remove it
+function shopPhoto(i) {
+  const draw = () => {
+    const src = shopPhotoUrl(i.photo_path);
+    return `<div class="shp-prev">${src ? `<img src="${esc(src)}" alt="${esc(i.name)}">` : '<span class="muted">No picture yet</span>'}</div>
+      <p class="muted small">Shown on the Shop cards here and in the members’ Giants Shop. A clear photo on a plain background works best.</p>
+      <div class="btn-row end">
+        ${src ? '<button type="button" class="btn btn-ghost danger" id="shp-del">Remove</button>' : ''}
+        <label class="btn btn-primary"><input type="file" accept="image/*" id="shp-file" hidden>${src ? 'Change picture' : 'Add picture'}</label>
+      </div>`;
+  };
+  const body = openModal({ title: `Picture · ${esc(i.name)}`, body: draw(), onClose: () => route(true) });
+  const wire = () => {
+    body.querySelector('#shp-file').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      body.querySelector('.shp-prev').innerHTML = '<div class="charging"><span></span></div>';
+      if (await shopSavePhoto(i, f)) toast('Picture saved', 'good');
+      body.innerHTML = draw(); wire();
+    });
+    body.querySelector('#shp-del')?.addEventListener('click', e => busy(e.currentTarget, 'Removing…', async () => {
+      const { data: old, error } = await sb.rpc('shop_item_photo', { p_item: i.id, p_path: null });
+      if (error) return toast(errText(error), 'bad');
+      if (old) sb.storage.from('shop-photos').remove([old]).catch(() => {});
+      i.photo_path = null; toast('Picture removed'); body.innerHTML = draw(); wire();
+    }));
+  };
+  wire();
+}
 const shopOfferText = i => shopOfferOn(i) ? `${i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `${money(i.offer_value)} off`}${i.offer_until ? ` till ${fmtDay(i.offer_until)}` : ''}` : '';
 
 VIEWS.shop = {
@@ -100,7 +147,8 @@ function shopDrawItems() {
     && (!SHOP.q || i.name.toLowerCase().includes(SHOP.q)));
   box.innerHTML = list.length ? list.map(i => {
     const st = Number(i.stock), cost = SHOP.costs[i.id];
-    return `<article class="shop-card ${st <= 0 ? 'out' : shopLow(i) ? 'low' : ''}">
+    return `<article class="shop-card ${st <= 0 ? 'out' : shopLow(i) ? 'low' : ''} ${i.photo_path ? 'has-photo' : ''}">
+      ${i.photo_path ? `<button type="button" class="shop-card-img" data-photo="${i.id}" aria-label="Picture of ${esc(i.name)}"><img src="${esc(shopPhotoUrl(i.photo_path))}" alt="" loading="lazy"></button>` : ''}
       <div class="shop-card-top"><span class="muted small">${SHOP_CATS[i.category] || ''}${i.section ? ` · <span class="sec-dot sec-${i.section}"></span> ${SECTION_LABEL[i.section]}` : ''}</span>
         ${st <= 0 ? '<span class="pill pill-red">Sold out</span>' : shopLow(i) ? '<span class="pill pill-amber">Running low</span>' : ''}</div>
       <h3>${esc(i.name)}</h3>
@@ -111,6 +159,7 @@ function shopDrawItems() {
         ${i.active ? `<button class="btn btn-primary sm" data-sell="${i.id}" ${st <= 0 ? 'disabled' : ''}>Sell</button><button class="btn btn-ghost sm" data-in="${i.id}">＋ Stock</button>` : ''}
         <button class="btn btn-ghost sm" data-hist="${i.id}">History</button>
         ${boss ? `<button class="btn btn-ghost sm" data-edit="${i.id}">Edit</button>` : ''}
+        ${shopCanPhoto() ? `<button class="btn btn-ghost sm" data-photo="${i.id}">${i.photo_path ? 'Picture' : '＋ Picture'}</button>` : ''}
       </div>
     </article>`; }).join('') : '<p class="empty">Nothing here.</p>';
   const find = id => SHOP.items.find(x => x.id === id);
@@ -118,6 +167,7 @@ function shopDrawItems() {
   box.querySelectorAll('[data-in]').forEach(b => b.addEventListener('click', () => shopStockIn(find(b.dataset.in))));
   box.querySelectorAll('[data-hist]').forEach(b => b.addEventListener('click', () => shopItemHistory(find(b.dataset.hist))));
   box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => shopForm(find(b.dataset.edit))));
+  box.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', () => shopCanPhoto() ? shopPhoto(find(b.dataset.photo)) : openModal({ title: esc(find(b.dataset.photo).name), body: `<div class="shp-prev"><img src="${esc(shopPhotoUrl(find(b.dataset.photo).photo_path))}" alt=""></div>` })));
 }
 
 /* ---------- Sell ---------- */
@@ -309,6 +359,9 @@ function shopForm(i) {
         <label>Counted in<input name="unit" maxlength="12" value="${esc(i?.unit || 'pcs')}" placeholder="pcs, pairs, boxes"></label>
       </div>
       <label>Note <span class="muted small">(optional: sizes, colours, supplier)</span><input name="note" maxlength="200" value="${esc(i?.note || '')}"></label>
+      <div class="shf-photo"><span class="shf-photo-prev" id="shf-pp">${i?.photo_path ? `<img src="${esc(shopPhotoUrl(i.photo_path))}" alt="">` : ''}</span>
+        <label class="btn btn-ghost sm"><input type="file" name="photo" accept="image/*" hidden>${i?.photo_path ? 'Change picture' : '＋ Add a picture'}</label>
+        <span class="muted small">Optional. Shown here and in the members’ Giants Shop.</span></div>
       ${edit ? `<label class="switch"><input type="checkbox" name="active" ${i.active ? 'checked' : ''}><span class="track"></span><span><strong>Still selling this</strong><br><span class="muted small">Switch off to hide it from Sell; its history stays.</span></span></label>` : ''}
       <div class="btn-row end"><button class="btn btn-primary" id="shf-save">${edit ? 'Save' : 'Add item'}</button></div>
     </form>` });
@@ -317,6 +370,7 @@ function shopForm(i) {
     $('shf-oprev').textContent = t.offer_type && t.offer_value ? (shopOfferOn(t) ? `Sells for ${money(shopPrice(t))} instead of ${money(t.price)}.` : 'This offer has ended.') : ''; };
   ['price', 'otype', 'oval', 'ountil'].forEach(n => f[n].addEventListener('input', oPrev)); oPrev();
   $('shf-count')?.addEventListener('click', () => shopCount(i));
+  f.photo.addEventListener('change', () => { const fl = f.photo.files[0]; if (fl) $('shf-pp').innerHTML = `<img src="${URL.createObjectURL(fl)}" alt="">`; });
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!f.name.value.trim()) return toast('Give the item a name', 'bad');
@@ -327,8 +381,9 @@ function shopForm(i) {
         offer_type: f.otype.value && Number(f.oval.value) > 0 ? f.otype.value : '', offer_value: f.oval.value === '' ? '' : Number(f.oval.value), offer_until: f.ountil.value || '',
         low_at: f.low.value === '' ? '' : Number(f.low.value), section: f.section.value, unit: f.unit.value.trim() || 'pcs', note: f.note.value.trim(),
         ...(edit ? { active: f.active.checked } : { stock: Number(f.stock.value) || 0 }) };
-      const { error } = await sb.rpc('shop_item_save', { p });
+      const { data: newId, error } = await sb.rpc('shop_item_save', { p });
       if (error) return toast(isSetupErr(error) ? 'Run 063_shop.sql in Supabase first' : errText(error), 'bad');
+      if (f.photo.files[0]) await shopSavePhoto(edit ? i : { id: newId }, f.photo.files[0]);
       toast(edit ? 'Saved' : `${p.name} added`, 'good'); closeModal(); route(true);
     });
   });

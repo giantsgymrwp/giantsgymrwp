@@ -1037,7 +1037,7 @@ function shopCardHTML(i, k) {
   const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, [sl, sc] = SHOP_ST[i.state] || SHOP_ST.in, off = shopOff(i);
   return `<li class="sh-card ${i.state === 'out' ? 'is-out' : ''}" style="--sh:${col}">
     <button type="button" class="sh-hit" data-shk="${k}" aria-expanded="false">
-      <span class="sh-art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>
+      <span class="sh-art ${i.photo ? 'has-photo' : ''}" aria-hidden="true">${i.photo ? `<img src="${esc(sb.storage.from('shop-photos').getPublicUrl(i.photo).data?.publicUrl || '')}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`}
         ${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}${i.state === 'out' ? '<em class="sh-soldout">Sold out</em>' : ''}</span>
       <span class="sh-txt"><b class="sh-name">${esc(i.name)}</b>${i.note ? `<small class="sh-note">${esc(i.note)}</small>` : ''}
         <span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span>

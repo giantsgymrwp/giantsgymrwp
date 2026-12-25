@@ -668,3 +668,8 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-rest-min { flex-basis: 100%; display: flex; gap: .35rem; }
 .mb-rest-min button { flex: 1; min-height: 34px; border-radius: 10px; border: 1px solid var(--mb-steel); background: transparent; color: inherit; font: inherit; font-size: .8rem; font-weight: 700; }
 .mb-rest-min button[aria-pressed="true"] { background: var(--mb-accent); border-color: var(--mb-accent); color: #111; }
+
+/* Giants Shop: item photo instead of the icon */
+.sh-art.has-photo { padding: 0; }
+.sh-art.has-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sh-art.has-photo .sh-rib, .sh-art.has-photo .sh-soldout { z-index: 1; }
