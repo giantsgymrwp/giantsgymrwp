@@ -3,7 +3,7 @@
 //   • Member requests inbox: renewals with payment screenshots, personal-training requests.
 const MAPP = { show: 'new' };
 const MEMBER_APP_URL = () => new URL('member.html', location.href).href.split('#')[0];
-const newPin = () => { let p; do { p = String(Math.floor(100000 + Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(p) || p === '123456'); return p; };
+const newPin = () => { let p; do { p = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); } while (/^(\d)\1{5}$/.test(p) || p === '123456'); return p; };
 const METHOD_TXT = { cash: 'Cash at desk', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 
 async function memberAdmin(payload) {

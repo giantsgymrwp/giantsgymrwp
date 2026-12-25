@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
         const digits = phoneDigits(m.phone || "");
         if (!/^92\d{10}$/.test(digits)) { skipped.push({ id: m.id, name: m.full_name, why: "mobile number looks wrong" }); continue; }
         let pin = "";
-        do { pin = String(100000 + Math.floor(Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(pin) || pin === "123456");
+        do { pin = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); } while (/^(\d)\1{5}$/.test(pin) || pin === "123456");
         const email = loginEmail(m.phone);
         let userId = m.user_id as string | null;
         if (userId) {
