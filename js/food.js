@@ -38,7 +38,7 @@ async function fdLoad() {
 
 function foodHTML(D) {
   if (plusLocked(D, 'nutrition')) return `<h1 class="mb-h">Food</h1>${lockedHTML(D, 'nutrition')}
-    <section class="mb-card"><h2>What you get</h2><ul class="nu-perks"><li>Log breakfast, lunch, dinner and snacks from a list of Pakistani foods</li><li>See calories, protein, carbs and fat against your daily goal</li><li>Track water and see your week</li></ul></section>`;
+    ${plusBlocked(D) ? '' : `<section class="mb-card"><h2>What you get</h2><ul class="nu-perks"><li>Log breakfast, lunch, dinner and snacks from a list of Pakistani foods</li><li>See calories, protein, carbs and fat against your daily goal</li><li>Track water and see your week</li></ul></section>`}`;
   if (!FD.day) FD.day = fdToday();
   if (FD.err) return `<h1 class="mb-h">Food</h1><section class="mb-card"><p>${esc(FD.err)}</p><button class="btn btn-ghost" id="fd-retry">Try again</button></section>`;
   if (FD.goals === undefined) { if (!FD.loading) fdLoad(); return `<h1 class="mb-h">Food</h1><div class="charging"><span></span></div>`; }

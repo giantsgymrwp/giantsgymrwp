@@ -36,7 +36,9 @@ async function drawPlusPanel(box) {
     ${paidN ? `<p class="small">${paidN} member${paidN === 1 ? ' has' : 's have'} a paid ${esc(plusName(g))} running.</p>` : ''}
     <div class="btn-row end"><button class="btn btn-primary" id="plus-save">Save</button></div>
   </form>
+  ${ME.role === 'owner' ? '<div class="panel" id="plus-block"></div>' : ''}
   <div class="panel" id="clinic-link"></div>`;
+  if (ME.role === 'owner') drawPlusBlock(box.querySelector('#plus-block'), plusName(g));
   drawClinicLink(box.querySelector('#clinic-link'));
   const f = box.querySelector('#plus-form');
   const prices = () => {
@@ -58,6 +60,42 @@ async function drawPlusPanel(box) {
   });
 }
 
+// ---------- Block Giants Plus (084): only the administrator sees this ----------
+const PLUS_BLOCK_WHO = [['', 'Nobody'], ['all', 'Everyone'], ['gents', 'Gents'], ['ladies', 'Ladies']];
+async function drawPlusBlock(box, name) {
+  const [{ data: g, error }, { data: mem }] = await Promise.all([
+    sb.from('gyms').select('plus_block').eq('id', ME.gym.id).single(),
+    sb.from('members').select('id, full_name, member_code').eq('plus_blocked', true).order('full_name'),
+  ]);
+  if (error) { box.innerHTML = `<h2>Block ${esc(name)}</h2><p class="hint">Run <b>084_plus_block.sql</b> in Supabase to use this.</p>`; return; }
+  const cur = g.plus_block || '', list = mem || [];
+  box.innerHTML = `<h2>Block ${esc(name)}</h2>
+    <p class="muted small">Only you, the administrator, can see and use this. Blocked members can’t use the extras in the app or be sold ${esc(name)}, even while it’s free for everyone. Paid days are kept, but they keep counting down.</p>
+    <span class="lbl">Block for</span>
+    <div class="seg plus-block-seg" role="radiogroup" aria-label="Block ${esc(name)} for">${PLUS_BLOCK_WHO.map(([k, l]) => `<label><input type="radio" name="plus-block" value="${k}" ${k === cur ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <button type="button" class="btn btn-ghost" id="plus-block-save" hidden></button>
+    ${cur ? `<p class="small plus-block-on"><b>${esc(name)} is blocked for ${cur === 'all' ? 'everyone' : 'all ' + cur}.</b></p>` : ''}
+    <h3 class="sub-h">Blocked one by one ${list.length ? `<span class="muted small">${list.length}</span>` : ''}</h3>
+    ${list.length ? `<ul class="plus-block-list">${list.map(m => `<li><span><b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}</span></span><button type="button" class="btn btn-ghost sm" data-plus-allow="${m.id}">Allow again</button></li>`).join('')}</ul>` : ''}
+    <p class="muted small">To block one member, open their card in Members and tap <b>Block</b> next to ${esc(name)}.</p>`;
+  const save = box.querySelector('#plus-block-save'), pick = () => box.querySelector('[name=plus-block]:checked').value;
+  box.querySelectorAll('[name=plus-block]').forEach(r => r.addEventListener('change', () => {
+    const v = pick(); save.hidden = v === cur; save.classList.toggle('danger', !!v);
+    save.textContent = v ? `Block for ${v === 'all' ? 'everyone' : 'all ' + v}` : 'Stop blocking';
+  }));
+  save.addEventListener('click', () => busy(save, 'Saving…', async () => {
+    const v = pick(), { error: e } = await sb.rpc('plus_block_group', { p_who: v || null });
+    if (e) return toast(errText(e), 'bad');
+    toast(v ? `${name} blocked for ${v === 'all' ? 'everyone' : 'all ' + v}` : `${name} is open to everyone again`, 'good');
+    drawPlusBlock(box, name);
+  }));
+  box.querySelectorAll('[data-plus-allow]').forEach(b => b.addEventListener('click', () => busy(b, 'Saving…', async () => {
+    const { error: e } = await sb.rpc('plus_block_member', { p_member: b.dataset.plusAllow, p_block: false });
+    if (e) return toast(errText(e), 'bad');
+    toast(`${name} allowed again`, 'good'); drawPlusBlock(box, name);
+  })));
+}
+
 // ---------- Member card: status + sell ----------
 async function memberPlusBlock(mem, body) {
   if (!mem.active || ME.role === 'trainer') return;
@@ -67,15 +105,27 @@ async function memberPlusBlock(mem, body) {
   if (!any) return;
   const box = document.createElement('div');
   box.className = 'mapp-box plus-mem';
-  const state = s.paid_until ? `<span class="bio-ok">Paid until ${fmtDay(s.paid_until)}</span>`
+  const owner = ME.role === 'owner';
+  const state = s.blocked ? `<span class="bio-need">Blocked</span> <span class="muted small">${s.blocked === 'group' ? `for ${owner ? 'a whole group: change it in Settings → ' + esc(s.name) : 'now, by the administrator'}` : owner ? 'by you, for this member' : 'by the administrator'}${s.paid_until ? ` · paid until ${fmtDay(s.paid_until)}` : ''}</span>`
+    : s.paid_until ? `<span class="bio-ok">Paid until ${fmtDay(s.paid_until)}</span>`
     : s.free ? `<span class="bio-ok">Free for now</span> <span class="muted small">(launch offer${s.free_until ? ' until ' + fmtDay(s.free_until) : ''})</span>`
     : s.last_until && s.last_until > todayISO() ? `<span class="muted small">Starts later, runs until ${fmtDay(s.last_until)}</span>`
     : `<span class="bio-need">Not active</span>${s.last_until ? ` <span class="muted small">(ended ${fmtDay(s.last_until)})</span>` : ''}`;
   box.innerHTML = `<span><strong>${esc(s.name)}</strong> <span class="muted small">${PLUS_BENEFITS.filter(([k]) => s[k]).map(([, l]) => l.toLowerCase()).join(', ')}</span><br>${state}</span>
-    <span class="btn-row"><button class="btn btn-ghost sm" id="plus-sell">${s.paid_until ? 'Add months' : 'Add ' + esc(s.name)}</button></span>`;
+    <span class="btn-row">${s.blocked ? '' : `<button class="btn btn-ghost sm" id="plus-sell">${s.paid_until ? 'Add months' : 'Add ' + esc(s.name)}</button>`}${owner && 'blocked' in s && s.blocked !== 'group' ? `<button class="btn btn-ghost sm ${s.blocked ? '' : 'danger'}" id="plus-blk">${s.blocked ? 'Allow again' : 'Block'}</button>` : ''}</span>`;
   const anchor = body.querySelector('.bio-mem') || body.querySelector('dl.facts');
   anchor ? anchor.before(box) : body.append(box);
-  box.querySelector('#plus-sell').addEventListener('click', () => plusSellForm(mem, s));
+  box.querySelector('#plus-sell')?.addEventListener('click', () => plusSellForm(mem, s));
+  box.querySelector('#plus-blk')?.addEventListener('click', async e => {
+    const b = e.currentTarget, block = !s.blocked;
+    if (block && !confirmInline(b, s.paid_until ? `Paid until ${fmtDay(s.paid_until)}. Block anyway?` : 'Block?')) return;
+    await busy(b, 'Saving…', async () => {
+      const { error: e2 } = await sb.rpc('plus_block_member', { p_member: mem.id, p_block: block });
+      if (e2) return toast(errText(e2), 'bad');
+      toast(`${s.name} ${block ? 'blocked' : 'allowed again'} for ${mem.full_name}`, 'good');
+      box.remove(); memberPlusBlock(mem, body);
+    });
+  });
 }
 
 function plusSellForm(mem, s, opts = {}) {

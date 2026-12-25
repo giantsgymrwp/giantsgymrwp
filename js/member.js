@@ -317,9 +317,9 @@ function actionsHTML(D, bigRenew) {
   const waitingRenew = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new');
   const acts = [
     !waitingRenew && !bigRenew && ['renew', 'Renew'],
-    D.plus?.videos !== false && ['videos', 'Exercise videos'],
-    D.plus?.nutrition !== false && ['food', 'Food diary'],
-    D.plus?.consult && ['clinic', 'Ask the clinic'],
+    D.plus?.videos !== false && !(plusBlocked(D) && D.plus.videos) && ['videos', 'Exercise videos'],
+    D.plus?.nutrition !== false && !(plusBlocked(D) && D.plus.nutrition) && ['food', 'Food diary'],
+    D.plus?.consult && !plusBlocked(D) && ['clinic', 'Ask the clinic'],
     ['weight', 'Log weight'],
     ['receipts', 'Receipts'],
   ].filter(Boolean).slice(0, 4);
@@ -350,7 +350,7 @@ function todayHTML(D) {
 }
 // Giants Plus and Giants Gear (the gym's shop), side by side
 function brandsHTML(D) {
-  const p = D.plus, has = p && plusKeys(p).length;
+  const p = D.plus, has = p && !plusBlocked(D) && plusKeys(p).length;
   const st = !has ? '' : p.on ? (p.paid_until ? `Active until ${dayFmt(p.paid_until)}` : 'Free for now') : plusWaiting(D) ? 'Request sent' : Number(p.price) ? `${money(p.price)} a month` : 'See what you get';
   return `<div class="mb-brands ${has ? '' : 'one'}">
     ${has ? `<button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: ${st}">${plusWordmark(D)}<small>${st}</small></button>` : ''}
@@ -425,6 +425,7 @@ const PLUS_IC = {
 };
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
+const plusBlocked = D => !!D?.plus?.blocked;   // the administrator blocked it (084): nothing to buy, nothing to show
 const plusWaiting = D => (D.requests || []).some(r => r.kind === 'plus' && r.status === 'new');
 const plusKeys = p => Object.keys(PLUS_ITEMS).filter(k => p?.[k]);
 // "Giants Plus" as a wordmark: the first word small, the last word big, with a yellow plus sign
@@ -452,6 +453,7 @@ function plusCardHTML(D) {
   </section>`;
 }
 function lockedHTML(D, k) {
+  if (plusBlocked(D)) return `<section class="mb-card mb-blocked"><h2>${PLUS_ITEMS[k][1]}</h2><p class="muted" style="margin:0">This isn’t available on your account. Please ask at reception.</p></section>`;
   const p = D.plus || {}, waiting = plusWaiting(D);
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
     <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
@@ -475,6 +477,7 @@ function wirePlus(D) {
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
 function plusSheet(D) {
+  if (plusBlocked(D)) return toast('This isn’t available on your account. Please ask at reception.');
   const p = D.plus || {}, price = Number(p.price || 0);
   const body = openModal({ title: `Get ${esc(plusName(D))}`, body: `
     <form id="mb-plf" class="form px-form" novalidate>
@@ -1175,9 +1178,9 @@ function moreHTML(D) {
       row('details', 'My details and PIN', esc(m.code || '')),
       row('notes', 'Notifications', '', undefined, undefined, `<em class="mm-n" id="mb-new-n" ${n ? '' : 'hidden'}>${n}</em>`)])}
     ${group('Extras', [
-      D.plus && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
+      D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
       row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
-      D.plus?.consult && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
+      D.plus?.consult && !plusBlocked(D) && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
       row('gym', 'Timings and contact'),
@@ -1294,7 +1297,7 @@ const WELCOME = 'gg-m-welcome';
 const welcomeSeen = () => { try { return localStorage.getItem(WELCOME) === '1'; } catch (_) { return true; } };
 function welcome() {
   if ($('mb-welcome')) return;
-  const D = MB.data, clinic = !!D?.plus?.consult;
+  const D = MB.data, clinic = !!D?.plus?.consult && !plusBlocked(D);
   const slides = [
     [`<div class="wl-pass"><b>24</b><span>days left</span><i>${Array.from({ length: 20 }, (_, i) => `<u class="${i < 5 ? 'used' : ''}"></u>`).join('')}</i></div>`,
       'See your days left', 'Your membership card is on Home. Tap it to show your QR code at reception.'],
