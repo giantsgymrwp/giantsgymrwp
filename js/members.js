@@ -495,7 +495,7 @@ function drawList() {
   drawRecent();
   const inRecent = r => !MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom());
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r) && (id === 'removed' || !isTestId(r.member_id))).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => ((id !== 'pt' && id !== 'plus') || counts[id] || MEM.filter === id) && (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'plus' || ME.role !== 'trainer') && (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
@@ -505,6 +505,8 @@ function drawList() {
   if (!rows.length) {
     list.innerHTML = MEM.rows.length
       ? MEM.recent.kind ? `<p class="empty">No ${SECTION_LABEL[MEM.section].toLowerCase()} members ${MEM.recent.kind === 'added' ? 'added' : 'renewed'} ${MEM.recent.days === 1 ? 'today' : 'in the last ' + MEM.recent.days + ' days'}.</p>`
+      : MEM.filter === 'pt' && !MEM.rows.some(r => onPT(r)) ? `<p class="empty">No ${SECTION_LABEL[MEM.section].toLowerCase()} members are on personal training yet. The administrator switches it on from the member’s card.</p>`
+      : MEM.filter === 'plus' && !MEM.rows.some(r => plusTill(r)) ? `<p class="empty">No ${SECTION_LABEL[MEM.section].toLowerCase()} members have paid for Giants Plus yet. Free use isn’t counted here.</p>`
       : `<p class="empty">No members match.${nF ? ' <button class="link-btn" onclick="document.getElementById(\'mf-clear\').click()">Clear filters</button>' : ''}</p>`
       : `<div class="empty-big"><strong>No ${SECTION_LABEL[MEM.section].toLowerCase()} members yet</strong>
            <span class="muted">${canWrite() ? 'Tap “New registration” to add the first one.' : ''}</span></div>`;
