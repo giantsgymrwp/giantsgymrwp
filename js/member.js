@@ -1131,7 +1131,7 @@ function shopListHTML(items) {
   const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, inN = list.filter(i => i.state !== 'out').length;
   MB.shopList = list;
   return `<div class="gg-hero">
-      <div class="gg-hero-t"><img src="assets/gear-words.svg" alt="" width="706" height="308"><p>See it, try it and pay at reception.</p></div>
+      <div class="gg-hero-t"><img src="assets/gear-words.svg" alt="" width="716" height="330"><p>See it, try it and pay at reception.</p></div>
       <img class="gg-hero-man" src="assets/gear-bust.svg" alt="" width="585" height="424">
       <div class="gg-hero-bar"><b>${inN} item${inN === 1 ? '' : 's'} in stock</b>${offers ? `<b class="gg-sale">${offers} offer${offers === 1 ? '' : 's'} on now</b>` : ''}</div></div>
     ${cats.length > 1 ? `<div class="sh-chips" role="tablist" aria-label="Categories"><button type="button" role="tab" aria-selected="true" data-shc="">All</button>${cats.map(c => `<button type="button" role="tab" aria-selected="false" data-shc="${c}">${SHOP_CAT[c] || 'Other'}</button>`).join('')}</div>` : ''}

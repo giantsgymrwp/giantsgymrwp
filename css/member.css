@@ -747,7 +747,7 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .mb-body .mb-pass + :not(.mb-pass-link) { margin-top: .9rem; }
 
 /* ---------- Giants Gear: the shop's brand (yellow on black in both themes, red only for offers) ---------- */
-.gg-hero { position: relative; overflow: hidden; background: #0b0b0c; color: #fff; border-radius: 22px; margin: .4rem 0 1rem; display: grid; grid-template-columns: minmax(0, 1fr) 50%; align-items: end; }
+.gg-hero { position: relative; overflow: hidden; background: #0b0b0c; color: #fff; border-radius: 22px; margin: 1rem 0; display: grid; grid-template-columns: minmax(0, 1fr) 50%; align-items: end; }
 .gg-hero-t { padding: 1.3rem 0 1.1rem 1.1rem; align-self: center; }
 .gg-hero-t img { display: block; width: 100%; max-width: 210px; height: auto; }
 .gg-hero-t p { margin: .8rem 0 0; font-size: .82rem; line-height: 1.4; color: #c9c9cf; }
