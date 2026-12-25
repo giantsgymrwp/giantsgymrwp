@@ -63,36 +63,37 @@ async function drawPlusPanel(box) {
 // ---------- Block Giants Plus (084): only the administrator sees this ----------
 const PLUS_BLOCK_WHO = [['', 'Nobody'], ['all', 'Everyone'], ['gents', 'Gents'], ['ladies', 'Ladies']];
 async function drawPlusBlock(box, name) {
-  const [{ data: g, error }, { data: mem }] = await Promise.all([
+  const [{ data: g, error }, { data: mem, error: e85 }] = await Promise.all([
     sb.from('gyms').select('plus_block').eq('id', ME.gym.id).single(),
-    sb.from('members').select('id, full_name, member_code').eq('plus_blocked', true).order('full_name'),
+    sb.from('members').select('id, full_name, member_code, plus_blocked, plus_off_at').or('plus_blocked.eq.true,plus_off_at.not.is.null').order('full_name'),
   ]);
-  if (error) { box.innerHTML = `<h2>Block ${esc(name)}</h2><p class="hint">Run <b>084_plus_block.sql</b> in Supabase to use this.</p>`; return; }
+  if (error) { box.innerHTML = `<h2>Block ${esc(name)}</h2><p class="hint">Run <b>084_plus_block.sql</b> and <b>085_plus_off.sql</b> in Supabase to use this.</p>`; return; }
   const cur = g.plus_block || '', list = mem || [];
-  box.innerHTML = `<h2>Block ${esc(name)}</h2>
-    <p class="muted small">Only you, the administrator, can see and use this. Blocked members can’t use the extras in the app or be sold ${esc(name)}, even while it’s free for everyone. Paid days are kept, but they keep counting down.</p>
-    <span class="lbl">Block for</span>
-    <div class="seg plus-block-seg" role="radiogroup" aria-label="Block ${esc(name)} for">${PLUS_BLOCK_WHO.map(([k, l]) => `<label><input type="radio" name="plus-block" value="${k}" ${k === cur ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+  box.innerHTML = `<h2>Turn off or hide ${esc(name)}</h2>
+    <p class="muted small">Only you, the administrator, can see and use this.</p>
+    <span class="lbl">Hide it completely from</span>
+    <div class="seg plus-block-seg" role="radiogroup" aria-label="Hide ${esc(name)} from">${PLUS_BLOCK_WHO.map(([k, l]) => `<label><input type="radio" name="plus-block" value="${k}" ${k === cur ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
     <button type="button" class="btn btn-ghost" id="plus-block-save" hidden></button>
-    ${cur ? `<p class="small plus-block-on"><b>${esc(name)} is blocked for ${cur === 'all' ? 'everyone' : 'all ' + cur}.</b></p>` : ''}
-    <h3 class="sub-h">Blocked one by one ${list.length ? `<span class="muted small">${list.length}</span>` : ''}</h3>
-    ${list.length ? `<ul class="plus-block-list">${list.map(m => `<li><span><b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')}</span></span><button type="button" class="btn btn-ghost sm" data-plus-allow="${m.id}">Allow again</button></li>`).join('')}</ul>` : ''}
-    <p class="muted small">To block one member, open their card in Members and tap <b>Block</b> next to ${esc(name)}.</p>`;
+    ${cur ? `<p class="small plus-block-on"><b>${esc(name)} is hidden from ${cur === 'all' ? 'everyone' : 'all ' + cur}.</b> They can’t see it, use it or buy it.</p>` : ''}
+    <h3 class="sub-h">One member at a time</h3>
+    <p class="muted small">Open their card in Members and tap <b>On / Off</b> next to ${esc(name)}.</p>
+    ${e85 ? '<p class="hint small">Run <b>085_plus_off.sql</b> in Supabase to turn it off for one member.</p>' : ''}
+    ${list.length ? `<ul class="plus-block-list">${list.map(m => `<li><span><b>${esc(m.full_name)}</b> <span class="muted small">${esc(m.member_code || '')} · ${m.plus_blocked ? 'hidden' : `turned off ${fmtDay(String(m.plus_off_at).slice(0, 10))}`}</span></span><button type="button" class="btn btn-ghost sm" data-plus-allow="${m.id}">Turn on</button></li>`).join('')}</ul>` : ''}`;
   const save = box.querySelector('#plus-block-save'), pick = () => box.querySelector('[name=plus-block]:checked').value;
   box.querySelectorAll('[name=plus-block]').forEach(r => r.addEventListener('change', () => {
     const v = pick(); save.hidden = v === cur; save.classList.toggle('danger', !!v);
-    save.textContent = v ? `Block for ${v === 'all' ? 'everyone' : 'all ' + v}` : 'Stop blocking';
+    save.textContent = v ? `Hide from ${v === 'all' ? 'everyone' : 'all ' + v}` : 'Show it again';
   }));
   save.addEventListener('click', () => busy(save, 'Saving…', async () => {
     const v = pick(), { error: e } = await sb.rpc('plus_block_group', { p_who: v || null });
     if (e) return toast(errText(e), 'bad');
-    toast(v ? `${name} blocked for ${v === 'all' ? 'everyone' : 'all ' + v}` : `${name} is open to everyone again`, 'good');
+    toast(v ? `${name} hidden from ${v === 'all' ? 'everyone' : 'all ' + v}` : `${name} is showing again`, 'good');
     drawPlusBlock(box, name);
   }));
   box.querySelectorAll('[data-plus-allow]').forEach(b => b.addEventListener('click', () => busy(b, 'Saving…', async () => {
-    const { error: e } = await sb.rpc('plus_block_member', { p_member: b.dataset.plusAllow, p_block: false });
+    const { error: e } = await sb.rpc('plus_set_member', { p_member: b.dataset.plusAllow, p_mode: 'on' });
     if (e) return toast(errText(e), 'bad');
-    toast(`${name} allowed again`, 'good'); drawPlusBlock(box, name);
+    toast(`${name} is on again`, 'good'); drawPlusBlock(box, name);
   })));
 }
 
@@ -106,24 +107,44 @@ async function memberPlusBlock(mem, body) {
   const box = document.createElement('div');
   box.className = 'mapp-box plus-mem';
   const owner = ME.role === 'owner';
-  const state = s.blocked ? `<span class="bio-need">Blocked</span> <span class="muted small">${s.blocked === 'group' ? `for ${owner ? 'a whole group: change it in Settings → ' + esc(s.name) : 'now, by the administrator'}` : owner ? 'by you, for this member' : 'by the administrator'}${s.paid_until ? ` · paid until ${fmtDay(s.paid_until)}` : ''}</span>`
+  const state = s.blocked ? `<span class="bio-need">Hidden</span> <span class="muted small">${s.blocked === 'group' ? (owner ? 'from a whole group: change it in Settings → ' + esc(s.name) : 'by the administrator') : `${owner ? 'by you' : 'by the administrator'}: they can’t see it or buy it`}</span>`
     : s.paid_until ? `<span class="bio-ok">Paid until ${fmtDay(s.paid_until)}</span>`
+    : s.off ? `<span class="bio-need">Off</span> <span class="muted small">${owner ? '' : 'by the administrator. '}They can still ask for it or buy it</span>`
     : s.free ? `<span class="bio-ok">Free for now</span> <span class="muted small">(launch offer${s.free_until ? ' until ' + fmtDay(s.free_until) : ''})</span>`
     : s.last_until && s.last_until > todayISO() ? `<span class="muted small">Starts later, runs until ${fmtDay(s.last_until)}</span>`
     : `<span class="bio-need">Not active</span>${s.last_until ? ` <span class="muted small">(ended ${fmtDay(s.last_until)})</span>` : ''}`;
   box.innerHTML = `<span><strong>${esc(s.name)}</strong> <span class="muted small">${PLUS_BENEFITS.filter(([k]) => s[k]).map(([, l]) => l.toLowerCase()).join(', ')}</span><br>${state}</span>
-    <span class="btn-row">${s.blocked ? '' : `<button class="btn btn-ghost sm" id="plus-sell">${s.paid_until ? 'Add months' : 'Add ' + esc(s.name)}</button>`}${owner && 'blocked' in s && s.blocked !== 'group' ? `<button class="btn btn-ghost sm ${s.blocked ? '' : 'danger'}" id="plus-blk">${s.blocked ? 'Allow again' : 'Block'}</button>` : ''}</span>`;
+    <span class="btn-row">${s.blocked ? '' : `<button class="btn btn-ghost sm" id="plus-sell">${s.paid_until ? 'Add months' : 'Add ' + esc(s.name)}</button>`}${owner && 'off' in s && s.blocked !== 'group' ? '<button class="btn btn-ghost sm" id="plus-blk">On / Off</button>' : ''}</span>`;
   const anchor = body.querySelector('.bio-mem') || body.querySelector('dl.facts');
   anchor ? anchor.before(box) : body.append(box);
   box.querySelector('#plus-sell')?.addEventListener('click', () => plusSellForm(mem, s));
-  box.querySelector('#plus-blk')?.addEventListener('click', async e => {
-    const b = e.currentTarget, block = !s.blocked;
-    if (block && !confirmInline(b, s.paid_until ? `Paid until ${fmtDay(s.paid_until)}. Block anyway?` : 'Block?')) return;
-    await busy(b, 'Saving…', async () => {
-      const { error: e2 } = await sb.rpc('plus_block_member', { p_member: mem.id, p_block: block });
-      if (e2) return toast(errText(e2), 'bad');
-      toast(`${s.name} ${block ? 'blocked' : 'allowed again'} for ${mem.full_name}`, 'good');
-      box.remove(); memberPlusBlock(mem, body);
+  box.querySelector('#plus-blk')?.addEventListener('click', () => plusModeForm(mem, s));
+}
+
+// On / Off / Hidden for one member (085), administrator only
+function plusModeForm(mem, s) {
+  const cur = s.blocked === 'member' ? 'hidden' : s.off && !s.paid_until ? 'off' : 'on', n = esc(s.name);
+  const opts = [
+    ['on', 'On', s.off || s.blocked ? 'Back to normal: the free offer if it’s running, and any paid days still left.' : 'Normal: the free offer if it’s running, or the days they paid for.'],
+    ['off', 'Off', `Locked, but they still see ${n} and can ask for it or buy it. Buying it turns it on.`],
+    ['hidden', 'Hidden', `They don’t see ${n} at all, and reception can’t sell it to them.`],
+  ];
+  const body = openModal({ title: `${n} · ${esc(mem.full_name)}`, body: `
+    <form id="plus-mode" class="form" novalidate>
+      <div class="plus-modes" role="radiogroup" aria-label="${n}">${opts.map(([k, l, d]) => `<label class="check plus-b"><input type="radio" name="mode" value="${k}" ${k === cur ? 'checked' : ''}><span><b>${l}</b><br><span class="muted small">${d}</span></span></label>`).join('')}</div>
+      ${s.paid_until ? `<p class="hint small" id="plus-mode-paid" hidden>They have paid until ${fmtDay(s.paid_until)}. This stops it now. The receipt stays, so give any refund yourself.</p>` : ''}
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="plus-mode-go" disabled>Save</button></div>
+    </form>` });
+  const f = body.querySelector('#plus-mode'), go = body.querySelector('#plus-mode-go');
+  f.addEventListener('change', () => { go.disabled = f.mode.value === cur; const w = body.querySelector('#plus-mode-paid'); if (w) w.hidden = f.mode.value === 'on'; });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const m = f.mode.value;
+    await busy(go, 'Saving…', async () => {
+      const { error } = await sb.rpc('plus_set_member', { p_member: mem.id, p_mode: m });
+      if (error) return toast(errText(error), 'bad');
+      toast(`${s.name} is ${m === 'hidden' ? 'hidden from' : m + ' for'} ${mem.full_name}`, 'good');
+      closeModal(); if (typeof openMember === 'function') openMember(mem.id);
     });
   });
 }
