@@ -63,14 +63,14 @@ function foodHTML(D) {
       </section>`
     : `<section class="nu-sum nu-start"><div class="nu-left"><b>${nFmt(tot.kcal)}</b><span>kcal eaten</span></div>
         <p>Set your daily goal to see what’s left for the day.</p><button class="btn btn-primary btn-block" id="fd-goals1">Set my daily goal</button></section>`}
-    ${MEALS.map(([k, l, e]) => {
+    <section class="mb-card nu-meals" aria-label="Meals">${MEALS.map(([k, l]) => {
       const rows = mealRows(FD.rows, k), t = nutriTotals(rows);
-      return `<section class="mb-card nu-meal" aria-label="${l}">
-        <div class="nu-meal-head"><h2><span aria-hidden="true">${e}</span> ${l}</h2><span class="nu-meal-k">${rows.length ? `${nFmt(t.kcal)} kcal` : ''}</span></div>
+      return `<div class="nu-mrow" role="group" aria-label="${l}">
+        <div class="nu-mhead"><span class="nu-mt"><b>${l}</b>${rows.length ? `<small>${nFmt(t.kcal)} kcal</small>`
+          : FD.day > isoAdd(today, -60) ? `<button class="link-btn small" data-fd-copy="${k}" aria-label="Copy yesterday's ${l.toLowerCase()}">Copy from yesterday</button>` : ''}</span>
+          <button class="nu-plus" data-fd-add="${k}" aria-label="Add food to ${l.toLowerCase()}">${ic('<path d="M12 5v14M5 12h14"/>')}</button></div>
         ${rows.length ? `<ul class="nu-items">${rows.map(r => `<li><button class="nu-item" data-fd-edit="${r.id}"><span class="nu-item-n"><b>${esc(r.name)}</b><small>${esc(servingText(r))}${macroText(r)}</small></span><span class="nu-item-k">${nFmt(r.kcal)}</span></button></li>`).join('')}</ul>` : ''}
-        <div class="nu-meal-foot"><button class="btn btn-ghost sm nu-add" data-fd-add="${k}">+ Add food</button>
-          ${!rows.length && FD.day > isoAdd(today, -60) ? `<button class="link-btn small" data-fd-copy="${k}">Copy from yesterday</button>` : ''}</div>
-      </section>`; }).join('')}
+      </div>`; }).join('')}</section>
     <section class="mb-card nu-water" aria-label="Water">
       <div class="nu-meal-head"><h2><span aria-hidden="true">💧</span> Water</h2><span class="nu-meal-k">${FD.water} / ${water} glasses</span></div>
       <div class="nu-glasses">${Array.from({ length: Math.max(water, FD.water) }, (_, i) => `<button class="nu-glass ${i < FD.water ? 'on' : ''}" data-fd-water="${i + 1}" aria-label="${i + 1} glass${i ? 'es' : ''}">${ic('<path d="M6 3h12l-1.5 17a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1z"/><path d="M6.6 9h10.8"/>')}</button>`).join('')}</div>

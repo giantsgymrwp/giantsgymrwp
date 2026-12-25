@@ -21,8 +21,10 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['training', 'Training', '<path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="2" y="9" width="4" height="6" rx="1"/><rect x="18" y="9" width="4" height="6" rx="1"/><path d="M6 12h12"/>'],
   ['food', 'Food', '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>'],
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
-  ['receipts', 'Receipts', '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
+// Pages that open from the More menu (each with its own Back button)
+const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Shop', clinic: 'Ask the clinic', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
+const isPlace = k => TABS.some(t => t[0] === k) || (!SELF && !!PAGES[k]);
 // ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
 // so never sign out from here, and only the training, food and progress tabs.
 const SELF = new URLSearchParams(location.search).has('self');
@@ -164,12 +166,15 @@ async function load() {
   MB.data = data;
   ME.gym = { name: data.gym?.name };
   const want = (location.hash || '').slice(1);
-  if (TABS.some(t => t[0] === want)) { MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
+  if (isPlace(want)) { if (PAGES[want]) { MB.tab = 'more'; MB.page = want; MB.from = 'home'; } else MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
   if (SELF && !TABS.some(t => t[0] === MB.tab)) MB.tab = 'training';
   if (SELF) MB.greet = false;
+  if (!MB.dayPicked && data.workout?.[0]) MB.planDay = nextDay(data, data.workout[0]);
   drawTabs(); draw();
   noteBadge();
+  const hello = MB.greet;
   if (MB.greet) { MB.greet = false; greet(data); }
+  if (!SELF && !welcomeSeen()) setTimeout(() => { if (MB.data && !$('modal')) welcome(); }, hello ? 2300 : 500);
 }
 
 /* ---------------- greeting after logging in ---------------- */
@@ -201,7 +206,7 @@ function drawTabs() {
   const t = $('mb-tabs'); t.hidden = false;
   if (!t.querySelector('[data-tab]')) {
     t.innerHTML = `<span class="mb-tab-ind" aria-hidden="true"></span>` + TABS.map(([k, l, p]) => `<button data-tab="${k}">${ic(p)}<span>${l}</span></button>`).join('');
-    t.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (MB.tab !== b.dataset.tab) go(b.dataset.tab); else window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+    t.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (MB.tab !== b.dataset.tab || MB.page) go(b.dataset.tab); else window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     addEventListener('resize', () => placeTabInd(false));
   }
   t.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-current', MB.tab === b.dataset.tab ? 'page' : 'false'));
@@ -215,17 +220,35 @@ function placeTabInd(glide) {
 }
 // switch tabs from anywhere (nav, quick actions); the new page slides in from the side it lies on
 function go(tab, focusId) {
+  if (!SELF && PAGES[tab]) return openPage(tab);
   const order = TABS.map(x => x[0]), dir = order.indexOf(tab) >= order.indexOf(MB.tab) ? 1 : -1;
-  MB.tab = tab; drawTabs(); draw(dir); window.scrollTo(0, 0);
+  MB.tab = tab; MB.page = null; MB.from = null; drawTabs(); draw(dir); window.scrollTo(0, 0);
   if (SELF) try { parent.postMessage({ mw: 'at', tab }, '*'); } catch (_) {}
   if (focusId) setTimeout(() => { const el = $(focusId); el?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); el?.focus({ preventScroll: true }); }, 250);
 }
+// open one of the More pages; Back (or the phone's back button) returns to where the member came from
+function openPage(p) {
+  if (MB.tab === 'more' && MB.page === p) return;
+  if (MB.tab !== 'more') MB.from = MB.tab; else if (!MB.page) MB.from = null;
+  const had = history.state?.ggPage;
+  MB.tab = 'more'; MB.page = p;
+  try { had ? history.replaceState({ ggPage: p }, '') : history.pushState({ ggPage: p }, ''); } catch (_) {}
+  drawTabs(); draw(1); window.scrollTo(0, 0);
+  $('mb-back')?.focus({ preventScroll: true });
+}
+function closePage() {
+  const p = MB.page, f = MB.from; if (!p) return;
+  MB.page = null; MB.from = null; MB.tab = f || 'more';
+  drawTabs(); draw(-1); window.scrollTo(0, 0);
+  if (MB.tab === 'more') root().querySelector(`[data-page="${p}"]`)?.focus();
+}
+addEventListener('popstate', () => { if (MB.data && MB.page && history.state?.ggPage !== MB.page && !history.state?.ggModal) closePage(); });
 function draw(dir) {
-  const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, receipts: receiptsHTML, more: moreHTML }[MB.tab] || homeHTML;
+  const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, more: MB.page ? pageHTML : moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = SELF ? `<div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>` : `
     <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${themeBtnHTML()}</header>
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
-  ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, receipts: wireReceipts, more: wireMore }[MB.tab] || (() => {}))(D);
+  ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
 }
 
@@ -266,7 +289,8 @@ function passHTML(D) {
         <div class="pass-back-txt"><b>${esc(m.code || '')}</b><span>Show this at reception</span><small>Tap to turn back</small></div>
       </div>
     </div>
-  </section>`;
+  </section>
+  ${(D.payments || []).length ? '<button type="button" class="mb-pass-link" data-page="receipts">See my receipts <span aria-hidden="true">›</span></button>' : ''}`;
 }
 function weekHTML(D) {
   const today = D.member.today || isoLocal(Date.now());
@@ -288,59 +312,75 @@ const ACT_IC = {
   receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>',
   food: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>',
 };
-function actionsHTML(D) {
+// four shortcuts in one row; Renew is left out while the big Renew button is showing
+function actionsHTML(D, bigRenew) {
   const waitingRenew = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new');
   const acts = [
-    !waitingRenew && ['renew', D.membership.plan ? 'Renew' : 'Choose plan'],
-    (D.workout || []).length && ['workout', "Today's workout"],
+    !waitingRenew && !bigRenew && ['renew', 'Renew'],
     D.plus?.videos !== false && ['videos', 'Exercise videos'],
     D.plus?.nutrition !== false && ['food', 'Food diary'],
-    ['weight', 'Log weight'],
     D.plus?.consult && ['clinic', 'Ask the clinic'],
+    ['weight', 'Log weight'],
     ['receipts', 'Receipts'],
-  ].filter(Boolean);
+  ].filter(Boolean).slice(0, 4);
   return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark() : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
+}
+// "Open now until 11:00 pm", from today's timings for the member's section
+function openNow(D) {
+  const slots = (D.gym?.slots || {})[D.member.section] || []; if (!slots.length) return '';
+  const now = new Date(), cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const on = slots.find(([a, b]) => a <= b ? cur >= a && cur < b : cur >= a || cur < b);
+  const next = [...slots].sort((x, y) => x[0] < y[0] ? -1 : 1).find(([a]) => a > cur);
+  return `<button type="button" class="mb-open ${on ? 'on' : ''}" data-page="gym"><i aria-hidden="true"></i>${on ? `Open now, until ${t12(on[1])}` : next ? `Closed now, opens ${t12(next[0])}` : 'Closed for today'}</button>`;
+}
+// today's workout in one card, or the way to get a plan
+function todayHTML(D) {
+  const m = D.member, W = !D.workout_locked && (D.workout || [])[0];
+  if (W) {
+    const { items, total, got } = woProgress(D, W), all = total && got === total;
+    return `<button type="button" class="mb-today ${all ? 'done' : ''}" data-act="workout">
+      <span class="mb-today-t"><small>Today's workout</small><b>${esc((W.day_names || [])[MB.planDay - 1] || `Day ${MB.planDay}`)}</b>
+        <span>${all ? 'Done. Well trained!' : got ? `${got} of ${total} sets done` : `${items.length} exercise${items.length === 1 ? '' : 's'}, ${total} sets`}${m.pt && m.trainer ? ` · with ${esc(first(m.trainer))}` : ''}</span></span>
+      <span class="mb-today-go">${all ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : got ? 'Continue' : 'Start'}</span>
+      ${got && !all ? `<i class="mb-today-bar" style="width:${(got / total * 100).toFixed(0)}%"></i>` : ''}</button>`;
+  }
+  if (m.pt) return `<section class="mb-card"><h2>Your workout plan</h2><p class="muted" style="margin:0">${m.trainer ? `<b>${esc(m.trainer)}</b>` : 'Your trainer'} is preparing it. It appears here once our medical supervisor has approved it.</p></section>`;
+  if ((D.requests || []).some(r => r.kind === 'pt' && r.status === 'new')) return '<p class="mb-note">✓ Personal training request sent. The trainer will contact you.</p>';
+  return `<section class="mb-card mb-getpt"><div><h2>Want a plan made for you?</h2><p class="muted small">A trainer designs it for your goal and our medical supervisor checks it.</p></div><button class="btn btn-ghost sm" id="mb-pt">Ask</button></section>`;
+}
+// Giants Plus and Giants Shop, side by side
+function brandsHTML(D) {
+  const p = D.plus, has = p && plusKeys(p).length;
+  const st = !has ? '' : p.on ? (p.paid_until ? `Active until ${dayFmt(p.paid_until)}` : 'Free for now') : plusWaiting(D) ? 'Request sent' : Number(p.price) ? `${money(p.price)} a month` : 'See what you get';
+  return `<div class="mb-brands ${has ? '' : 'one'}">
+    ${has ? `<button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: ${st}">${plusWordmark(D)}<small>${st}</small></button>` : ''}
+    <button type="button" class="mb-brand" data-page="shop" aria-label="Open Giants Shop">${shopMark()}<small>Gear and supplements</small></button></div>`;
 }
 
 function homeHTML(D) {
   const M = D.membership, m = D.member, left = M.days_left;
   const waitingRenew = (D.requests || []).find(r => r.kind === 'renewal' && r.status === 'new');
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
-  const slots = (D.gym?.slots || {})[m.section] || [];
-  const hr = new Date().getHours();
+  const needRenew = !waitingRenew && (M.status === 'expired' || M.status === 'expiring_soon' || !M.plan);
   return `
     <div data-install-slot="banner"></div>
-    <h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>
+    <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${openNow(D)}</div>
     ${passHTML(D)}
     ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? `, by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
-    ${M.status === 'expired' ? '<p class="mb-alert">Your membership has ended. Renew to keep training.</p>' : M.status === 'expiring_soon' ? `<p class="mb-note">Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}. Renew now so there's no break.</p>` : ''}
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
-      : M.status === 'expired' || M.status === 'expiring_soon' || !M.plan ? `<button class="btn btn-primary btn-block mb-renew-big" id="mb-renew">${M.plan ? 'Renew membership' : 'Choose a plan'}</button>` : ''}
-    ${actionsHTML(D)}
+      : needRenew ? `<div class="mb-renewbox ${M.status === 'expired' ? 'bad' : ''}"><p>${M.status === 'expired' ? 'Your membership has ended. Renew to keep training.' : !M.plan ? 'You don’t have a plan yet.' : `Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}.`}</p><button class="btn btn-primary" id="mb-renew">${M.plan ? 'Renew' : 'Choose a plan'}</button></div>` : ''}
     ${lastReply ? (lastReply.kind === 'consult'
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
       : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
+    ${todayHTML(D)}
+    ${actionsHTML(D, needRenew)}
     ${weekHTML(D)}
-    ${slots.length ? `<section class="mb-card mb-times"><h2>${hr < 12 ? 'Open today' : 'Timings today'} <span class="muted small">${esc(SECTION_LABEL[m.section] || '')}</span></h2><p class="mb-slots">${slots.map(([a, b]) => {
-        const now = new Date(), cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, open = a <= b ? cur >= a && cur < b : cur >= a || cur < b;
-        return `<span class="${open ? 'open' : ''}">${open ? '<i aria-hidden="true"></i>' : ''}${t12(a)} – ${t12(b)}${open ? '<em>Open now</em>' : ''}</span>`; }).join('')}</p></section>` : ''}
-    <section class="mb-card">
-      <h2>Personal training</h2>
-      ${m.pt ? `<p>You're on personal training${m.trainer ? ` with <b>${esc(m.trainer)}</b>` : ''}.</p><button class="btn btn-ghost btn-block" data-go="training">Open my plan</button>`
-        : (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? '<p class="mb-note">✓ Request sent. The trainer will contact you.</p>'
-        : '<p class="muted">A trainer designs a plan for your goal, checked by our medical supervisor.</p><button class="btn btn-ghost btn-block" id="mb-pt">Ask for personal training</button>'}
-    </section>
     ${noteAskHTML()}
-    ${plusCardHTML(D)}
-    <div class="mb-links">
-      <button type="button" class="gs-promo" id="mb-shop-open" aria-label="Open Giants Shop">${shopMark()}<span class="gs-tag">Gear, supplements and drinks</span><span class="gs-go" aria-hidden="true">›</span></button>
-      ${D.gym?.community ? `<a class="btn btn-ghost btn-block wa" href="${esc(D.gym.community)}" target="_blank" rel="noopener">Join our WhatsApp community</a>` : ''}
-      <a class="btn btn-ghost btn-block web" href="gym.html" target="_blank" rel="noopener">Visit our web page</a>
-    </div>`;
+    ${brandsHTML(D)}`;
 }
 function wireHome(D) {
   wirePlus(D);
-  $('mb-shop-open')?.addEventListener('click', openShop);
+  wirePages();
   $('mb-note-on')?.addEventListener('click', () => noteTurnOn($('mb-note-on')));
   $('mb-note-later')?.addEventListener('click', () => { try { localStorage.setItem('gg-mnote-ask', String(Date.now())); } catch (_) {} $('mb-note-ask')?.remove(); });
   const pass = $('mb-pass');
@@ -364,10 +404,9 @@ function wireHome(D) {
     const k = b.dataset.act;
     if (k === 'renew') return renewSheet(D);
     if (k === 'clinic') return consultSheet(D);
-    MB.tab = { workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k];
     if (k === 'workout') MB.sub = 'plan';
     if (k === 'videos') MB.sub = 'videos';
-    go(MB.tab, k === 'weight' ? 'mb-weight' : null);
+    go({ workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k], k === 'weight' ? 'mb-weight' : null);
   }));
   $('mb-renew')?.addEventListener('click', () => renewSheet(D));
   $('mb-pt')?.addEventListener('click', () => ptSheet());
@@ -615,14 +654,15 @@ function planHTML(D) {
     if (!days.includes(MB.planDay)) MB.planDay = days[0] || 1;
     const name = d => (W.day_names || [])[d - 1] || `Day ${d}`;
     html += `<section class="mb-card">
-      <h2>${esc(W.name)}</h2>
-      <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
-      ${W.precautions ? `<p class="mb-note"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
+      ${W.precautions ? `<p class="mb-note" style="margin-top:0"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       ${workoutHTML(D, W)}
       ${!plusLocked(D, 'lifts') ? '<button class="btn btn-ghost btn-block lf-from-plan" id="lf-plan2">Log weights for this day</button>' : ''}
-      ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
-      <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p>
+      <details class="mb-about"><summary>About this plan</summary>
+        <p><b>${esc(W.name)}</b></p>
+        <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
+        ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
+        <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p></details>
     </section>`;
   }
   html += diet.map(d => `<section class="mb-card"><h2>${esc(d.title)}</h2><p class="mb-diet" dir="auto">${esc(d.content || '')}</p><p class="muted small">Nutrition plan · ${dayFmt(d.date)}</p></section>`).join('');
@@ -633,21 +673,45 @@ const setsOf = i => Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
 const woKey = (D, W) => `gg-m-sets:${D.member.today || isoLocal(Date.now())}:${W.id || W.name}:${MB.planDay}`;
 const woLoad = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (_) { return new Set(); } };
 const woSave = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set])); } catch (_) {} };
-function workoutHTML(D, W) {
+// how far today's workout is, for the chosen day
+function woProgress(D, W) {
   const items = W.items.filter(i => i.day === MB.planDay), done = woLoad(woKey(D, W));
-  const total = items.reduce((n, i) => n + setsOf(i), 0), got = items.reduce((n, i, x) => n + Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).filter(Boolean).length, 0);
-  const all = total && got === total;
+  const sets = items.map((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)));
+  return { items, sets, total: sets.flat().length, got: sets.flat().filter(Boolean).length };
+}
+// the day to train: the one already started or finished today, otherwise the one after the last finished day
+const WO_LAST = 'gg-m-last-day';
+function nextDay(D, W) {
+  const days = [...new Set(W.items.map(i => i.day))].sort((a, b) => a - b), today = D.member.today || isoLocal(Date.now()), id = W.id || W.name;
+  let last = null; try { last = JSON.parse(localStorage.getItem(WO_LAST) || 'null'); } catch (_) {}
+  if (last?.id !== id || !days.includes(last.day)) last = null;
+  const started = days.find(d => { try { return JSON.parse(localStorage.getItem(`gg-m-sets:${today}:${id}:${d}`) || '[]').length > 0 && !(last?.date === today && last.day === d); } catch (_) { return false; } });
+  if (started) return started;
+  if (!last) return days[0] || 1;
+  return last.date === today ? last.day : days[(days.indexOf(last.day) + 1) % days.length];
+}
+// One exercise at a time: the current one large, the rest as short rows (tap one to do it now)
+function workoutHTML(D, W) {
+  const { items, sets, total, got } = woProgress(D, W), all = total && got === total;
+  const fin = x => sets[x].every(Boolean);
+  let cur = MB.exCur && MB.exCur.day === MB.planDay && items[MB.exCur.x] ? MB.exCur.x : items.findIndex((_, x) => !fin(x));
+  const i = items[cur], n = i ? sets[cur].length : 0;
+  const stat = (v, l) => v ? `<span><b>${esc(String(v))}</b>${l}</span>` : '';
   return `<div class="mb-wo-prog ${all ? 'all' : ''}" id="mb-wo-prog">
       <div class="mb-wo-bar"><i style="width:${total ? (got / total * 100).toFixed(1) : 0}%"></i></div>
       <span><b>${got}</b> of ${total} sets</span>${got ? '<button class="link-btn" id="mb-wo-reset">Start again</button>' : ''}</div>
-    ${all ? `<p class="mb-wo-done">Workout done. Well trained, ${esc(first(D.member.name))}! Log your weight in Progress if you weighed today.</p>` : got ? '' : '<p class="muted small mb-wo-tip">Tap a set when you finish it. The rest timer starts by itself.</p>'}
-    <ol class="mb-ex mb-wo">${items.map((i, x) => {
-      const n = setsOf(i), mine = Array.from({ length: n }, (_, k) => done.has(`${x}-${k}`)), fin = mine.every(Boolean);
-      return `<li class="${fin ? 'fin' : ''}">
-        <div class="ex-head"><b>${esc(i.exercise)}</b><span class="muted small">${[i.sets && `${i.sets} sets`, i.reps && `${i.reps} reps`, i.kg && `${i.kg} kg`, i.rest && `rest ${i.rest}s`].filter(Boolean).join(' · ')}</span></div>
-        ${i.notes ? `<span class="small ex-note">${esc(i.notes)}</span>` : ''}
-        <div class="ex-sets" role="group" aria-label="Sets of ${esc(i.exercise)}">${mine.map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${x}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
-        ${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}</li>`; }).join('')}</ol>`;
+    ${all ? `<p class="mb-wo-done">Workout done. Well trained, ${esc(first(D.member.name))}! Log your weight in Progress if you weighed today.</p>` : ''}
+    ${i ? `<section class="mb-now" aria-label="Current exercise">
+      <small>Exercise ${cur + 1} of ${items.length}</small>
+      <h3>${esc(i.exercise)}</h3>
+      <p class="mb-now-st">${stat(i.sets, 'sets')}${stat(i.reps, 'reps')}${stat(i.kg, 'kg')}${stat(i.rest, 's rest')}</p>
+      ${i.notes ? `<p class="ex-note">${esc(i.notes)}</p>` : ''}
+      <div class="ex-sets big" role="group" aria-label="Sets of ${esc(i.exercise)}">${sets[cur].map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${cur}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1} of ${n}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
+      ${got ? '' : '<p class="muted small mb-wo-tip">Tap a set when you finish it. The rest timer starts by itself.</p>'}
+      ${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
+    </section>` : ''}
+    ${items.length > (i ? 1 : 0) ? `<ol class="mb-rest-list">${items.map((e, x) => x === cur ? '' : `<li><button type="button" data-ex-go="${x}" class="${fin(x) ? 'fin' : ''}">
+        <i aria-hidden="true">${fin(x) ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : x + 1}</i><b>${esc(e.exercise)}</b><span>${fin(x) ? 'Done' : sets[x].some(Boolean) ? `${sets[x].filter(Boolean).length} of ${sets[x].length}` : `${sets[x].length} × ${esc(e.reps || '–')}`}</span></button></li>`).join('')}</ol>` : ''}`;
 }
 // rest timer: a ring that counts down above the menu; buzzes when it's time for the next set
 const REST = { end: 0, total: 0, t: null };
@@ -684,23 +748,33 @@ function restStart(sec, label, between) {
 function restStop() { clearInterval(REST.t); const el = $('mb-rest'); if (el) { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 250); } }
 
 function wirePlan() {
-  root().querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { MB.planDay = Number(b.dataset.day); draw(); }));
+  root().querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { MB.planDay = Number(b.dataset.day); MB.dayPicked = true; MB.exCur = null; draw(); }));
   const D = MB.data, W = (D.workout || [])[0];
   if (W) {
     const key = woKey(D, W);
     root().querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
       const done = woLoad(key), id = b.dataset.set, on = !done.has(id);
       on ? done.add(id) : done.delete(id); woSave(key, done); buzz(on ? 12 : 6);
+      const it = W.items.filter(i => i.day === MB.planDay), ex = Number(id.split('-')[0]);
+      const finished = Array.from({ length: setsOf(it[ex]) }, (_, k) => done.has(`${ex}-${k}`)).every(Boolean);
+      MB.exCur = on && finished ? null : { day: MB.planDay, x: ex };        // finished: move on to the next one
+      if (on && it.every((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean)))
+        try { localStorage.setItem(WO_LAST, JSON.stringify({ id: W.id || W.name, day: MB.planDay, date: D.member.today || isoLocal(Date.now()) })); } catch (_) {}
       const y = scrollY; draw(); scrollTo(0, y);
+      if (on && finished) root().querySelector('.mb-now')?.classList.add('next');
       const nb = root().querySelector(`[data-set="${id}"]`); if (on && nb) { nb.classList.add('pop'); nb.focus({ preventScroll: true }); }
       const rest = Number(b.dataset.rest);
       const items = W.items.filter(i => i.day === MB.planDay), allDone = items.every((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean));
       const x = Number(id.split('-')[0]), exDone = Array.from({ length: setsOf(items[x]) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean);
       const next = items.find((i, j) => j !== x && !Array.from({ length: setsOf(i) }, (_, k) => done.has(`${j}-${k}`)).every(Boolean));
       if (on && SELF && exDone && !allDone) restStart(exRestMin() * 60, next ? next.exercise : 'the next exercise', true);   // finished an exercise
-      else if (on && rest > 0 && !allDone) restStart(rest, b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
+      else if (on && rest > 0 && !allDone) restStart(rest, exDone && next ? `Next: ${next.exercise}` : b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
     }));
-    $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); restStop(); draw(); });
+    $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); MB.exCur = null; restStop(); draw(); });
+    root().querySelectorAll('[data-ex-go]').forEach(b => b.addEventListener('click', () => {
+      MB.exCur = { day: MB.planDay, x: Number(b.dataset.exGo) }; draw();
+      root().querySelector('.mb-now')?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    }));
   }
   $('mb-pt')?.addEventListener('click', () => ptSheet());
   $('lf-plan2')?.addEventListener('click', async () => { if (!LF.data) await lfLoad(); LF.day = lfToday(); lfStartPlan(); });
@@ -852,8 +926,7 @@ function wireProgress() {
 /* ---------------- receipts ---------------- */
 function receiptsHTML(D) {
   const P = D.payments || [];
-  return `<h1 class="mb-h">Receipts</h1>
-    ${P.length ? `<ul class="mb-list">${P.map(p => `<li><button data-rc="${p.id}"><span><b>${money(p.amount)}</b> <span class="muted small">${METHOD_LABEL[p.method] || p.method}</span><br>
+  return `${P.length ? `<ul class="mb-list">${P.map(p => `<li><button data-rc="${p.id}"><span><b>${money(p.amount)}</b> <span class="muted small">${METHOD_LABEL[p.method] || p.method}</span><br>
         <span class="muted small">${dayFmt(p.paid_at)}${p.plan ? ` · ${esc(p.plan)}` : ''}</span></span><span class="muted small">No. ${esc(p.receipt_no)} ›</span></button></li>`).join('')}</ul>`
       : '<section class="mb-card"><p class="muted">No payments yet.</p></section>'}`;
 }
@@ -938,6 +1011,7 @@ async function noteBadge() {
   const list = await noteLoad(); if (!list) return;
   const n = list.filter(x => !x.read_at).length, b = document.querySelector('#mb-tabs [data-tab=more]');
   if (b) { b.classList.toggle('has-dot', n > 0); b.setAttribute('aria-label', n ? `More, ${n} new notification${n === 1 ? '' : 's'}` : 'More'); }
+  MB.newNotes = n; const c = $('mb-new-n'); if (c) { c.hidden = !n; c.textContent = n; }
 }
 const noteAgo = ts => { const m = Math.round((Date.now() - new Date(ts)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : dayFmt(ts); };
 async function fillNotes() {
@@ -969,14 +1043,14 @@ async function fillNotes() {
       toast('Test sent: it should appear in a few seconds', 'good'); setTimeout(fillNotes, 3000);
     });
   });
-  box.querySelectorAll('.mb-notes [data-go]').forEach(li => li.addEventListener('click', () => { const t = li.dataset.go; if (TABS.some(x => x[0] === t) && t !== MB.tab) go(t); }));
+  box.querySelectorAll('.mb-notes [data-go]').forEach(li => li.addEventListener('click', () => { const t = li.dataset.go; if (isPlace(t) && t !== MB.tab) go(t); }));
   if (list.some(x => !x.read_at)) { await sb.rpc('member_notes_read'); setTimeout(noteBadge, 400); }
 }
 // the app is open when a notification arrives: show it here, and open the right tab when one is tapped
 navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data || {};
   if (d.type === 'notif-new' && MB.data) { noteBadge(); if (d.title) toast(d.title, 'good'); if (MB.tab === 'more') fillNotes(); }
-  if (d.type === 'notif-open' && MB.data && TABS.some(x => x[0] === d.link)) go(d.link);
+  if (d.type === 'notif-open' && MB.data && isPlace(d.link)) go(d.link);
 });
 // keep this phone registered (the browser can renew its address)
 setTimeout(() => { if (MB.data && noteSupported() && Notification.permission === 'granted') noteRegister().catch(() => {}); }, 4000);
@@ -1078,62 +1152,88 @@ function wireShop(root) {
     if (open) { li.classList.add('open'); li.querySelector('.sh-more').hidden = false; b.setAttribute('aria-expanded', 'true'); li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   }));
 }
-async function openShop() {
-  const body = openModal({ title: shopMark('Giants Shop'), body: '<p class="muted small">Loading…</p>' });
-  body.closest('.modal')?.classList.add('sh-modal');
-  body.innerHTML = shopListHTML(await shopItems());
-  wireShop(body);
-}
-// More tab: a swipeable strip of what's on offer / in stock, then "See all"
-async function fillShopCard() {
-  const box = $('mb-shop-card'); if (!box) return;
-  const items = await shopItems();
-  if (!items) { box.closest('section')?.remove(); return; }
-  if (!items.length) { box.innerHTML = shopListHTML(items); return; }
-  const list = shopSort(items), top = list.filter(i => i.state !== 'out').slice(0, 8), offers = list.filter(shopOff).length;
-  box.innerHTML = `${offers ? `<p class="sh-line"><em>${offers} offer${offers === 1 ? '' : 's'} on now</em></p>` : ''}
-    <ul class="sh-strip">${(top.length ? top : list.slice(0, 8)).map(i => { const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, off = shopOff(i);
-      return `<li style="--sh:${col}"><button type="button" class="sh-mini" data-shop-all>
-        <span class="sh-art sm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}</span>
-        <b class="sh-name">${esc(i.name)}</b><span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span></button></li>`; }).join('')}</ul>
-    <button type="button" class="btn btn-ghost btn-block" data-shop-all>See all ${list.length} item${list.length === 1 ? '' : 's'}</button>`;
-  box.querySelectorAll('[data-shop-all]').forEach(b => b.addEventListener('click', openShop));
-}
-
+// More: a plain list; each line opens its own page
+const MORE_IC = {
+  receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  visits: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/>',
+  details: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  notes: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  shop: '<path d="M5 8h14l-1.2 12.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  gym: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  feedback: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/>',
+  pt: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  tour: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17v.01"/>',
+  community: '<path d="M17 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="10" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.8M16 4.2a3.5 3.5 0 0 1 0 6.6"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+};
 function moreHTML(D) {
-  const m = D.member, g = D.gym || {}, slots = (g.slots || {})[m.section] || [];
+  const m = D.member, g = D.gym || {}, n = MB.newNotes || 0, P = D.payments || [];
+  const row = (k, l, sub = '', attr = `data-page="${k}"`, icon = ic(MORE_IC[k]), extra = '') => `<li><button type="button" ${attr}><span class="mm-ic ${k}">${icon}</span><span class="mm-t"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra}<span class="mm-go" aria-hidden="true">›</span></button></li>`;
+  const group = (t, rows) => { const r = rows.filter(Boolean); return r.length ? `<section class="mm-group"><h2>${t}</h2><ul class="mm-list">${r.join('')}</ul></section>` : ''; };
   return `<h1 class="mb-h">More</h1>
-    <section class="mb-card" id="mb-notes"><h2>Notifications</h2><div id="mb-notes-box"><p class="muted small">Loading…</p></div></section>
-    <section class="mb-card gs-card"><h2 class="gs-h">${shopMark()}</h2><div id="mb-shop-card"><p class="muted small">Loading…</p></div></section>
-    <section class="mb-card"><h2>Recent visits</h2>
+    ${group('My membership', [
+      row('receipts', 'Receipts', P.length ? `Last: ${money(P[0].amount)}, ${dayFmt(P[0].paid_at)}` : 'No payments yet'),
+      row('visits', 'My visits', `${D.visits?.last30 ?? 0} in the last 30 days`),
+      row('details', 'My details and PIN', esc(m.code || '')),
+      row('notes', 'Notifications', '', undefined, undefined, `<em class="mm-n" id="mb-new-n" ${n ? '' : 'hidden'}>${n}</em>`)])}
+    ${group('Extras', [
+      D.plus && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
+      row('shop', 'Giants Shop', 'Gear, supplements and drinks'),
+      D.plus?.consult && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
+      !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
+    ${group('Giants Gym', [
+      row('gym', 'Timings and contact'),
+      g.community && `<li><a href="${esc(g.community)}" target="_blank" rel="noopener"><span class="mm-ic wa">${ic(MORE_IC.community)}</span><span class="mm-t"><b>WhatsApp community</b></span><span class="mm-go" aria-hidden="true">›</span></a></li>`,
+      row('feedback', 'Feedback or complaint'),
+      row('tour', 'How to use the app', '', 'data-more="tour"')])}
+    <div data-install-slot="card"></div>
+    <button type="button" class="btn btn-ghost btn-block mb-signout" id="mb-out">Sign out</button>`;
+}
+function pageHTML(D) {
+  const m = D.member, g = D.gym || {}, slots = (g.slots || {})[m.section] || [], p = MB.page;
+  const card = x => `<section class="mb-card">
+${x}</section>`;
+  const body = {
+    receipts: () => receiptsHTML(D),
+    notes: () => '<section class="mb-card" id="mb-notes"><div id="mb-notes-box"><p class="muted small">Loading…</p></div></section>',
+    visits: () => weekHTML(D) + card(`<h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
-      <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p></section>
-    ${D.plus?.consult ? clinicCardHTML(D) : ''}
-    <section class="mb-card"><h2>Feedback or complaint</h2>
-      <form id="mb-fb" class="form" novalidate>
+      <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p>`),
+    plus: () => plusCardHTML(D),
+    shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
+    clinic: () => clinicCardHTML(D),
+    feedback: () => card(`      <form id="mb-fb" class="form" novalidate>
         <div class="seg mb-seg">${[['feedback', 'Feedback'], ['complaint', 'Complaint'], ['suggestion', 'Idea']].map(([v, l], i) => `<label><input type="radio" name="kind" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <div class="mb-rate" role="radiogroup" aria-label="Rating">${['😞', '🙁', '😐', '🙂', '😃'].map((e, i) => `<label><input type="radio" name="rating" value="${i + 1}"><span>${e}</span></label>`).join('')}</div>
         <textarea name="message" rows="3" maxlength="2000" dir="auto" placeholder="Tell us what's good or what we should fix"></textarea>
         <button class="btn btn-primary btn-block" id="mb-fb-go">Send</button>
-      </form></section>
-    <section class="mb-card"><h2>Gym</h2>
-      ${slots.length ? `<p class="small">Today: ${slots.map(([a, b]) => `${t12(a)} – ${t12(b)}`).join(' · ')}</p>` : ''}
+      </form>`),
+    gym: () => card(`      ${slots.length ? `<p class="small">Today: ${slots.map(([a, b]) => `${t12(a)} – ${t12(b)}`).join(' · ')}</p>` : ''}
       <div class="btn-row wrap">${g.phone ? `<a class="btn btn-ghost sm" href="tel:${esc(g.phone)}">Call the gym</a>` : ''}<a class="btn btn-ghost sm" href="gym.html">Timings & directions</a>
-        ${g.community ? `<a class="btn btn-ghost sm wa" href="${esc(g.community)}" target="_blank" rel="noopener">WhatsApp community</a>` : ''}</div></section>
-    <div data-install-slot="card"></div>
-    <section class="mb-card"><h2>My details</h2>
-      <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
+        ${g.community ? `<a class="btn btn-ghost sm wa" href="${esc(g.community)}" target="_blank" rel="noopener">WhatsApp community</a>` : ''}</div>`),
+    details: () => card(`      <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
         <div><dt>Member since</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>
       <p class="muted small">Details wrong? Ask at reception.</p>
-      <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button><button class="btn btn-ghost sm" id="mb-out">Sign out</button></div></section>`;
+      <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button></div>`),
+  }[p] || (() => '');
+  const back = MB.from ? (TABS.find(t => t[0] === MB.from) || [])[1] : 'More';
+  return `<div class="mb-sub-top"><button type="button" class="mb-back" id="mb-back" aria-label="Back to ${back}">${ic('<path d="m15 18-6-6 6-6"/>')}<span>${back}</span></button></div>
+    <h1 class="mb-h ${p === 'plus' ? 'sr-only' : ''}">${p === 'shop' ? shopMark('Giants Shop') : p === 'plus' ? esc(plusName(D)) : PAGES[p]}</h1>${body()}`;
 }
-function wireMore() {
+function wirePages() { root().querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.page))); }
+function wireMore(D) {
+  wirePages();
+  $('mb-back')?.addEventListener('click', () => { if (history.state?.ggPage) history.back(); else closePage(); });
+  root().querySelector('[data-more="pt"]')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? toast('Your request is already sent. The trainer will contact you.') : ptSheet());
+  root().querySelector('[data-more="tour"]')?.addEventListener('click', () => welcome());
   clinicLogoWatch();
-  fillShopCard();
+  if (MB.page === 'receipts') wireReceipts(D);
+  if (MB.page === 'shop') shopItems().then(items => { const b = $('mb-shop-page'); if (b) { b.innerHTML = shopListHTML(items); wireShop(b); } });
   fillNotes();
-  wirePlus(MB.data);
-  $('mb-out').addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; drawLogin(); });
-  $('mb-fb').addEventListener('submit', async e => {
+  wirePlus(D);
+  $('mb-out')?.addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; MB.page = null; drawLogin(); });
+  $('mb-fb')?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, msg = f.message.value.trim();
     if (msg.length < 2) return toast('Write a short message', 'bad');
@@ -1143,7 +1243,7 @@ function wireMore() {
       f.reset(); toast('Thank you! The management will read it.', 'good');
     });
   });
-  $('mb-pin').addEventListener('click', () => {
+  $('mb-pin')?.addEventListener('click', () => {
     const body = openModal({ title: 'Change PIN', body: `<form id="mb-pinf" class="form" novalidate>
       <label>New 6-digit PIN<input name="a" type="password" inputmode="numeric" maxlength="6" class="pin-input"></label>
       <label>Type it again<input name="b" type="password" inputmode="numeric" maxlength="6" class="pin-input"></label>
@@ -1185,11 +1285,45 @@ function wireMore() {
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - st > 800) return;
     if (window.getSelection && String(window.getSelection()).length) return;
+    if (MB.page) { if (dx > 0) { buzz(6); $('mb-back')?.click(); } return; }
     const order = TABS.map(x => x[0]), i = order.indexOf(MB.tab), j = i + (dx < 0 ? 1 : -1);
     if (j < 0 || j >= order.length) return;
     buzz(6); go(order[j]);
   }, { passive: true });
 })();
+
+/* ---------------- first-time welcome: three short screens, once per phone ---------------- */
+const WELCOME = 'gg-m-welcome';
+const welcomeSeen = () => { try { return localStorage.getItem(WELCOME) === '1'; } catch (_) { return true; } };
+function welcome() {
+  if ($('mb-welcome')) return;
+  const D = MB.data, clinic = !!D?.plus?.consult;
+  const slides = [
+    [`<div class="wl-pass"><b>24</b><span>days left</span><i>${Array.from({ length: 20 }, (_, i) => `<u class="${i < 5 ? 'used' : ''}"></u>`).join('')}</i></div>`,
+      'See your days left', 'Your membership card is on Home. Tap it to show your QR code at reception.'],
+    [`<div class="wl-sets"><span>Bench press</span><div><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b>3</b></div></div>`,
+      'Log your workout', 'Open Training and tap each set as you finish it. The rest timer starts by itself.'],
+    clinic ? [`<div class="wl-doc">${clinicMark()}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']
+      : [`<div class="wl-doc food">${ic(ACT_IC.food)}</div>`, 'Track what you eat', 'Open Food and add your meals from a list of Pakistani foods.'],
+  ];
+  let k = 0;
+  const el = document.createElement('div'); el.id = 'mb-welcome'; el.className = 'mb-welcome';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wl-h');
+  const rest = [root(), $('mb-tabs')], end = () => { try { localStorage.setItem(WELCOME, '1'); } catch (_) {} rest.forEach(x => { x.inert = false; }); removeEventListener('keydown', key); el.remove(); };
+  const key = e => { if (e.key === 'Escape') end(); };
+  const show = () => {
+    const [art, h, t] = slides[k], last = k === slides.length - 1;
+    el.innerHTML = `<button type="button" class="wl-skip" id="wl-skip" ${last ? 'hidden' : ''}>Skip</button>
+      <div class="wl-in"><div class="wl-art" aria-hidden="true">${art}</div><h2 id="wl-h">${h}</h2><p>${t}</p></div>
+      <div class="wl-foot"><span class="wl-dots" role="img" aria-label="${k + 1} of ${slides.length}">${slides.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</span>
+        <button type="button" class="btn btn-primary btn-block" id="wl-next">${last ? 'Start' : 'Next'}</button></div>`;
+    el.querySelector('#wl-skip').onclick = end;
+    el.querySelector('#wl-next').onclick = () => { if (last) return end(); k++; show(); };
+    el.querySelector('#wl-next').focus({ preventScroll: true });
+  };
+  rest.forEach(x => { x.inert = true; }); addEventListener('keydown', key);
+  document.body.appendChild(el); show();
+}
 
 /* ---------------- start ---------------- */
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && MB.data) { MB.data = null; drawLogin(); } });
