@@ -133,7 +133,7 @@ function mwDrawWorkout() {
   const box = $('mw-wo'); if (!box) return;
   const W = mwWorkout(), P = MW.plan;
   const planBtn = !P ? '<button class="btn btn-primary sm" id="mw-plan">Make my plan</button>'
-    : `<button class="btn btn-ghost sm" id="mw-plan">${P.status === 'approved' ? 'Change my plan' : 'Finish my plan'}</button>`;
+    : `<button class="btn btn-ghost sm" id="mw-plan">${P.status === 'approved' ? 'Edit my plan' : 'Finish my plan'}</button>`;
   if (!W) {
     box.innerHTML = `<div class="panel-head"><h2>Today’s workout</h2></div>
       <p class="muted">${P ? `Your plan “${esc(P.name)}” shows here once you approve it: open it and tap <b>Approve</b>.` : 'Make your plan with the plan builder (Push / Pull / Legs, Upper / Lower and more). It shows here once you approve it.'}</p>
@@ -172,9 +172,9 @@ function mwDrawWorkout() {
       <h2>Today’s workout</h2>
       <div class="mw-wo-tools">
         ${days.length > 1 ? `<label class="mw-daysel"><span class="sr-only">Plan day</span><select id="mw-day">${days.map(d => `<option value="${d}" ${d === day ? 'selected' : ''}>${esc(name(d))}</option>`).join('')}</select></label>` : `<span class="muted small">${esc(name(day))}</span>`}
-        <details class="mw-menu"><summary class="icon-btn" aria-label="Plan options">⋯</summary>
+        <button type="button" class="btn btn-ghost sm" id="mw-plan">${P && P.status !== 'approved' ? 'Finish my plan' : 'Edit my plan'}</button>
+        <details class="mw-menu"><summary class="icon-btn" aria-label="More plan options">⋯</summary>
           <div class="mw-menu-pop">
-            <button type="button" id="mw-plan">${P && P.status !== 'approved' ? 'Finish my plan' : 'Change my plan'}</button>
             <button type="button" id="mw-about">About this plan</button>
             <button type="button" id="mw-exrest">Rest between exercises: ${mwExRest()} min</button>
           </div></details>
