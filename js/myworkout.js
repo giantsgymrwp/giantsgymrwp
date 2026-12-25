@@ -36,7 +36,7 @@ VIEWS.myworkout = {
     MW.home = home.data; MW.lifts = lifts.error ? { on: false, lib: [], logs: [] } : lifts.data; MW.plan = (plan.data || [])[0] || null;
     await mwLoadFood();
     if (seq !== MW.seq || currentView !== 'myworkout') return;
-    MW.el = el;
+    MW.el = el; MW.tab = 'analysis';   // opens on Analysis: look first, then train
     mwDraw();
     if (MW.videos === null) mwLoadVideos().then(() => { if (currentView === 'myworkout') mwDrawWorkout(); });
   },
@@ -83,6 +83,11 @@ function mwPickDay(W) {
 function mwDraw() {
   const el = MW.el; if (!el) return;
   el.innerHTML = `
+    <div class="seg mw-tabs" role="tablist" aria-label="My workout">${[['analysis', 'Analysis'], ['workout', 'Workout']].map(([k, l]) => `<button role="tab" data-mwtab="${k}" aria-selected="${MW.tab === k}">${l}</button>`).join('')}</div>
+    <div id="mw-body"></div>`;
+  el.querySelectorAll('[data-mwtab]').forEach(b => b.addEventListener('click', () => { MW.tab = b.dataset.mwtab; mwDraw(); scrollTo(0, 0); }));
+  if (MW.tab === 'analysis') return mwDrawAnalysis($('mw-body'));
+  $('mw-body').innerHTML = `
     <div class="mw-sum" id="mw-sum"></div>
     <div class="mw-grid">
       <section class="panel mw-wo" id="mw-wo" aria-label="Today's workout"></section>
@@ -493,4 +498,168 @@ function mwProgAll() {
     <h3 class="sub-h">Weight and measurements</h3>
     ${rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Weight</th><th>Waist</th><th>Chest</th><th>Arms</th><th>Thighs</th><th>Fat %</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${fmtDay(r.date)}</td><td>${r.weight ?? '—'}</td><td>${r.waist ?? '—'}</td><td>${r.chest ?? '—'}</td><td>${r.arms ?? '—'}</td><td>${r.thighs ?? '—'}</td><td>${r.fat ?? '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Nothing logged yet.</p>'}` });
+}
+
+/* ---------- analysis (Analysis tab) ---------- */
+const MW_GROUPS = [['Chest', ['chest']], ['Back', ['back']], ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'legs']], ['Shoulders', ['shoulders']], ['Arms', ['biceps', 'triceps', 'forearms', 'arms']], ['Core', ['core', 'abs']]];
+const mwGroupOf = muscle => { const m = String(muscle || '').toLowerCase(); return (MW_GROUPS.find(([, ks]) => ks.some(k => m.includes(k))) || [null])[0]; };
+const mwTargets = () => { try { const t = JSON.parse(localStorage.getItem('gg-mw-targets') || 'null'); if (t && t.min >= 0 && t.max > t.min) return t; } catch (_) {} return { min: 10, max: 20 }; };
+const mwE1rm = l => (l.kg != null && l.r ? Number(l.kg) * (1 + Math.min(l.r, 15) / 30) : null);   // Epley, capped at 15 reps
+const mwWeekStart = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return mwIso(d); };
+const mwKg = n => `${Math.round(n * 2) / 2} kg`;
+
+async function mwDrawAnalysis(box) {
+  const weeks = MW.range || 4, today = mwToday(), from = mwAdd(today, -weeks * 7 + 1);
+  box.innerHTML = `<section class="panel mw-an-hl"><div class="panel-head"><h2>Highlights</h2><div class="seg mw-range" role="group" aria-label="Period">${[4, 12].map(w => `<button data-range="${w}" aria-pressed="${weeks === w}">${w} weeks</button>`).join('')}</div></div><div id="mw-hl-body"><div class="charging"><span></span></div></div></section>`;
+  box.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => { MW.range = Number(b.dataset.range); mwDrawAnalysis(box); }));
+  if (!MW.foodRange || MW.foodRange.from !== from) {
+    const { data } = await sb.from('food_log').select('day, kcal, protein').eq('member_id', MW.me).gte('day', from).lte('day', today);
+    MW.foodRange = { from, rows: data || [] };
+  }
+  if (MW.tab !== 'analysis' || currentView !== 'myworkout') return;
+  const A = mwAnalyse(weeks);
+  $('mw-hl-body').innerHTML = A.highlights.length ? `<ul class="mw-hl">${A.highlights.map(h => `<li class="${h.tone}"><i aria-hidden="true"></i><span>${esc(h.text)}</span></li>`).join('')}</ul>` : '<p class="muted small">Log a few workouts to see your highlights.</p>';
+  box.insertAdjacentHTML('beforeend', `
+    <div class="mw-an-grid">
+      <section class="panel"><div class="panel-head"><h2>Consistency</h2><span class="muted small">${A.perWeek} a week${A.target ? ` · plan ${A.target}` : ''} · ${A.streak} week${A.streak === 1 ? '' : 's'} on target</span></div>
+        ${mwCalendar(A)}
+        <p class="muted small mw-cal-key"><i class="k0"></i> rest <i class="k1"></i> trained <i class="k2"></i> full plan day</p></section>
+      <section class="panel"><div class="panel-head"><h2>Strength</h2>${A.lifts.length ? `<label><span class="sr-only">Exercise</span><select id="mw-lift">${A.lifts.map(x => `<option value="${x.id}" ${x.id === A.lift?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>
+        <div id="mw-strength">${mwStrength(A.lift, from)}</div></section>
+      <section class="panel"><div class="panel-head"><h2>Sets per muscle this week</h2><button class="link-btn small" id="mw-targets">Aim ${A.tg.min}–${A.tg.max} · change</button></div>
+        <ul class="mw-mus">${A.muscles.map(m => `<li class="${m.n < A.tg.min ? 'low' : m.n > A.tg.max ? 'high' : 'ok'}"><span>${m.g}</span><span class="mw-mbar"><i style="width:${Math.min(100, m.n / (A.tg.max * 1.25) * 100).toFixed(1)}%"></i><b style="left:${(A.tg.min / (A.tg.max * 1.25) * 100).toFixed(1)}%"></b><b style="left:${(A.tg.max / (A.tg.max * 1.25) * 100).toFixed(1)}%"></b></span><span>${m.n}</span></li>`).join('')}</ul>
+        <p class="muted small">Working sets you logged since Monday. The marks show your aim.</p></section>
+      <section class="panel"><div class="panel-head"><h2>Plan completion</h2><b class="mw-big">${A.completion == null ? '—' : `${A.completion}%`}</b></div>
+        ${A.completion == null ? '<p class="muted small">Shows once you log workouts from your plan.</p>' : `<p class="muted small">${A.doneSets} of ${A.planSets} planned sets on ${A.days} workout day${A.days === 1 ? '' : 's'}.</p>`}
+        ${A.skipped.length ? `<p class="small">Skipped most: ${A.skipped.map(x => `${esc(x.name)} (${x.n}×)`).join(', ')}</p>` : ''}</section>
+      <section class="panel mw-an-wide"><div class="panel-head"><h2>Body and food</h2><span class="muted small">last ${weeks} weeks</span></div>
+        <div class="mw-body-row">
+          <div>${A.weight ? `<b class="mw-big">${A.weight.avg} kg</b> <span class="muted small">7-day average${A.weight.diff != null ? ` · ${A.weight.diff > 0 ? '+' : ''}${A.weight.diff} kg in ${weeks} weeks` : ''}</span>` : '<span class="muted small">Log your weight to see the trend.</span>'}
+            ${A.waist ? `<br><span class="small">Waist ${A.waist.last} cm${A.waist.diff ? ` (${A.waist.diff > 0 ? '+' : ''}${A.waist.diff})` : ''}</span>` : ''}
+            ${mwChart((MW.home?.progress || []).filter(r => r.weight != null && r.date >= from))}</div>
+          <div>${A.food.days ? `<p class="small"><b>${mwN(A.food.kcal)}</b> kcal a day${A.food.gk ? ` <span class="muted">of ${mwN(A.food.gk)}</span>` : ''}</p>
+              <p class="small"><b>${mwN(A.food.protein)} g</b> protein a day${A.food.gp ? ` <span class="muted">of ${mwN(A.food.gp)} g</span>` : ''}</p>
+              <p class="muted small">Average of ${A.food.days} day${A.food.days === 1 ? '' : 's'} with food logged${A.food.gp ? ` · protein reached on ${A.food.hit} of them` : ''}.</p>` : '<p class="muted small">Log your food to see averages.</p>'}</div>
+        </div></section>
+    </div>`);
+  $('mw-lift')?.addEventListener('change', e => { MW.liftId = e.target.value; $('mw-strength').innerHTML = mwStrength(A.lifts.find(x => x.id === MW.liftId), from); });
+  $('mw-targets').addEventListener('click', () => {
+    const t = mwTargets();
+    const body = openModal({ title: 'Sets per muscle each week', body: `<form id="mwt-form" class="form" novalidate>
+      <p class="muted small" style="margin-top:0">The usual aim is 10 to 20 working sets per muscle group each week.</p>
+      <div class="grid2"><label>At least<input name="min" type="number" min="0" max="40" value="${t.min}" inputmode="numeric"></label><label>At most<input name="max" type="number" min="1" max="60" value="${t.max}" inputmode="numeric"></label></div>
+      <p class="error" id="mwt-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="mwt-reset">Back to 10–20</button><button class="btn btn-primary">Save</button></div></form>` });
+    const f = body.querySelector('#mwt-form'), done = v => { try { localStorage.setItem('gg-mw-targets', JSON.stringify(v)); } catch (_) {} closeModal(); mwDrawAnalysis(box); };
+    body.querySelector('#mwt-reset').addEventListener('click', () => done({ min: 10, max: 20 }));
+    f.addEventListener('submit', e => { e.preventDefault(); const min = Number(f.min.value), max = Number(f.max.value);
+      if (!(max > min) || min < 0) { const x = body.querySelector('#mwt-err'); x.textContent = 'At most must be more than at least.'; x.hidden = false; return; } done({ min, max }); });
+  });
+}
+
+function mwAnalyse(weeks) {
+  const today = mwToday(), from = mwAdd(today, -weeks * 7 + 1), lib = MW.lifts?.lib || [], byId = {}; lib.forEach(e => { byId[e.id] = e; });
+  const logs = (MW.lifts?.logs || []).filter(l => l.d >= from && l.d <= today), W = mwWorkout(), tg = mwTargets();
+  // consistency
+  const trainedAll = new Set((MW.lifts?.logs || []).map(l => l.d)), trained = new Set(logs.map(l => l.d));
+  const target = W?.days_per_week || null;
+  const perWeek = (trained.size / weeks).toFixed(1).replace(/\.0$/, '');
+  let streak = 0; for (let w = 0; w < 52; w++) {
+    const ws = mwAdd(mwWeekStart(today), -7 * w), we = mwAdd(ws, 6), n = [...trainedAll].filter(d => d >= ws && d <= we).length;
+    if (w === 0 && n < (target || 1)) continue;           // this week isn't over yet
+    if (n >= (target || 1)) streak++; else break;
+  }
+  // plan days: which plan day each workout date was, and completion
+  const planDays = W ? [...new Set(W.items.map(i => i.day))] : [];
+  const dayItems = d => W.items.filter(i => i.day === d).map(i => ({ ...i, ex: mwLib(i.exercise), n: Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3)) }));
+  let planSets = 0, doneSets = 0, days = 0; const skip = {}, full = new Set();
+  [...trained].forEach(date => {
+    if (!W) return;
+    const ids = new Set(logs.filter(l => l.d === date).map(l => l.e));
+    let best = null, bestHit = 0;
+    planDays.forEach(d => { const hit = dayItems(d).filter(i => i.ex && ids.has(i.ex.id)).length; if (hit > bestHit) { best = d; bestHit = hit; } });
+    if (!best) return;
+    days++;
+    let dayPlan = 0, dayDone = 0;
+    dayItems(best).forEach(i => {
+      const n = i.ex ? logs.filter(l => l.d === date && l.e === i.ex.id).length : 0;
+      dayPlan += i.n; dayDone += Math.min(i.n, n);
+      if (!n) skip[i.exercise] = (skip[i.exercise] || 0) + 1;
+    });
+    planSets += dayPlan; doneSets += dayDone; if (dayDone >= dayPlan) full.add(date);
+  });
+  const completion = planSets ? Math.round(doneSets / planSets * 100) : null;
+  const skipped = Object.entries(skip).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name, n]) => ({ name, n }));
+  // strength: kg exercises, the most trained first
+  const kgIds = {}; logs.forEach(l => { const e = byId[l.e]; if (e && mwLoad(e) === 'kg' && l.kg != null) (kgIds[l.e] = kgIds[l.e] || new Set()).add(l.d); });
+  const lifts = Object.entries(kgIds).sort((a, b) => b[1].size - a[1].size).map(([id]) => byId[id]);
+  const lift = lifts.find(x => x.id === MW.liftId) || lifts[0] || null;
+  // muscles this week
+  const ws = mwWeekStart(today), cnt = {}; MW_GROUPS.forEach(([g]) => { cnt[g] = 0; });
+  (MW.lifts?.logs || []).filter(l => l.d >= ws && l.d <= today).forEach(l => { const g = mwGroupOf(byId[l.e]?.muscle); if (g) cnt[g]++; });
+  const muscles = MW_GROUPS.map(([g]) => ({ g, n: cnt[g] }));
+  // body
+  const prog = (MW.home?.progress || []).filter(r => r.weight != null).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const avg7 = upto => { const r = prog.filter(x => x.date <= upto && x.date > mwAdd(upto, -7)); return r.length ? r.reduce((n, x) => n + Number(x.weight), 0) / r.length : null; };
+  let weight = null;
+  if (prog.length) {
+    const nowAvg = avg7(today) ?? Number(prog[prog.length - 1].weight), thenRows = prog.filter(x => x.date <= from), then = thenRows.length ? Number(thenRows[thenRows.length - 1].weight) : prog.find(x => x.date >= from)?.weight;
+    weight = { avg: Math.round(nowAvg * 10) / 10, diff: then != null && prog.some(x => x.date >= from) ? Math.round((nowAvg - Number(then)) * 10) / 10 : null };
+  }
+  const ws_ = (MW.home?.progress || []).filter(r => r.waist != null).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const waist = ws_.length ? { last: Number(ws_[ws_.length - 1].waist), diff: ws_.length > 1 ? Math.round((Number(ws_[ws_.length - 1].waist) - Number(ws_.filter(x => x.date <= from).pop()?.waist ?? ws_[0].waist)) * 10) / 10 : 0 } : null;
+  // food
+  const fd = {}; (MW.foodRange?.rows || []).forEach(r => { const x = fd[r.day] = fd[r.day] || { k: 0, p: 0 }; x.k += Number(r.kcal || 0); x.p += Number(r.protein || 0); });
+  const fdays = Object.values(fd), G = MW.food?.goals;
+  const food = { days: fdays.length, kcal: fdays.length ? fdays.reduce((n, x) => n + x.k, 0) / fdays.length : 0, protein: fdays.length ? fdays.reduce((n, x) => n + x.p, 0) / fdays.length : 0,
+                 gk: G?.kcal, gp: G?.protein_g, hit: G ? fdays.filter(x => x.p >= G.protein_g).length : 0 };
+  // highlights: the few things worth knowing
+  const hl = [];
+  lifts.slice(0, 4).forEach(e => {
+    const pts = logs.filter(l => l.e === e.id).map(l => ({ d: l.d, v: mwE1rm(l) })).filter(x => x.v);
+    if (pts.length < 2) return;
+    const firstD = pts.reduce((m, x) => (x.d < m ? x.d : m), pts[0].d), lastD = pts.reduce((m, x) => (x.d > m ? x.d : m), pts[0].d);
+    if (firstD === lastD) return;
+    const a = Math.max(...pts.filter(x => x.d === firstD).map(x => x.v)), b = Math.max(...pts.filter(x => x.d === lastD).map(x => x.v)), dlt = Math.round((b - a) * 2) / 2;
+    if (Math.abs(dlt) >= 2.5) hl.push({ tone: dlt > 0 ? 'good' : 'warn', text: `${e.name} ${dlt > 0 ? 'up' : 'down'} ${Math.abs(dlt)} kg in ${weeks} weeks (one-rep estimate)` });
+  });
+  const low = muscles.filter(m => m.n < tg.min && m.g !== 'Core').sort((a, b) => a.n - b.n)[0];
+  if (low && logs.length) hl.push({ tone: 'warn', text: `${low.g}: ${low.n} set${low.n === 1 ? '' : 's'} this week (aim ${tg.min}–${tg.max})` });
+  if (target && trained.size / weeks < target - 0.5) hl.push({ tone: 'warn', text: `${perWeek} workouts a week, plan is ${target}` });
+  else if (target && streak >= 2) hl.push({ tone: 'good', text: `${streak} weeks in a row on target` });
+  if (food.gp && food.days >= 3 && food.hit < food.days / 2) hl.push({ tone: 'bad', text: `Protein below goal on ${food.days - food.hit} of ${food.days} days logged` });
+  if (weight?.diff) hl.push({ tone: 'info', text: `Weight ${weight.diff > 0 ? 'up' : 'down'} ${Math.abs(weight.diff)} kg in ${weeks} weeks (7-day average)` });
+  if (skipped[0] && skipped[0].n >= 2) hl.push({ tone: 'warn', text: `${skipped[0].name} skipped ${skipped[0].n} times` });
+  return { highlights: hl.slice(0, 4), trained: trainedAll, full, perWeek, target, streak, lifts, lift, muscles, tg, completion, planSets, doneSets, days, skipped, weight, waist, food };
+}
+
+// 12 weeks, one square a day (Monday at the top), newest week on the right
+function mwCalendar(A) {
+  const today = mwToday(), start = mwAdd(mwWeekStart(today), -77), cols = [];
+  for (let w = 0; w < 12; w++) {
+    const cells = [];
+    for (let d = 0; d < 7; d++) {
+      const iso = mwAdd(start, w * 7 + d), fut = iso > today;
+      const k = fut ? 'fut' : A.full.has(iso) ? 'k2' : A.trained.has(iso) ? 'k1' : 'k0';
+      cells.push(`<i class="${k}" title="${fut ? '' : `${fmtDay(iso)}${k === 'k0' ? '' : ': trained'}`}"></i>`);
+    }
+    cols.push(`<span>${cells.join('')}</span>`);
+  }
+  return `<div class="mw-cal" role="img" aria-label="Training days over the last 12 weeks">${cols.join('')}</div>`;
+}
+function mwStrength(ex, from) {
+  if (!ex) return '<p class="muted small">Log weights (kg) in your workout to see your strength trend.</p>';
+  const by = {}; (MW.lifts?.logs || []).filter(l => l.e === ex.id && l.d >= from).forEach(l => { const v = mwE1rm(l); if (v && (!by[l.d] || v > by[l.d].v)) by[l.d] = { v, l }; });
+  const pts = Object.entries(by).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, x]) => ({ d, ...x }));
+  if (!pts.length) return '<p class="muted small">No sets in this period.</p>';
+  const best = pts.reduce((a, b) => (b.v > a.v ? b : a)), first = pts[0], last = pts[pts.length - 1];
+  const W = 320, H = 110, ys = pts.map(p => p.v), lo = Math.min(...ys) - 2, hi = Math.max(...ys) + 2;
+  const x = i => (pts.length === 1 ? W / 2 : 8 + (i * (W - 16)) / (pts.length - 1)), y = v => 8 + ((hi - v) * (H - 24)) / (hi - lo || 1);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const dl = Math.round((last.v - first.v) * 2) / 2;
+  return `<p class="small" style="margin:0 0 .3rem"><b class="mw-big">${mwKg(best.v)}</b> <span class="muted">best one-rep estimate${pts.length > 1 ? ` · ${dl > 0 ? '+' : ''}${dl} kg since ${fmtDay(first.d)}` : ''}</span></p>
+    <svg class="mw-chart tall" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ex.name)} one-rep estimate from ${mwKg(first.v)} to ${mwKg(last.v)}">
+      <text x="2" y="${y(hi - 2) - 3}" class="ax">${Math.round(hi - 2)}</text><text x="2" y="${y(lo + 2) + 12}" class="ax">${Math.round(lo + 2)}</text>
+      <path d="${d}" class="ln"/>${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p === best ? 4.5 : 3}" class="pt"><title>${fmtDay(p.d)}: ${Number(p.l.kg)} kg × ${p.l.r} (≈ ${mwKg(p.v)})</title></circle>`).join('')}</svg>
+    <p class="muted small" style="margin:.2rem 0 0">Best set: ${Number(best.l.kg)} kg × ${best.l.r} on ${fmtDay(best.d)}. The estimate turns a set into the weight you could lift once.</p>`;
 }

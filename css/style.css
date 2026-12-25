@@ -2444,3 +2444,45 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .mw-wo-head { flex-wrap: wrap; } .mw-wo-tools { margin-left: auto; }
 .mw-howto { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .2rem; }
 .mw-howto [lang=ur] { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif; }
+
+/* My workout: Analysis tab */
+.mw-tabs { margin-bottom: 1rem; max-width: 420px; }
+.mw-tabs button { flex: 1; }
+.mw-an-top { display: flex; justify-content: flex-end; margin-bottom: .8rem; }
+.mw-range button { min-width: 6.5rem; }
+.mw-range button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); }
+.mw-an-hl { margin-bottom: 1rem; }
+.mw-an-hl h2, .mw-an-grid .panel-head h2 { font-size: 1.05rem; }
+.mw-hl { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .45rem; }
+.mw-hl li { display: flex; gap: .6rem; align-items: baseline; }
+.mw-hl i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); transform: translateY(-1px); }
+.mw-hl .good i { background: var(--green); } .mw-hl .warn i { background: #f0a020; } .mw-hl .bad i { background: var(--red); } .mw-hl .info i { background: var(--brand-text); }
+.mw-an-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.mw-an-wide { grid-column: 1 / -1; }
+.mw-big { font: 800 1.35rem 'Montserrat', sans-serif; }
+.mw-cal { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: .3rem; }
+.mw-cal span { display: grid; gap: 3px; }
+.mw-cal i, .mw-cal-key i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); }
+.mw-cal i.k1, .mw-cal-key i.k1 { background: color-mix(in srgb, var(--brand-text) 45%, transparent); }
+.mw-cal i.k2, .mw-cal-key i.k2 { background: var(--brand-text); }
+.mw-cal i.fut { background: transparent; }
+.mw-cal-key { display: flex; align-items: center; gap: .35rem; margin-top: .6rem; }
+.mw-cal-key i { width: 11px; height: 11px; display: inline-block; margin-left: .4rem; }
+.mw-chart.tall { height: 110px; }
+.mw-chart .ax { fill: var(--muted); font-size: 10px; }
+.mw-mus { list-style: none; padding: 0; margin: .3rem 0 .4rem; display: grid; gap: .5rem; }
+.mw-mus li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 2rem; gap: .6rem; align-items: center; font-size: .9rem; }
+.mw-mus li > span:last-child { text-align: right; font-weight: 700; }
+.mw-mbar { position: relative; height: 10px; border-radius: 99px; background: var(--surface-2); }
+.mw-mbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--green); }
+.mw-mus .low .mw-mbar i { background: #f0a020; } .mw-mus .high .mw-mbar i { background: var(--red); }
+.mw-mbar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); opacity: .7; }
+.mw-body-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.2rem; }
+.mw-body-row p { margin: .2rem 0; }
+@media (max-width: 860px) { .mw-an-grid, .mw-body-row { grid-template-columns: minmax(0, 1fr); } .mw-an-top { justify-content: stretch; } .mw-range { width: 100%; } .mw-range button { flex: 1; } .mw-tabs { max-width: none; } }
+.mw-an-hl .panel-head { align-items: center; flex-wrap: wrap; gap: .6rem; }
+.mw-range { margin: 0; } .mw-range button { min-width: 5.5rem; }
+.mw-cal { max-width: 400px; }
+.mw-an-hl .mw-hl { margin-top: 0; }
+@media (max-width: 860px) { .mw-range { width: auto; } }
+.mw-an-grid .panel-head { flex-wrap: wrap; gap: .3rem .8rem; align-items: center; } .mw-an-grid .panel-head select { max-width: 100%; }
