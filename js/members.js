@@ -1,5 +1,5 @@
 // Members: Gents / Ladies sections, search, registration, renewal, payments
-const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false, recent: { kind: '', days: 7 }, renewals: null };
+const MEM = { section: null, filter: 'all', q: '', rows: [], plans: null, f: { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', pt: '', sort: 'name' }, extra: {}, receiptIds: null, showFilters: false, recent: { kind: '', days: 7 }, renewals: null };
 
 const canWrite = () => isBossRole(ME.role) || ME.role === 'front_desk';
 // fees and receipts: the administrator, managers and receptionists can correct them (077); everyone but the administrator gives a reason and the administrator and managers are told
@@ -69,6 +69,7 @@ VIEWS.members = {
           <label>Membership no.<input id="mf-code" inputmode="numeric" placeholder="e.g. 12 or GG-0012" value="${esc(MEM.f.code)}"></label>
           <label>Receipt no.<input id="mf-receipt" inputmode="numeric" placeholder="Paper or app receipt" value="${esc(MEM.f.receipt)}"></label>
           <label>Fees<select id="mf-fee"><option value="">Any</option><option value="owes" ${MEM.f.fee === 'owes' ? 'selected' : ''}>Owes money</option><option value="paid" ${MEM.f.fee === 'paid' ? 'selected' : ''}>Fully paid</option></select></label>
+          <label>Personal training<select id="mf-pt"><option value="">Any</option></select></label>
           <label>Date<select id="mf-dkind">
             <option value="join" ${MEM.f.dateKind === 'join' ? 'selected' : ''}>Joined</option>
             <option value="start" ${MEM.f.dateKind === 'start' ? 'selected' : ''}>Membership started</option>
@@ -104,25 +105,44 @@ VIEWS.members = {
     $('mf-code').addEventListener('input', debounce(e => setF('code', e.target.value.trim()), 200));
     $('mf-receipt').addEventListener('input', debounce(e => { MEM.f.receipt = e.target.value.trim(); findReceipt(); }, 300));
     $('mf-fee').addEventListener('change', e => setF('fee', e.target.value));
+    $('mf-pt').addEventListener('change', e => setF('pt', e.target.value));
     $('mf-dkind').addEventListener('change', e => setF('dateKind', e.target.value));
     $('mf-from').addEventListener('change', e => setF('from', e.target.value));
     $('mf-to').addEventListener('change', e => setF('to', e.target.value));
     $('mf-sort').addEventListener('change', e => { MEM.colSort = null; setF('sort', e.target.value); });
     $('mf-clear').addEventListener('click', () => {
-      MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = ''; MEM.recent.kind = '';
+      MEM.f = { plan: '', dateKind: 'join', from: '', to: '', code: '', receipt: '', fee: '', pt: '', sort: 'name' }; MEM.receiptIds = null; MEM.filter = 'all'; MEM.q = ''; MEM.recent.kind = '';
       route(true);
     });
     $('mf-csv').addEventListener('click', () => {
       const rows = filteredMembers();
       downloadCSV(`members-${MEM.section}-${todayISO()}.csv`, [
-        ['S.No.', 'Membership no.', 'Name', 'Phone', 'Section', 'Plan', 'Start', 'End', 'Status', 'Owes', 'Joined', 'Gym receipt no.'],
+        ['S.No.', 'Membership no.', 'Name', 'Phone', 'Section', 'Plan', 'Start', 'End', 'Status', 'Owes', 'Joined', 'Gym receipt no.', 'Personal training', 'Trainer'],
         ...rows.map((r, i) => [i + 1, r.member_code || '', r.full_name, r.phone || '', SECTION_LABEL[r.section] || '', r.plan_name || '', r.start_date || '', r.end_date || '',
           { active: 'Active', expiring_soon: 'Ending soon', expired: 'Expired', pending: 'Awaiting approval', no_plan: 'No plan', removed: 'Removed', rejected: 'Rejected' }[r.status] || r.status,
-          owedOf(r) || '', r.join_date || '', MEM.extra[r.member_id]?.paper_receipt_no || ''])]);
+          owedOf(r) || '', r.join_date || '', MEM.extra[r.member_id]?.paper_receipt_no || '', onPT(r) ? 'Yes' : '', onPT(r) ? ptTrainer(r) : ''])]);
     });
     await loadMembers();
   },
 };
+
+// Personal training: on or off, and with which trainer
+async function loadStaffNames() {
+  if (MEM.staffNames) return;
+  const { data } = await sb.from('staff').select('id, full_name');
+  if (data) MEM.staffNames = Object.fromEntries(data.map(x => [x.id, x.full_name]));
+}
+const onPT = r => !!MEM.extra?.[r.member_id]?.pt_active;
+const ptTrainer = r => { const t = MEM.extra?.[r.member_id]?.pt_trainer; return t ? MEM.staffNames?.[t] || '' : ''; };
+function fillPtFilter() {
+  const el = $('mf-pt'); if (!el) return;
+  const pt = MEM.rows.filter(r => onPT(r) && r.status !== 'removed'), ids = [...new Set(pt.map(r => MEM.extra[r.member_id].pt_trainer).filter(Boolean))];
+  const opts = [['', 'Any'], ['yes', 'On personal training'], ...ids.map(id => [id, `With ${MEM.staffNames?.[id] || 'a trainer'}`]).sort((a, b) => a[1].localeCompare(b[1])),
+    ...(pt.some(r => !MEM.extra[r.member_id].pt_trainer) ? [['none', 'No trainer chosen yet']] : []), ['no', 'Not on personal training']];
+  if (!opts.some(o => o[0] === MEM.f.pt)) MEM.f.pt = '';
+  el.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === MEM.f.pt ? 'selected' : ''}>${esc(l)}</option>`).join('');
+}
+const ptMatch = (r, v) => !v || (v === 'yes' ? onPT(r) : v === 'no' ? !onPT(r) : onPT(r) && (v === 'none' ? !MEM.extra[r.member_id].pt_trainer : MEM.extra[r.member_id].pt_trainer === v));
 
 async function loadMembers() {
   const list = $('mem-list'); if (!list) return;
@@ -136,13 +156,13 @@ async function loadMembers() {
   // gym receipt no. / date for the filters (once 021 is run)
   MEM.extra = {};
   const [ex, fp] = await Promise.all([
-    sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id, emergency_contact_name, emergency_contact_phone, notes, pt_trainer').eq('section', MEM.section)
+    sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id, emergency_contact_name, emergency_contact_phone, notes, pt_active, pt_trainer').eq('section', MEM.section)
       .then(r => r.error ? sb.from('members').select('id, paper_receipt_no, paper_receipt_date, bio_id, emergency_contact_name, emergency_contact_phone, notes').eq('section', MEM.section) : r)
       .then(r => r.error ? sb.from('members').select('id, paper_receipt_no, paper_receipt_date').eq('section', MEM.section) : r),
     sb.rpc('bio_fp_status').then(r => r, () => ({}))]);
   if (!ex.error) (ex.data || []).forEach(x => { MEM.extra[x.id] = x; });
-  MEM.fp = fp?.data || null;
-  if (!MEM.staffNames) sb.from('staff').select('id, full_name').then(({ data }) => { MEM.staffNames = Object.fromEntries((data || []).map(x => [x.id, x.full_name])); });   // what the fingerprint machine last reported
+  MEM.fp = fp?.data || null;   // what the fingerprint machine last reported
+  await loadStaffNames();
   // latest app receipt for each member in this list
   MEM.lastRc = {};
   const ids = MEM.rows.map(r => r.member_id);
@@ -157,6 +177,7 @@ async function loadMembers() {
   mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count == null ? '' : Math.max(0, counts[i].count - (TEST_SEC[s] || 0)); });
   const ps = $('mf-plan');
   if (ps) { const names = [...new Set(MEM.rows.map(r => r.plan_name).filter(Boolean))].sort(); ps.innerHTML = '<option value="">Any plan</option>' + names.map(n => `<option ${MEM.f.plan === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
+  fillPtFilter();
   if (MEM.f.receipt) await findReceipt(true);
   if (MEM.recent.kind === 'renewed') { MEM.renewals = null; return loadRenewals(); }
   drawList();
@@ -280,7 +301,7 @@ const digitsOf = v => { let d = String(v || '').replace(/\D/g, ''); if (d.starts
 function searchText(r) {
   const x = MEM.extra?.[r.member_id] || {};
   return [r.full_name, r.member_code, r.plan_name, STATUS_WORDS[r.status], owedOf(r) > 0 ? 'fee due owes balance' : '',
-    r.details_pending ? 'needs details' : '', x.emergency_contact_name, x.notes, x.pt_trainer ? 'pt personal training trainer ' + (MEM.staffNames?.[x.pt_trainer] || '') : '',
+    r.details_pending ? 'needs details' : '', x.emergency_contact_name, x.notes, x.pt_active ? 'pt personal training trainer ' + (MEM.staffNames?.[x.pt_trainer] || '') : '',
     r.gender].filter(Boolean).join(' ').toLowerCase();
 }
 // one word or number of the search: does this member match it?
@@ -318,6 +339,7 @@ function filteredMembers() {
     && (!code || (r.member_code || '').toLowerCase() === code || (codeNum && Number((r.member_code || '').replace(/\D/g, '')) === Number(codeNum)))
     && (!MEM.receiptIds || MEM.receiptIds.has(r.member_id))
     && (!F.fee || (F.fee === 'owes' ? owedOf(r) > 0 : owedOf(r) <= 0))
+    && ptMatch(r, F.pt)
     && (!F.from || (dateOf(r) && dateOf(r) >= F.from))
     && (!F.to || (dateOf(r) && dateOf(r) <= F.to))
     && (!MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom())));
@@ -378,6 +400,7 @@ const FILTERS = [
   ['expiring', 'Ending soon', r => r.status === 'expiring_soon'],
   ['expired', 'Expired', r => r.status === 'expired' || r.status === 'no_plan'],
   ['due', 'Fee due', r => Number(r.balance) > 0 && r.status !== 'rejected'],
+  ['pt', 'Personal training', r => onPT(r) && r.status !== 'removed' && r.status !== 'rejected'],
   ['pending', 'Awaiting approval', r => r.status === 'pending'],
   ['incomplete', 'Needs details', r => r.details_pending && r.status !== 'removed'],
   ['onename', 'Full name missing', r => singleName(r.full_name) && r.status !== 'removed'],
@@ -453,12 +476,12 @@ function drawList() {
   drawRecent();
   const inRecent = r => !MEM.recent.kind || (MEM.recent.kind === 'added' ? addedOn(r) >= recentFrom() : renewedOn(r) >= recentFrom());
   const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, MEM.rows.filter(r => fn(r) && inRecent(r) && (id === 'removed' || !isTestId(r.member_id))).length]));
-  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
+  $('mem-chips').innerHTML = FILTERS.filter(([id]) => (id !== 'pt' || counts.pt || MEM.filter === 'pt') && (id !== 'pending' || counts.pending) && (id !== 'removed' || counts.removed) && (id !== 'incomplete' || counts.incomplete) && (id !== 'onename' || counts.onename)).map(([id, label]) =>
     `<button class="chip ${MEM.filter === id ? 'on' : ''} ${id === 'pending' ? 'chip-blue' : ''} ${id === 'incomplete' || id === 'onename' ? 'chip-warn' : ''}" data-f="${id}">${label} <b>${counts[id]}</b></button>`).join('');
   $('mem-chips').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { MEM.filter = b.dataset.f; drawList(); }));
 
   const rows = filteredMembers();
-  const nF = ['plan', 'code', 'receipt', 'fee', 'from', 'to'].filter(k => MEM.f[k]).length;
+  const nF = ['plan', 'code', 'receipt', 'fee', 'pt', 'from', 'to'].filter(k => MEM.f[k]).length;
   if ($('mf-count')) $('mf-count').textContent = nF || '';
   if (!rows.length) {
     list.innerHTML = MEM.rows.length
@@ -478,7 +501,7 @@ function drawList() {
         <tr class="row-link" tabindex="0" data-id="${r.member_id}" style="--i:${Math.min(i, 20)}">
           <td class="sno muted">${i + 1}</td>
           <td><div class="who"><span class="sno-in">${i + 1}.</span><span class="avatar sec-${r.section}">${esc(initials(r.full_name))}</span>
-              <span><strong>${esc(r.full_name)}</strong>${isTestId(r.member_id) ? ' ' + testPill(r.member_id) : ''}${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${recentNote(r)}</span></div></td>
+              <span><strong>${esc(r.full_name)}</strong>${isTestId(r.member_id) ? ' ' + testPill(r.member_id) : ''}${singleName(r.full_name) && r.status !== 'removed' ? ' <span class="pill pill-yellow tiny" title="Only one name: add the full name">Full name?</span>' : ''}<br><span class="muted small">${esc(r.member_code || '')}${lastRcText(r) ? `<span class="rc-in"> · ${lastRcText(r)}</span>` : ''}${bioOf(r) != null ? `<span class="bio-in"> · Finger ID ${bioOf(r)}</span>` : ''}</span>${onPT(r) ? `<span class="pt-tag">Personal training${ptTrainer(r) ? ` · ${esc(ptTrainer(r))}` : ''}</span>` : ''}${recentNote(r)}</span></div></td>
           <td class="hide-sm">${esc(r.phone || '—')}</td>
           <td class="hide-sm">${esc(r.plan_name || '—')}</td>
           <td class="nowrap">${fmtDay(r.end_date)}</td>
@@ -528,7 +551,9 @@ async function openMember(id) {
   const lastPay = (pays.data || [])[0];
   const stK = s.status === 'expired' || s.status === 'no_plan' ? 'bad' : s.status === 'expiring_soon' ? 'warn' : s.status === 'active' ? 'ok' : '';
   const fpN = mem.bio_id == null ? null : (MEM.fp?.fp || {})[String(mem.bio_id)], fpOff = mem.bio_id != null && (MEM.fp?.off || []).includes(Number(mem.bio_id));
-  const idsHTML = `<div class="mem-ids${lockU ? ' three' : ''}">
+  if (mem.pt_active) await loadStaffNames();
+  const ptName = mem.pt_trainer ? MEM.staffNames?.[mem.pt_trainer] || 'Trainer chosen' : '';
+  const idsHTML = `<div class="mem-ids${!!lockU !== !!mem.pt_active ? ' three' : ''}">
       <div class="mem-id-tile fp ${mem.bio_id == null ? 'none' : ''}">
         <span class="mem-id-l">Fingerprint ID</span>
         <b>${mem.bio_id == null ? '—' : mem.bio_id}</b>
@@ -548,6 +573,11 @@ async function openMember(id) {
         <span class="mem-id-st">${!pu ? (k === 'bad' ? 'Fee not paid' : 'Free locker') : pu < t ? `Fee overdue since ${fmtDay(pu)}` : `Paid till ${fmtDay(pu)}`}</span>
         ${lockAll.length > 1 ? `<span class="mem-id-s">Also ${lockAll.slice(1).map(x => esc(x.lockers?.number || '?')).join(', ')}</span>` : ''}
       </div>`; })() : ''}
+      ${mem.pt_active ? `<div class="mem-id-tile pt">
+        <span class="mem-id-l">Personal training</span>
+        <b>${ptName ? esc(ptName) : 'On'}</b>
+        <span class="mem-id-s">${ptName ? 'Personal trainer' : 'No trainer chosen yet'}</span>
+      </div>` : ''}
     </div>`;
 
   const body = setModal(esc(mem.full_name), `
