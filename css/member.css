@@ -806,3 +806,4 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 .mb-body.has-fab .mb-root { padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
 body:has(#upd-bar) #mb-fab { bottom: calc(160px + env(safe-area-inset-bottom)); } body:has(.mb-rest.show) #mb-fab { bottom: calc(172px + env(safe-area-inset-bottom)); } body:has(.mb-rest.show):has(#upd-bar) #mb-fab { bottom: calc(244px + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { #mb-fab, #mb-fab .fab-say { transition: none; } }
+.mb-inbox { padding: .4rem .7rem !important; } .mb-inbox .ch-av { width: 50px; height: 50px; } .mb-inbox .cl-row { --surface-2: rgb(var(--mb-fg) / .06); } .mb-inbox .cl-last, .mb-inbox time { color: var(--mb-soft); } .mb-inbox time.new { color: var(--mb-accent); } .mb-inbox .cl-row:focus-visible { outline: 2px solid var(--mb-accent); }

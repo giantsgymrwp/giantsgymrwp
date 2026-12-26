@@ -4,6 +4,8 @@ const CH_IC = {
   back: '<path d="m15 18-6-6 6-6"/>', send: '<path d="M4 12 21 4l-6 17-3.5-7z" fill="currentColor" stroke="none"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
 const chIc = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[k]}</svg>`;
+// what members can tap to ask reception, until the gym writes its own list
+const DESK_QUESTIONS = ['What are the gym timings today?', 'How much is my fee, and when is it due?', 'How can I renew or change my plan?', 'I have paid online. Can you check my payment?', 'Can I pause my membership?', 'Is a locker available?', 'How do I start personal training?', 'I left something at the gym. Can you check?'];
 const CH_TOPIC = { workout: 'Workout plan', diet: 'Diet plan' };
 const chTime = ts => new Date(ts).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/^0:/, '12:').toLowerCase();
 const chDay = ts => { const d = new Date(ts), k = x => new Date(x).toDateString(), y = new Date(); y.setDate(y.getDate() - 1);
@@ -56,13 +58,14 @@ function chBubbles(items, showBy) {
   }).join('');
 }
 // o: { avatar, title, sub, extra (html in the header), onBack, intro, empty, hint (instead of the bar), placeholder, full, showBy, send(text, topic, photo) -> { error },
-//      folder: where this chat's photos go (none: no photo button), canDel(x) }
+//      quick: ready-made questions, del: the function that deletes a photo, folder: where this chat's photos go (none: no photo button), canDel(x) }
 function chatMount(host, o) {
   let items = [], unseen = 0, pick = null, last = '';
   host.innerHTML = `<section class="ch ${o.full ? 'full' : ''}" aria-label="Chat with ${esc(o.title)}">
-    <header class="ch-top">${o.onBack ? `<button type="button" class="ch-back" aria-label="Back">${chIc('back')}</button>` : ''}${o.avatar}<div class="ch-who"><strong>${esc(o.title)}</strong>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.extra || ''}</header>
+    <header class="ch-top">${o.onBack ? `<button type="button" class="ch-back" aria-label="Back">${chIc('back')}</button>` : ''}${o.avatar}<div class="ch-who"><strong>${esc(o.title)}</strong>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.quick?.length && !o.hint ? '<button type="button" class="ch-qb" aria-expanded="false">Questions</button>' : ''}${o.extra || ''}</header>
     <div class="ch-scroll" tabindex="0" role="log" aria-live="polite" aria-label="Messages">${o.intro ? `<p class="ch-intro">${o.intro}</p>` : ''}<div class="ch-list"></div></div>
     <button type="button" class="ch-down" hidden aria-label="Newest messages">${chIc('down')}<em hidden></em></button>
+    ${o.quick?.length && !o.hint ? `<div class="ch-quick" hidden><header><b>Quick questions</b><button type="button" class="ch-qx" aria-label="Close">${chIc('x')}</button></header><div>${o.quick.map(q => `<button type="button" data-quick dir="auto">${esc(q)}</button>`).join('')}</div></div>` : ''}
     ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove photo">${chIc('x')}</button><img alt="The photo you are about to send"></div>
       <form class="ch-bar" novalidate>${o.folder ? `<label class="ch-add" title="Send a photo"><input type="file" accept="image/*" aria-label="Send a photo">${chIc('photo')}</label>` : ''}<textarea name="b" rows="1" maxlength="1000" dir="auto" placeholder="${esc(o.placeholder || 'Message')}" aria-label="Message"></textarea><button class="ch-send" aria-label="Send">${chIc('send')}</button></form>`}</section>`;
   const el = host.firstElementChild, sc = el.querySelector('.ch-scroll'), list = el.querySelector('.ch-list'), dn = el.querySelector('.ch-down'), f = el.querySelector('.ch-bar'), ta = f?.b;
@@ -75,8 +78,12 @@ function chatMount(host, o) {
   let sending = null;
   sc.addEventListener('scroll', down, { passive: true }); dn.addEventListener('click', () => sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }));
   list.addEventListener('click', e => { const b = e.target.closest('[data-pic]'), x = b && items.find(i => i.id === b.dataset.pic), src = x && chUrl(x.photo); if (!src) return;
-    chView(src, x.body, o.canDel?.(x) ? async () => { const { error } = await sb.rpc('chat_delete_photo', { p_id: x.id }); if (error) { toast(errText(error), 'bad'); return false; } await sb.storage.from('chat-photos').remove([x.photo]).catch(() => {}); CH_URL.delete(x.photo); await o.reload?.(); toast('Photo deleted', 'good'); return true; } : null); });
+    chView(src, x.body, o.canDel?.(x) ? async () => { const { error } = await sb.rpc(o.del || 'chat_delete_photo', { p_id: x.id }); if (error) { toast(errText(error), 'bad'); return false; } await sb.storage.from('chat-photos').remove([x.photo]).catch(() => {}); CH_URL.delete(x.photo); await o.reload?.(); toast('Photo deleted', 'good'); return true; } : null); });
   el.querySelector('.ch-back')?.addEventListener('click', o.onBack);
+  // ready-made questions: tap one to send it
+  const qk = el.querySelector('.ch-quick'), qb = el.querySelector('.ch-qb'), quick = on => { if (!qk) return; qk.hidden = !on; qb?.setAttribute('aria-expanded', on); if (on) end(); };
+  qb?.addEventListener('click', () => quick(qk.hidden)); qk?.querySelector('.ch-qx').addEventListener('click', () => quick(false));
+  qk?.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { if (sending) return; quick(false); submit(b.textContent, null); }));
   if (f) {
     ta.addEventListener('input', size); size();
     f.querySelector('.ch-send').addEventListener('pointerdown', e => e.preventDefault());      // keep the phone's keyboard open
@@ -84,13 +91,15 @@ function chatMount(host, o) {
     el.querySelector('.ch-unpick').addEventListener('click', () => { setPick(null); ta.focus(); });
     f.querySelector('.ch-add input')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return;
       try { const blob = await chShrink(file); setPick({ blob, src: URL.createObjectURL(blob) }); ta.focus(); } catch (x) { toast(x.message, 'bad'); } });
-    f.addEventListener('submit', async e => { e.preventDefault(); const t = ta.value.trim(), ph = pick; if ((!t && !ph) || sending) return;
-      sending = { me: true, body: t, wait: true, topic: o.topic?.(items), blob: ph?.src }; ta.value = ''; setPick(null); paint(sending, true);
+    f.addEventListener('submit', e => { e.preventDefault(); const t = ta.value.trim(), ph = pick; if ((!t && !ph) || sending) return; ta.value = ''; setPick(null); submit(t, ph); });
+  }
+  async function submit(t, ph) {
+      sending = { me: true, body: t, wait: true, topic: o.topic?.(items), blob: ph?.src }; paint(sending, true);
       const go = async () => { let path = ph?.path || null;
         if (ph && !path) { path = `${o.folder}/${chUuid()}.jpg`; const up = await sb.storage.from('chat-photos').upload(path, ph.blob, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (up.error) return { error: { message: 'The photo couldn’t be sent. Check your internet and try again.' } }; ph.path = path; CH_URL.set(path, { url: ph.src, until: Date.now() + 5 * 36e5 }); }
         return o.send(t, sending.topic, path); };
       const { error } = await go().then(r => r || {}, x => ({ error: x }));
-      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph) setPick(ph); size(); paint(null, true); toast(errText(error), 'bad'); } });
+      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph) setPick(ph); size(); paint(null, true); toast(errText(error), 'bad'); }
   }
   // Keep the message bar and the newest messages above the phone's keyboard. Three ways, because devices differ:
   // 1. ask the browser to make the page shorter when the keyboard opens (only while a chat is open)
@@ -123,5 +132,5 @@ function chatMount(host, o) {
     ta.addEventListener('keydown', e => { if (touch && !hard && e.key && e.key.length === 1 && e.keyCode !== 229 && e.code) { hard = true; if (guess) { guess = 0; fit(); } } }); }
   fit();
   // set(): a message that has reached the list is no longer drawn as "sending", so it never shows twice
-  return { el, get live() { return el.isConnected; }, set(next, first) { const add = next.filter(x => !x.me).length - items.filter(x => !x.me).length; if (!first && add > 0 && !low()) unseen += add; const mine = L => L.filter(x => x.me).length; if (sending && mine(next) > mine(items)) sending.sent = true; items = next; paint(sending, first); } };
+  return { el, get live() { return el.isConnected; }, set(next, first) { const add = next.filter(x => !x.me).length - items.filter(x => !x.me).length; if (!first && add > 0 && !low()) unseen += add; const mine = L => L.filter(x => x.me).length; if (sending && mine(next) > mine(items)) sending.sent = true; items = next; paint(sending, first); if (first && !next.some(x => chDay(x.at) === 'Today')) quick(true); } };
 }

@@ -23,7 +23,7 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
 // Pages that open from the More menu (each with its own Back button)
-const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Gear', clinic: 'Ask the clinic', chat: 'My trainer', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
+const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Gear', clinic: 'Ask the clinic', chat: 'My trainer', desk: 'Gym Reception', inbox: 'Messages', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
 const isPlace = k => TABS.some(t => t[0] === k) || (!SELF && !!PAGES[k]);
 // ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
 // so never sign out from here, and only the training, food and progress tabs.
@@ -205,22 +205,26 @@ function greet(D) {
 /* ---------------- shell ---------------- */
 // ---------- the floating chat button, above the tabs: one tap to the trainer from any main page ----------
 function drawFab() {
-  const D = MB.data, on = D && !SELF && !MB.page && coachOn(D) && hasAnyPlan(D); let b = $('mb-fab');
-  document.body.classList.toggle('has-fab', !!on);
+  const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = $('mb-fab');
+  document.body.classList.toggle('has-fab', on);
   if (!on) { b?.remove(); return; }
   if (!b) {
     b = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
     b.innerHTML = `<span class="fab-say" aria-live="polite"></span><span class="fab-ic">${ic(PLUS_IC.coach)}</span><em></em>`;
-    // the question is filed under the plan they were looking at
-    b.addEventListener('click', () => { MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general'; openPage('chat'); });
+    b.addEventListener('click', () => {
+      MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general';                 // the question is filed under the plan they were looking at
+      const L = myChats(MB.data), to = b.classList.contains('say') && L.includes(fabSay.page) ? fabSay.page : L.length === 1 ? L[0] : null;
+      if (to && L.length > 1) { openPage('inbox'); openPage(to, true); } else openPage(to || 'inbox');
+    });
     document.body.appendChild(b);
   }
   const n = MB.newChat || 0, em = b.querySelector('em'); em.hidden = !n; em.textContent = n > 9 ? '9+' : n || '';
-  b.setAttribute('aria-label', n ? `Message my trainer, ${n} new` : 'Message my trainer');
+  b.setAttribute('aria-label', n ? `Messages, ${n} new` : 'Messages');
 }
 // a new message opens the button for a few seconds: who, and the first words
 function fabSay(x) {
   const b = $('mb-fab'); if (!b) return;
+  fabSay.page = CHAT_NOTE[x.kind];
   b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto">${esc(x.body || 'New message')}</small>`;
   b.classList.add('say'); buzz(10); clearTimeout(fabSay.t); fabSay.t = setTimeout(() => b.classList.remove('say'), 7000);
 }
@@ -251,12 +255,13 @@ function go(tab, focusId) {
   if (focusId) setTimeout(() => { const el = $(focusId); el?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); el?.focus({ preventScroll: true }); }, 250);
 }
 // open one of the More pages; Back (or the phone's back button) returns to where the member came from
-function openPage(p) {
+// nest: opened from another page (Messages -> a chat), so Back returns there first
+function openPage(p, nest) {
   if (MB.tab === 'more' && MB.page === p) return;
   if (MB.tab !== 'more') MB.from = MB.tab; else if (!MB.page) MB.from = null;
   const had = history.state?.ggPage;
   MB.tab = 'more'; MB.page = p;
-  try { had ? history.replaceState({ ggPage: p }, '') : history.pushState({ ggPage: p }, ''); } catch (_) {}
+  try { had && !nest ? history.replaceState({ ggPage: p }, '') : history.pushState({ ggPage: p }, ''); } catch (_) {}
   drawTabs(); draw(1); window.scrollTo(0, 0);
   $('mb-back')?.focus({ preventScroll: true });
 }
@@ -266,6 +271,10 @@ function closePage() {
   drawTabs(); draw(-1); window.scrollTo(0, 0);
   if (MB.tab === 'more') root().querySelector(`[data-page="${p}"]`)?.focus();
 }
+addEventListener('popstate', () => {
+  const g = history.state?.ggPage; if (!MB.data || !MB.page || !g || g === MB.page || !PAGES[g] || history.state.ggModal) return;
+  MB.tab = 'more'; MB.page = g; drawTabs(); draw(-1); window.scrollTo(0, 0);
+});
 addEventListener('popstate', () => { if (MB.data && MB.page && history.state?.ggPage !== MB.page && !history.state?.ggModal) closePage(); });
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, more: MB.page ? pageHTML : moreHTML }[MB.tab] || homeHTML;
@@ -485,6 +494,7 @@ const PLUS_ITEMS = {
   workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'],
   diet: ['🥗', 'Diet plan', 'Your meals, ticked off as you eat'],
   coach: ['💬', 'Trainer messages', 'Ask about your plan any time'],
+  desk: ['🛎️', 'Reception messages', 'Ask about fees, timings and lockers'],
   nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'],
   lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'],
   videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'],
@@ -497,6 +507,7 @@ const PLUS_IC = {
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   consult: CLINIC_D,
   diet: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18"/><path d="M17 21v-8c-2 0-3-1.5-3-4.5S15.5 3 17 3z"/>',
+  desk: '<path d="M3 18.5h18M5 18.5a7 7 0 0 1 14 0M12 11.5V8.5M9.5 8.5h5"/>',
   coach: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/><path d="M9 11h7M9 14h4"/>',
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
   lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -536,7 +547,7 @@ function lockedHTML(D, k) {
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
     <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
     <h2>Unlock ${PLUS_ITEMS[k][1].toLowerCase()}</h2>
-    <p class="px-lead">${PLUS_ITEMS[k][1]} ${k === 'videos' || k === 'coach' ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
+    <p class="px-lead">${PLUS_ITEMS[k][1]} ${['videos', 'coach', 'desk'].includes(k) ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
     <div class="px-also">${plusKeys(p).filter(x => x !== k).map(x => `<span>${ic(PLUS_IC[x])}${PLUS_ITEMS[x][1]}</span>`).join('')}</div>
     <div class="px-buy">
       ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
@@ -552,6 +563,7 @@ function wirePlus(D) {
     if (k === 'nutrition') { FD.view = 'diary'; return go('food'); }
     if (k === 'diet') { if (FD.diet?.has) FD.view = 'plan'; else toast('You don’t have a diet plan yet. Ask your trainer for one.'); return go('food'); }
     if (k === 'coach') return openPage('chat');
+    if (k === 'desk') return openPage('desk');
     MB.sub = k === 'videos' ? 'lib' : k === 'lifts' ? 'log' : 'plan'; go('training');
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
@@ -727,6 +739,10 @@ function ptSheet() {
 /* ---------------- messages with the trainer (087, Giants Plus) ---------------- */
 const coachOn = D => !SELF && !!D.plus?.coach && !plusBlocked(D);
 const hasAnyPlan = D => D.member.pt || (D.workout || []).length || D.workout_locked || (D.diet || []).length || FD.diet?.has;
+const deskOn = D => !SELF && !!D.plus?.desk && !plusBlocked(D);
+// the chats this member has: their trainer (with a trainer or a plan) and reception (Giants Plus)
+const myChats = D => [coachOn(D) && hasAnyPlan(D) && 'chat', deskOn(D) && (D.plus.on || (coachOn(D) && hasAnyPlan(D))) && 'desk'].filter(Boolean);
+const CHAT_NOTE = { coach_message: 'chat', desk_message: 'desk' };       // which chat a notification belongs to
 const coachBtnHTML = (D, topic) => coachOn(D) && !plusLocked(D, 'coach') ? `<button class="btn btn-ghost btn-block co-ask" data-coach="${topic}">${ic(PLUS_IC.coach)} Ask my trainer about this plan</button>` : '';
 // on a plan the member can read: what Giants Plus adds (log it, talk to the trainer)
 function planPlusHTML(D, kind) {
@@ -738,39 +754,62 @@ function planPlusHTML(D, kind) {
     <div class="px-buy">${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}${plusWaiting(D) ? '<p class="px-wait">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}</div></section>`;
 }
 const wireCoach = r => r.querySelectorAll('[data-coach]').forEach(b => b.addEventListener('click', () => { MB.topic = b.dataset.coach; openPage('chat'); }));
+const CHATS = {
+  chat: { get: () => sb.rpc('member_chat'), send: (t, ph, topic) => sb.rpc('member_chat_send', { p_body: t, p_topic: topic, ...(ph && { p_photo: ph }) }), del: 'chat_delete_photo' },
+  desk: { get: () => sb.rpc('member_desk'), send: (t, ph) => sb.rpc('member_desk_send', { p_body: t, ...(ph && { p_photo: ph }) }), del: 'desk_delete_photo' },
+};
+const gymLogo = '<img class="ch-av" src="assets/giants-gym-logo.jpg" alt="">', trainerAv = n => n ? `<span class="ch-av">${esc(n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>` : gymLogo;
+const deskName = D => `${SECTION_LABEL[D.member.section] || 'Gym'} reception`;
 let CHAT = null;
 async function fillChat(quiet) {
-  const box = $('mb-chat'); if (!box) return;
+  const box = $('mb-chat'), k = MB.page, K = CHATS[k]; if (!box || !K) return;
   if (CHAT && !CHAT.live) CHAT = null;
-  const { data: c, error } = await sb.rpc('member_chat').then(r => r, e => ({ error: e }));
+  const { data: c, error } = await K.get().then(r => r, e => ({ error: e }));
   if (!box.isConnected) return;
-  if (error) { if (!quiet) box.innerHTML = `<section class="mb-card"><p class="muted" style="margin:0">${/member_chat|schema cache/i.test(error.message) ? 'Messages aren’t switched on yet.' : esc(errText(error))}</p></section>`; return; }
-  if (!c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
+  if (error) { if (!quiet) box.innerHTML = `<section class="mb-card"><p class="muted" style="margin:0">${/member_chat|member_desk|schema cache/i.test(error.message) ? 'Messages aren’t switched on yet.' : esc(errText(error))}</p></section>`; return; }
+  if (k === 'chat' && !c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
   const lastIn = c.items.filter(x => !x.me).at(-1);
-  if (lastIn && new Date(lastIn.at) > chatSeen()) { MB.chatSeen = +new Date(lastIn.at) + 5000; try { localStorage.setItem('gg-m-chatseen', MB.chatSeen); } catch (_) {} noteBadge(); }
+  if (lastIn && new Date(lastIn.at) > chatSeen(k)) { const t = +new Date(lastIn.at) + 5000; (MB.chatSeen ||= {})[k] = t; try { localStorage.setItem(SEEN_KEY[k], t); } catch (_) {} noteBadge(); }
   if (CHAT) return CHAT.set(c.items);
-  CHAT = chatMount(box, { full: true, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', onBack: () => $('mb-back')?.click(),
-    avatar: c.trainer ? `<span class="ch-av">${esc(c.trainer.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>` : '<img class="ch-av" src="assets/giants-gym-logo.jpg" alt="">',
-    intro: `For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.${c.folder ? '<br>Only you, your trainer, the managers and the administrator can see this chat and its photos.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
-    placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
-    showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general',
-    folder: c.folder, reload: () => fillChat(true), canDel: x => x.me,
-    send: async (t, topic, photo) => { const r = await sb.rpc('member_chat_send', { p_body: t, p_topic: topic, ...(photo && { p_photo: photo }) }); if (!r.error) await fillChat(true); return r; } });
+  const common = { full: true, onBack: () => $('mb-back')?.click(), folder: c.folder, del: K.del, reload: () => fillChat(true), canDel: x => x.me,
+    send: async (t, topic, photo) => { const r = await K.send(t, photo, topic); if (!r.error) await fillChat(true); return r; } };
+  const help = 'For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.';
+  CHAT = chatMount(box, k === 'desk' ? { ...common, title: 'Gym Reception', sub: deskName(MB.data), avatar: gymLogo, placeholder: 'Message reception',
+      quick: c.questions?.length ? c.questions : DESK_QUESTIONS, empty: 'Ask about your fee, the timings, a locker or anything else at the gym.',
+      intro: `Reception replies while the desk is open. ${help}<br>Only reception, the managers and the administrator can see this chat.` }
+    : { ...common, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', avatar: trainerAv(c.trainer),
+      intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can see this chat and its photos.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
+      placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
+      showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general' });
   CHAT.set(c.items, true);
 }
+// Messages: the member's chats, with the last line of each
+function inboxHTML(D) {
+  const W = MB.inbox || {}, lock = !D.plus?.on, row = (k, av, name, about, x, locked) => `<button type="button" class="cl-row" data-chat="${k}">${av}<span class="cl-main"><span class="cl-a"><strong>${esc(name)}</strong>${x?.at ? `<time class="${x.new ? 'new' : ''}">${chWhen(x.at)}</time>` : ''}</span>
+    <span class="cl-b"><span class="cl-last" dir="auto">${x?.at ? `${x.me ? 'You: ' : ''}${esc(x.last)}` : locked ? `With ${esc(plusName(D))}` : about}</span>${x?.new ? `<b class="cl-n">${x.new}</b>` : ''}</span></span></button>`;
+  const L = myChats(D);
+  return `<section class="mb-card cl-list mb-inbox">${L.includes('chat') ? row('chat', trainerAv(W.trainer), W.trainer || 'My trainer', 'Ask about your workout or diet plan', W.coach, lock && D.plus.coach) : ''}
+    ${L.includes('desk') ? row('desk', gymLogo, 'Gym Reception', 'Ask about fees, timings and lockers', W.desk, lock && D.plus.desk) : ''}</section>`;
+}
+async function fillInbox() {
+  const { data } = await sb.rpc('member_chats').then(r => r, () => ({})); if (!data || MB.page !== 'inbox') return;
+  MB.inbox = data; const el = root().querySelector('.mb-inbox'); if (el) { el.outerHTML = inboxHTML(MB.data); wireInbox(); }
+}
+const wireInbox = () => root().querySelectorAll('[data-chat]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.chat, true)));
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
 let LIVE = null;
-function liveStop() { CHAT = null; $('mb-fab')?.remove(); document.body.classList.remove('has-fab'); if (LIVE) { try { sb.removeChannel(LIVE); } catch (_) {} LIVE = null; } }
+function liveStop() { CHAT = null; $('mb-fab')?.remove(); document.body.classList.remove('has-fab'); (LIVE || []).forEach(c => { try { sb.removeChannel(c); } catch (_) {} }); LIVE = null; }
 function goLive(D) {
   if (SELF || LIVE || !D.member?.id) return;
-  let t; const chat = () => { clearTimeout(t); t = setTimeout(() => { if (MB.page === 'chat' && !document.hidden) fillChat(true); else noteLook(); }, 150); };
-  try {
-    LIVE = sb.channel('my-live').on('postgres_changes', { event: '*', schema: 'public', table: 'coach_messages', filter: `member_id=eq.${D.member.id}` }, chat)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'member_notifications', filter: `member_id=eq.${D.member.id}` }, () => noteLook()).subscribe();
+  let t; const chat = () => { clearTimeout(t); t = setTimeout(chatLook, 150); }, f = `member_id=eq.${D.member.id}`;
+  try {      // two links, so that one missing SQL file doesn't stop the other
+    LIVE = [sb.channel('my-live').on('postgres_changes', { event: '*', schema: 'public', table: 'coach_messages', filter: f }, chat)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'member_notifications', filter: f }, () => noteLook()).subscribe(),
+      sb.channel('my-desk').on('postgres_changes', { event: '*', schema: 'public', table: 'desk_messages', filter: f }, chat).subscribe()];
   } catch (_) {}
 }
-const chatLook = () => { if (MB.page === 'chat' && !document.hidden) fillChat(true); };
-setInterval(chatLook, 15000); document.addEventListener('visibilitychange', chatLook);
+const chatLook = () => { if (document.hidden) return; if (CHATS[MB.page]) fillChat(true); else if (MB.page === 'inbox') fillInbox(); else noteLook(); };
+setInterval(() => { if (CHATS[MB.page] || MB.page === 'inbox') chatLook(); }, 15000); document.addEventListener('visibilitychange', () => { if (CHATS[MB.page]) chatLook(); });
 
 /* ---------------- my plan ---------------- */
 function planHTML(D) {
@@ -1142,7 +1181,8 @@ async function noteLoad() {
   return NOTE.list;
 }
 // messages already read in the chat don't count on the bell
-const chatSeen = () => { let t = MB.chatSeen || 0; try { t = Math.max(t, Number(localStorage.getItem('gg-m-chatseen')) || 0); } catch (_) {} return new Date(t); };
+const SEEN_KEY = { chat: 'gg-m-chatseen', desk: 'gg-m-deskseen' };
+const chatSeen = k => { let t = MB.chatSeen?.[k] || 0; try { t = Math.max(t, Number(localStorage.getItem(SEEN_KEY[k])) || 0); } catch (_) {} return new Date(t); };
 const bellLabel = n => n ? `Notifications, ${n} new` : 'Notifications';
 const bellHTML = () => `<button type="button" class="mb-bell" id="mb-bell" aria-label="${bellLabel(MB.newNotes || 0)}">${ic(MORE_IC.notes)}<em id="mb-bell-n" ${MB.newNotes ? '' : 'hidden'}>${MB.newNotes > 9 ? '9+' : MB.newNotes || ''}</em></button>`;
 document.addEventListener('click', e => { if (e.target.closest?.('#mb-bell') && MB.data) openPage('notes'); });
@@ -1150,15 +1190,16 @@ document.addEventListener('click', e => { if (e.target.closest?.('#mb-bell') && 
 async function noteBadge() {
   if (SELF) return;
   const list = await noteLoad(); if (!list) return;
-  const fresh = list.filter(x => !x.read_at && !(x.kind === 'coach_message' && new Date(x.created_at) <= chatSeen())), n = fresh.length, b = document.querySelector('#mb-tabs [data-tab=more]');
+  const fresh = list.filter(x => !x.read_at && !(CHAT_NOTE[x.kind] && new Date(x.created_at) <= chatSeen(CHAT_NOTE[x.kind]))), n = fresh.length, b = document.querySelector('#mb-tabs [data-tab=more]');
   if (b) { b.classList.toggle('has-dot', n > 0); b.setAttribute('aria-label', n ? `More, ${n} new notification${n === 1 ? '' : 's'}` : 'More'); }
   const isNew = NOTE.seen ? fresh.filter(x => !NOTE.seen.has(x.id)) : [];
   NOTE.seen = new Set(list.map(x => x.id));
   MB.newNotes = n; const c = $('mb-new-n'); if (c) { c.hidden = !n; c.textContent = n; }
   const k = $('mb-bell-n'); if (k) { k.hidden = !n; k.textContent = n > 9 ? '9+' : n || ''; k.parentElement.setAttribute('aria-label', bellLabel(n)); }
-  MB.newChat = fresh.filter(x => x.kind === 'coach_message').length; drawFab();
+  MB.newChat = fresh.filter(x => CHAT_NOTE[x.kind]).length; drawFab();
   if (!isNew.length) return;
-  if (isNew[0].kind === 'coach_message' && MB.page === 'chat') fillChat(true); else if (isNew[0].kind === 'coach_message' && $('mb-fab')) fabSay(isNew[0]); else toast(isNew[0].title, 'good');
+  const cp = CHAT_NOTE[isNew[0].kind];
+  if (cp && MB.page === cp) fillChat(true); else if (cp && MB.page === 'inbox') fillInbox(); else if (cp && $('mb-fab')) fabSay(isNew[0]); else toast(isNew[0].title, 'good');
   const bell = $('mb-bell'); if (bell) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
   if (MB.page === 'notes') fillNotes();
 }
@@ -1304,7 +1345,7 @@ function wireShop(root) {
 }
 // More: a plain list; each line opens its own page
 const MORE_IC = {
-  chat: PLUS_IC.coach,
+  chat: PLUS_IC.coach, desk: PLUS_IC.desk,
   receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
   visits: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/>',
   details: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -1333,6 +1374,7 @@ function moreHTML(D) {
       row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
       D.plus?.consult && !plusBlocked(D) && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
       coachOn(D) && hasAnyPlan(D) && row('chat', 'My trainer', plusLocked(D, 'coach') ? `Message your trainer with ${esc(plusName(D))}` : 'Ask about your workout or diet plan'),
+      deskOn(D) && row('desk', 'Gym Reception', plusLocked(D, 'desk') ? `Message reception with ${esc(plusName(D))}` : 'Ask about fees, timings and lockers'),
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
       row('gym', 'Timings and contact'),
@@ -1355,6 +1397,8 @@ ${x}</section>`;
     plus: () => plusCardHTML(D),
     shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
     clinic: () => clinicCardHTML(D),
+    desk: () => plusLocked(D, 'desk') || plusBlocked(D) ? lockedHTML(D, 'desk') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',
+    inbox: () => inboxHTML(D),
     chat: () => plusLocked(D, 'coach') || plusBlocked(D) ? lockedHTML(D, 'coach') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',
     feedback: () => card(`      <form id="mb-fb" class="form" novalidate>
         <div class="seg mb-seg">${[['feedback', 'Feedback'], ['complaint', 'Complaint'], ['suggestion', 'Idea']].map(([v, l], i) => `<label><input type="radio" name="kind" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
@@ -1382,7 +1426,8 @@ function wireMore(D) {
   root().querySelector('[data-more="tour"]')?.addEventListener('click', () => welcome());
   clinicLogoWatch();
   if (MB.page === 'receipts') wireReceipts(D);
-  if (MB.page === 'chat') fillChat();
+  if (CHATS[MB.page]) fillChat();
+  if (MB.page === 'inbox') { wireInbox(); fillInbox(); }
   if (MB.page === 'shop') shopItems().then(items => { const b = $('mb-shop-page'); if (b) { b.innerHTML = shopListHTML(items); wireShop(b); } });
   fillNotes();
   wirePlus(D);
