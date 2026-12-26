@@ -323,7 +323,7 @@ function actionsHTML(D, bigRenew) {
     ['weight', 'Log weight'],
     ['receipts', 'Receipts'],
   ].filter(Boolean).slice(0, 4);
-  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark() : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
+  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark('icon') : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
 }
 // "Open now until 11:00 pm", from today's timings for the member's section
 function openNow(D) {
@@ -547,7 +547,8 @@ function clinicLogoWatch() {
   els.forEach(e => io.observe(e));
 }
 // the clinic app's icon: the lime stethoscope "D" on charcoal
-const clinicMark = () => '<img class="cl-mark" src="assets/clinic-d.svg" alt="" width="24" height="24">';
+// 'icon' is the exact app icon for big places; the default is a slightly bolder one for small places
+const clinicMark = (f = 'd') => `<img class="cl-mark" src="assets/clinic-${f}.svg" alt="" width="24" height="24">`;
 function consultSheet(D) {
   if (plusLocked(D, 'consult')) return plusSheet(D);
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
@@ -1322,7 +1323,7 @@ function welcome() {
       'See your days left', 'Your membership card is on Home. Tap it to show your QR code at reception.'],
     [`<div class="wl-sets"><span>Bench press</span><div><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b>3</b></div></div>`,
       'Log your workout', 'Open Training and tap each set as you finish it. The rest timer starts by itself.'],
-    clinic ? [`<div class="wl-doc">${clinicMark()}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']
+    clinic ? [`<div class="wl-doc">${clinicMark('icon')}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']
       : [`<div class="wl-doc food">${ic(ACT_IC.food)}</div>`, 'Track what you eat', 'Open Food and add your meals from a list of Pakistani foods.'],
   ];
   let k = 0;
