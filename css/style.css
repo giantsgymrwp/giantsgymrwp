@@ -2529,3 +2529,9 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 #upd-bar button:focus-visible { outline: 3px solid #111; outline-offset: -4px; }
 @keyframes upd-in { from { opacity: 0; transform: translate(-50%, -14px); } }
 @media (prefers-reduced-motion: reduce) { #upd-bar { animation: none; } }
+/* last receipt inside the "Already a member?" box */
+.prev-rc { display: block; margin-top: .3rem; font-size: .88rem; line-height: 1.5; }
+/* a wide form never pushes the pop-up past the edge of a phone */
+.modal-wrap { grid-template-columns: minmax(0, 1fr); }
+.md-card .grid2.period-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); } .period-dates label, .period-dates input { min-width: 0; }
+@media (max-width: 480px) { .md-card .grid2.period-dates { grid-template-columns: minmax(0, 1fr); } }

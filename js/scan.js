@@ -280,14 +280,18 @@ async function showScanForm({ img, parsed, scan = null }) {
 
   // Already a member? (same check as normal registration)
   const prevBox = body.querySelector('#sc-prev');
+  let lookTurn = 0;
   const lookup = debounce(async () => {
+    const turn = ++lookTurn;
     const name = form.full_name.value.trim().replace(/[,()%*\\]/g, ' ').trim(), dg = form.phone.value.replace(/\D/g, '');
     const section = form.querySelector('[name=section]:checked, [name=section][type=hidden]').value;
     const ors = []; if (name.length >= 3) ors.push(`full_name.ilike.%${name}%`); if (dg.length >= 7) ors.push(`phone.ilike.%${dg.slice(-7)}%`);
     if (!ors.length) { prevBox.innerHTML = ''; return; }
     const { data } = await sb.from('members').select('id, full_name, member_code, phone').eq('section', section).or(ors.join(',')).limit(4);
+    const rcs = data?.length ? await prevReceipts(data.map(d => d.id)).catch(() => ({})) : {};
+    if (turn !== lookTurn) return;
     prevBox.innerHTML = data?.length ? `<div class="prev"><strong>Already a member? Found in your records:</strong><ul>${data.map(d => `<li>
-      <span><b>${esc(d.full_name)}</b> <span class="muted small">${memCode(d.member_code, d.id)} · ${esc(d.phone || '')}</span></span>
+      <span><b>${esc(d.full_name)}</b> <span class="muted small">${memCode(d.member_code, d.id)} · ${esc(d.phone || '')}</span>${rcs[d.id] || ''}</span>
       <button type="button" class="btn btn-ghost sm" data-renew="${d.id}">Renew this member</button></li>`).join('')}</ul></div>` : '';
     prevBox.querySelectorAll('[data-renew]').forEach(b => b.addEventListener('click', async () => {
       const [{ data: mem }, { data: s }] = await Promise.all([sb.from('members').select('*').eq('id', b.dataset.renew).single(), sb.from('member_status').select('*').eq('member_id', b.dataset.renew).maybeSingle()]);

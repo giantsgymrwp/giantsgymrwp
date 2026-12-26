@@ -262,6 +262,20 @@ function lastRcText(r) {
   if (rcAppFirst()) parts.reverse();
   return parts.filter(Boolean).join(' · ');
 }
+// "Already a member?" box (registration and scan): each match's last receipt, as on the member's card
+async function prevReceipts(ids) {
+  const out = {};
+  await Promise.all(ids.map(async id => {
+    const [{ data: m }, { data: p }] = await Promise.all([
+      sb.from('members').select('paper_receipt_no, paper_receipt_date').eq('id', id).maybeSingle(),
+      sb.from('payments').select('receipt_no, paid_at').eq('member_id', id).order('paid_at', { ascending: false }).limit(1)]);
+    const a = p?.[0], g = m?.paper_receipt_no;
+    const gym = g ? `<b>Gym No. ${esc(g)}</b>${m.paper_receipt_date ? ` · ${fmtDay(m.paper_receipt_date)}` : ''}` : '';
+    const app = a ? `${g ? 'App' : '<b>App'} No. ${esc(String(a.receipt_no))}${g ? '' : '</b>'} · ${fmtDay(a.paid_at)}` : '';
+    out[id] = `<span class="prev-rc">Last receipt: ${[gym, app].filter(Boolean).join('<br>') || 'none yet'}</span>`;
+  }));
+  return out;
+}
 function lastRcCell(r) {
   const a = MEM.lastRc?.[r.member_id], g = MEM.extra?.[r.member_id]?.paper_receipt_no;
   if (!a && !g) return '<span class="muted">—</span>';
@@ -1303,7 +1317,9 @@ async function openRegistration() {
 
   // ---- Previous member lookup (same section) ----
   const prevBox = body.querySelector('#prev-box');
+  let lookTurn = 0;
   const lookup = debounce(async () => {
+    const turn = ++lookTurn;
     const name = form.full_name.value.trim().replace(/[,()%*\\]/g, ' ').trim();
     const digits = form.phone.value.replace(/\D/g, '');
     const section = form.querySelector('[name=section]:checked, [name=section][type=hidden]').value;
@@ -1314,7 +1330,10 @@ async function openRegistration() {
     const { data } = await sb.from('members').select('id, full_name, member_code, phone, active, registration_status')
       .eq('section', section).or(ors.join(',')).limit(5);
     if (!data?.length) { prevBox.innerHTML = ''; return; }
-    const { data: st } = await sb.from('member_status').select('member_id, status, days_left, plan_name, end_date').in('member_id', data.map(d => d.id));
+    const [{ data: st }, rcs] = await Promise.all([
+      sb.from('member_status').select('member_id, status, days_left, plan_name, end_date').in('member_id', data.map(d => d.id)),
+      prevReceipts(data.map(d => d.id)).catch(() => ({}))]);
+    if (turn !== lookTurn) return;   // they typed more meanwhile
     const stMap = Object.fromEntries((st || []).map(x => [x.member_id, x]));
     const samePhone = digits.length >= 10 && data.find(d => (d.phone || '').endsWith(digits.slice(-10)));
     prevBox.innerHTML = `
@@ -1324,7 +1343,7 @@ async function openRegistration() {
           const x = stMap[d.id];
           return `<li>
             <span><b>${esc(d.full_name)}</b> <span class="muted small">${memCode(d.member_code, d.id)} · ${esc(d.phone || '')}</span><br>
-              <span class="small">${x ? `${statusPill(x.status, x.days_left)} ${x.plan_name ? `${esc(x.plan_name)}, ends ${fmtDay(x.end_date)}` : ''}` : '<span class="muted">Removed member</span>'}</span></span>
+              <span class="small">${x ? `${statusPill(x.status, x.days_left)} ${x.plan_name ? `${esc(x.plan_name)}, ends ${fmtDay(x.end_date)}` : ''}` : '<span class="muted">Removed member</span>'}</span>${rcs[d.id] || ''}</span>
             <button type="button" class="btn btn-ghost sm" data-renew="${d.id}">Renew this member</button></li>`; }).join('')}</ul>
       </div>`;
     prevBox.querySelectorAll('[data-renew]').forEach(b => b.addEventListener('click', async () => {
