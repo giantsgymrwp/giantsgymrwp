@@ -1072,7 +1072,7 @@ async function noteKey() {
   let k = null; try { k = localStorage.getItem('gg-push-key'); } catch (_) {}
   if (k) return k;
   const r = await fetch(`${window.GG_CONFIG.SUPABASE_URL}/functions/v1/gym-push?key=1`, { headers: { apikey: window.GG_CONFIG.SUPABASE_KEY } });
-  if (!r.ok) throw new Error('Notifications are not ready at the gym yet.');
+  if (!r.ok) throw new Error(`Phone notifications aren’t set up at the gym yet (code ${r.status}). Please tell reception.`);
   k = (await r.json()).key; try { localStorage.setItem('gg-push-key', k); } catch (_) {}
   return k;
 }

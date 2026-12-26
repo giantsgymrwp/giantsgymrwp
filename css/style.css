@@ -2556,5 +2556,6 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .co-f { display: flex; gap: .5rem; align-items: flex-end; margin-top: .8rem; } .co-f textarea { flex: 1; min-width: 0; } .co-last { white-space: nowrap; }
 @media (max-width: 640px) { .dt-total { position: static; } .dt-addmeal select { flex: 1; } }
 /* keep pop-up messages and the rest timer clear of the update message */
+.mb-body #toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }   /* above the member app's tabs */
 body:has(#upd-bar) #toasts { bottom: calc(86px + env(safe-area-inset-bottom)); } .mb-body:has(#upd-bar) #toasts { bottom: calc(158px + env(safe-area-inset-bottom)); }
 body:has(.mw-rest.show) #upd-bar { bottom: calc(110px + env(safe-area-inset-bottom)); } .mb-body:has(.mb-rest.show) #upd-bar { bottom: calc(176px + env(safe-area-inset-bottom)); }
