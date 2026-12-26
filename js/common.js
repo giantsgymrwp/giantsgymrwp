@@ -23,17 +23,17 @@ async function loadIdentity() {
   if (!session) return null;
   const user = session.user;
 
-  const { data: staff } = await sb.from('staff')
-    .select('id, full_name, role, active, gym_id, gyms(id, name, logo_url)')
-    .eq('id', user.id).maybeSingle();
-
-  if (staff && staff.active) return { user, staff, member: null, gym: staff.gyms };
+  // The gym is read separately: asking for it inside the staff query breaks as soon as another table links staff and gyms.
+  const gymOf = async id => (await sb.from('gyms').select('id, name, logo_url').eq('id', id).maybeSingle()).data || null;
+  const { data: staff, error } = await sb.from('staff')
+    .select('id, full_name, role, active, gym_id').eq('id', user.id).maybeSingle();
+  // a failed lookup must never open the app as a member
+  if (error) return { user, staff: null, member: null, gym: null, error };
+  if (staff && staff.active) return { user, staff, member: null, gym: await gymOf(staff.gym_id) };
 
   const { data: member } = await sb.from('members')
-    .select('id, full_name, gym_id, gyms(id, name, logo_url)')
-    .eq('user_id', user.id).maybeSingle();
-
-  if (member) return { user, staff: null, member, gym: member.gyms };
+    .select('id, full_name, gym_id').eq('user_id', user.id).maybeSingle();
+  if (member) return { user, staff: null, member, gym: await gymOf(member.gym_id) };
   return { user, staff: null, member: null, gym: null };
 }
 

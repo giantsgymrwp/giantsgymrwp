@@ -567,6 +567,8 @@ function trainingBadge() {
   } else if (me.member) {
     $('page-title').textContent = `Welcome, ${me.member.full_name.split(' ')[0]}`;
     renderMessage('Member app coming soon', 'Your workouts, diet plan and progress will appear here.');
+  } else if (me.error) {
+    renderMessage('Couldn’t open your login', 'Check your internet and reload the page.');
   } else {
     renderMessage('Account not linked', "This login isn't linked to a gym yet. Ask the gym administrator to add you as staff or as a member.");
   }
