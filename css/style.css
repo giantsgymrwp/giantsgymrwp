@@ -2559,3 +2559,4 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .mb-body #toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }   /* above the member app's tabs */
 body:has(#upd-bar) #toasts { bottom: calc(86px + env(safe-area-inset-bottom)); } .mb-body:has(#upd-bar) #toasts { bottom: calc(158px + env(safe-area-inset-bottom)); }
 body:has(.mw-rest.show) #upd-bar { bottom: calc(110px + env(safe-area-inset-bottom)); } .mb-body:has(.mb-rest.show) #upd-bar { bottom: calc(176px + env(safe-area-inset-bottom)); }
+.co-m.wait { opacity: .6; } .co-seen { font-weight: 800; }
