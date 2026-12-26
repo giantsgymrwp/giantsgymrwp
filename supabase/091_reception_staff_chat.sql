@@ -139,8 +139,11 @@ create table if not exists public.staff_reads (
   room     text not null,
   staff_id uuid not null references public.staff(id) on delete cascade,
   read_at  timestamptz not null default now(),
-  primary key (gym_id, room, staff_id)
+  primary key (staff_id, room)
 );
+-- gym_id must stay out of the key: with both in it, Supabase sees a second link between staff and gyms and refuses staff queries that ask for the gym
+alter table public.staff_reads drop constraint if exists staff_reads_pkey;
+alter table public.staff_reads add constraint staff_reads_pkey primary key (staff_id, room);
 alter table public.staff_messages enable row level security;  alter table public.staff_reads enable row level security;
 revoke all on public.staff_messages, public.staff_reads from anon, authenticated;
 grant select on public.staff_messages, public.staff_reads to authenticated;
@@ -361,7 +364,7 @@ begin
   -- only when there is something new, so that "Seen" doesn't go back and forth for ever
   if exists (select 1 from staff_messages c where c.gym_id = g and c.room = p_room and c.staff_id is distinct from me
               and c.created_at > coalesce((select read_at from staff_reads where gym_id = g and room = p_room and staff_id = me), '-infinity')) then
-    insert into staff_reads (gym_id, room, staff_id, read_at) values (g, p_room, me, now()) on conflict (gym_id, room, staff_id) do update set read_at = now();
+    insert into staff_reads (gym_id, room, staff_id, read_at) values (g, p_room, me, now()) on conflict (staff_id, room) do update set read_at = now();
   end if;
   return jsonb_build_object('name', case when p_room = 'all' then 'All staff' else o.full_name end, 'role', o.role, 'section', o.section, 'active', p_room = 'all' or coalesce(o.active, false),
     'folder', g::text || '/staff/' || p_room, 'people', case when p_room = 'all' then (select string_agg(full_name, ', ' order by full_name) from staff where gym_id = g and active) end,
