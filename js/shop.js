@@ -7,7 +7,8 @@ const SHOP_CATS = { equipment: 'Gym equipment', supplement: 'Supplements', drink
 const SHOP_MOVE = { in: ['Stock in', 'mv-in'], sale: ['Sold', 'mv-sale'], return: ['Back (cancelled)', 'mv-in'], adjust: ['Counted', 'mv-adj'] };
 const SHOP_SETUP = '<div class="hint">The shop needs <b>063_shop.sql</b> (and <b>064_shop_discount.sql</b> for discounts) run in Supabase (SQL Editor). Then reload the app.</div>';
 const shopQty = n => (+Number(n || 0).toFixed(2)).toLocaleString('en-US');
-const shopLow = i => i.low_at != null && Number(i.stock) <= Number(i.low_at);
+const shopSoonText = i => `Coming soon${i.coming_on && i.coming_on >= todayISO() ? ` · expected ${fmtDay(i.coming_on)}` : ''}`;   // 086
+const shopLow = i => !i.coming_soon && i.low_at != null && Number(i.stock) <= Number(i.low_at);
 // offer on an item (same rule as shop_offer_price in 064)
 const shopOfferOn = i => i.offer_type && Number(i.offer_value) > 0 && (!i.offer_until || i.offer_until >= todayISO());
 const shopPrice = i => !shopOfferOn(i) ? Number(i.price) : i.offer_type === 'pct'
@@ -77,7 +78,7 @@ VIEWS.shop = {
           <p class="muted">Equipment and other things the gym sells. A sale makes a receipt in Payments and takes the items out of stock.</p>
           <div class="btn-row">
             ${boss ? '<button class="btn btn-ghost" id="sh-add">＋ Add item</button>' : ''}
-            <button class="btn btn-primary" id="sh-sell" ${SHOP.items.some(i => i.active) ? '' : 'disabled'}>Sell</button>
+            <button class="btn btn-primary" id="sh-sell" ${SHOP.items.some(i => i.active && !i.coming_soon) ? '' : 'disabled'}>Sell</button>
           </div>
         </div>
         <div class="inv-tiles" id="sh-tiles"></div>
@@ -100,6 +101,7 @@ async function shopLoad() {
   if (error) { SHOP.items = []; if (SHOP.ok) toast(errText(error), 'bad'); return; }
   const mySecOnly = ME.role === 'front_desk' && ME.section;
   SHOP.items = (data || []).filter(i => !mySecOnly || !i.section || i.section === ME.section);
+  SHOP.soonOk = !data?.length || 'coming_soon' in data[0];   // 086 has been run
   SHOP.costs = {};
   if (isBossRole(ME.role)) {
     const c = await sb.from('shop_costs').select('item_id, unit_cost');
@@ -109,11 +111,11 @@ async function shopLoad() {
 
 function shopTiles() {
   const boss = isBossRole(ME.role), act = SHOP.items.filter(i => i.active);
-  const low = act.filter(shopLow), out = act.filter(i => Number(i.stock) <= 0);
+  const soon = act.filter(i => i.coming_soon).length, low = act.filter(shopLow), out = act.filter(i => !i.coming_soon && Number(i.stock) <= 0);
   const atPrice = act.reduce((t, i) => t + Number(i.stock) * Number(i.price), 0);
   const atCost = act.reduce((t, i) => t + Number(i.stock) * (SHOP.costs[i.id] || 0), 0);
   $('sh-tiles').innerHTML = `
-    <div class="inv-tile"><b>${act.length}</b><span>items for sale</span></div>
+    <div class="inv-tile"><b>${act.length - soon}</b><span>items for sale${soon ? ` · ${soon} coming soon` : ''}</span></div>
     <div class="inv-tile"><b>${money(atPrice)}</b><span>stock at selling price</span></div>
     ${boss ? `<div class="inv-tile"><b>${money(atCost)}</b><span>stock at buying cost</span></div>` : ''}
     <button type="button" class="inv-tile ${low.length ? 'warn' : ''}" data-low><b>${low.length}</b><span>running low${out.length ? ` · ${out.length} sold out` : ''}</span></button>`;
@@ -132,7 +134,7 @@ async function shopItemsTab(body) {
   const cats = Object.keys(SHOP_CATS).filter(k => SHOP.items.some(i => i.category === k));
   body.innerHTML = `
     <div class="inv-filters">
-      <div class="chips tight"><button class="chip ${!SHOP.cat ? 'on' : ''}" data-cat="">All</button><button class="chip ${SHOP.cat === 'low' ? 'on' : ''}" data-cat="low">Running low</button>${cats.map(k => `<button class="chip ${SHOP.cat === k ? 'on' : ''}" data-cat="${k}">${SHOP_CATS[k]}</button>`).join('')}${boss && SHOP.items.some(i => !i.active) ? `<button class="chip ${SHOP.cat === 'off' ? 'on' : ''}" data-cat="off">Not sold any more</button>` : ''}</div>
+      <div class="chips tight"><button class="chip ${!SHOP.cat ? 'on' : ''}" data-cat="">All</button><button class="chip ${SHOP.cat === 'low' ? 'on' : ''}" data-cat="low">Running low</button>${SHOP.items.some(i => i.active && i.coming_soon) ? `<button class="chip ${SHOP.cat === 'soon' ? 'on' : ''}" data-cat="soon">Coming soon</button>` : ''}${cats.map(k => `<button class="chip ${SHOP.cat === k ? 'on' : ''}" data-cat="${k}">${SHOP_CATS[k]}</button>`).join('')}${boss && SHOP.items.some(i => !i.active) ? `<button class="chip ${SHOP.cat === 'off' ? 'on' : ''}" data-cat="off">Not sold any more</button>` : ''}</div>
       <input type="search" id="sh-q" placeholder="Search items" value="${esc(SHOP.q)}">
     </div>
     <div class="shop-grid" id="sh-list"></div>`;
@@ -143,20 +145,20 @@ async function shopItemsTab(body) {
 function shopDrawItems() {
   const boss = isBossRole(ME.role), box = $('sh-list'); if (!box) return;
   const list = SHOP.items.filter(i => (SHOP.cat === 'off' ? !i.active : i.active)
-    && (!SHOP.cat || SHOP.cat === 'off' || (SHOP.cat === 'low' ? shopLow(i) : i.category === SHOP.cat))
+    && (!SHOP.cat || SHOP.cat === 'off' || (SHOP.cat === 'low' ? shopLow(i) : SHOP.cat === 'soon' ? i.coming_soon : i.category === SHOP.cat))
     && (!SHOP.q || i.name.toLowerCase().includes(SHOP.q)));
   box.innerHTML = list.length ? list.map(i => {
     const st = Number(i.stock), cost = SHOP.costs[i.id];
-    return `<article class="shop-card ${st <= 0 ? 'out' : shopLow(i) ? 'low' : ''} ${i.photo_path ? 'has-photo' : ''}">
+    return `<article class="shop-card ${i.coming_soon ? 'is-soon' : st <= 0 ? 'out' : shopLow(i) ? 'low' : ''} ${i.photo_path ? 'has-photo' : ''}">
       ${i.photo_path ? `<button type="button" class="shop-card-img" data-photo="${i.id}" aria-label="Picture of ${esc(i.name)}"><img src="${esc(shopPhotoUrl(i.photo_path))}" alt="" loading="lazy"></button>` : ''}
       <div class="shop-card-top"><span class="muted small">${SHOP_CATS[i.category] || ''}${i.section ? ` · <span class="sec-dot sec-${i.section}"></span> ${SECTION_LABEL[i.section]}` : ''}</span>
-        ${st <= 0 ? '<span class="pill pill-red">Sold out</span>' : shopLow(i) ? '<span class="pill pill-amber">Running low</span>' : ''}</div>
+        ${i.coming_soon ? '<span class="pill pill-yellow">Coming soon</span>' : st <= 0 ? '<span class="pill pill-red">Sold out</span>' : shopLow(i) ? '<span class="pill pill-amber">Running low</span>' : ''}</div>
       <h3>${esc(i.name)}</h3>
-      <div class="shop-card-nums"><b>${money(shopPrice(i))}${shopOfferOn(i) ? ` <s>${money(i.price)}</s>` : ''}</b><span>${shopQty(st)} ${esc(i.unit)} in stock</span></div>
+      <div class="shop-card-nums"><b>${i.coming_soon && !Number(i.price) ? 'No price yet' : money(shopPrice(i))}${shopOfferOn(i) ? ` <s>${money(i.price)}</s>` : ''}</b><span>${i.coming_soon && st <= 0 ? (i.coming_on ? `Expected ${fmtDay(i.coming_on)}` : 'Not here yet') : `${shopQty(st)} ${esc(i.unit)} in stock`}</span></div>
       ${shopOfferOn(i) ? `<span class="shop-offer">${shopOfferText(i)}</span>` : ''}
-      ${boss && cost != null ? `<p class="muted small">Cost ${money(cost)} · profit ${money(shopPrice(i) - cost)} each</p>` : ''}
+      ${boss && cost != null && !(i.coming_soon && !Number(i.price)) ? `<p class="muted small">Cost ${money(cost)} · profit ${money(shopPrice(i) - cost)} each</p>` : ''}
       <div class="btn-row">
-        ${i.active ? `<button class="btn btn-primary sm" data-sell="${i.id}" ${st <= 0 ? 'disabled' : ''}>Sell</button><button class="btn btn-ghost sm" data-in="${i.id}">＋ Stock</button>` : ''}
+        ${i.active ? `${i.coming_soon ? (boss ? `<button class="btn btn-primary sm" data-launch="${i.id}">Put on sale</button>` : '') : `<button class="btn btn-primary sm" data-sell="${i.id}" ${st <= 0 ? 'disabled' : ''}>Sell</button>`}<button class="btn btn-ghost sm" data-in="${i.id}">＋ Stock</button>` : ''}
         <button class="btn btn-ghost sm" data-hist="${i.id}">History</button>
         ${boss ? `<button class="btn btn-ghost sm" data-edit="${i.id}">Edit</button>` : ''}
         ${shopCanPhoto() ? `<button class="btn btn-ghost sm" data-photo="${i.id}">${i.photo_path ? 'Picture' : '＋ Picture'}</button>` : ''}
@@ -164,6 +166,15 @@ function shopDrawItems() {
     </article>`; }).join('') : '<p class="empty">Nothing here.</p>';
   const find = id => SHOP.items.find(x => x.id === id);
   box.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => shopSell(find(b.dataset.sell))));
+  box.querySelectorAll('[data-launch]').forEach(b => b.addEventListener('click', () => {
+    const i = find(b.dataset.launch);
+    if (!Number(i.price)) { toast('Set the selling price, then switch off “Coming soon”'); return shopForm(i); }
+    busy(b, 'Saving…', async () => {
+      const { error } = await sb.rpc('shop_item_soon', { p_item: i.id, p_soon: false });
+      if (error) return toast(errText(error), 'bad');
+      toast(Number(i.stock) > 0 ? `${i.name} is on sale now` : `${i.name} is on sale. Add its stock when it arrives.`, 'good'); route(true);
+    });
+  }));
   box.querySelectorAll('[data-in]').forEach(b => b.addEventListener('click', () => shopStockIn(find(b.dataset.in))));
   box.querySelectorAll('[data-hist]').forEach(b => b.addEventListener('click', () => shopItemHistory(find(b.dataset.hist))));
   box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => shopForm(find(b.dataset.edit))));
@@ -175,10 +186,10 @@ let SELL_TOTAL = { gross: 0, off: 0, total: 0 };
 async function shopSell(first = null) {
   if (!SHOP.items.length || currentView !== 'shop') await shopLoad();
   if (!SHOP.ok) return toast('Run 063_shop.sql in Supabase first', 'bad');
-  const avail = SHOP.items.filter(i => i.active);
+  const avail = SHOP.items.filter(i => i.active && !i.coming_soon);
   if (!avail.length) return toast(isBossRole(ME.role) ? 'Add the items you sell in Shop first' : 'No shop items yet. Ask the administrator to add them.', 'bad');
   const cart = new Map();   // id -> {qty, price}
-  if (first && Number(first.stock) > 0) cart.set(first.id, { qty: 1, price: shopPrice(first) });
+  if (first && !first.coming_soon && Number(first.stock) > 0) cart.set(first.id, { qty: 1, price: shopPrice(first) });
   let member = null, disc = { v: 0, pct: false };
   const boss = isBossRole(ME.role);
   const body = openModal({ title: 'Sell', wide: true, body: `
@@ -338,8 +349,11 @@ function shopForm(i) {
     <form id="shf-form" class="form" novalidate autocomplete="off">
       <label>Name *<input name="name" maxlength="80" required value="${esc(i?.name || '')}" placeholder="e.g. Gym gloves (M), Lifting belt, Shaker bottle"></label>
       <div class="chips tight" role="radiogroup" aria-label="Category">${Object.entries(SHOP_CATS).map(([k, l]) => `<label class="chip"><input type="radio" name="cat" value="${k}" ${(i?.category || 'equipment') === k ? 'checked' : ''}>${l}</label>`).join('')}</div>
+      ${SHOP.soonOk ? `<div class="shf-soon"><label class="switch"><input type="checkbox" name="soon" ${i?.coming_soon ? 'checked' : ''}><span class="track"></span><span><strong>Coming soon</strong><br><span class="muted small">Members see it with a “Coming soon” label. It can’t be sold until you switch this off.</span></span></label>
+        <label id="shf-soonon" ${i?.coming_soon ? '' : 'hidden'}>Expected date <span class="muted small">(optional)</span><input name="soon_on" type="date" value="${i?.coming_on || ''}"></label></div>`
+        : '<p class="hint small">To mark items as coming soon, run <b>086_shop_coming_soon.sql</b> in Supabase, then reload the app.</p>'}
       <div class="grid2">
-        <label>Selling price *<input name="price" type="number" min="0" step="1" inputmode="numeric" required value="${i ? Number(i.price) : ''}"></label>
+        <label><span id="shf-pl">Selling price *</span><input name="price" type="number" min="0" step="1" inputmode="numeric" required value="${i && !(i.coming_soon && !Number(i.price)) ? Number(i.price) : ''}"></label>
         <label>Buying cost each <span class="muted small">(only you and managers see it)</span><input name="cost" type="number" min="0" step="1" inputmode="numeric" value="${cost ?? ''}"></label>
       </div>
       <div class="grid2">
@@ -369,12 +383,16 @@ function shopForm(i) {
   const oPrev = () => { const t = { price: Number(f.price.value) || 0, offer_type: f.otype.value, offer_value: Number(f.oval.value) || 0, offer_until: f.ountil.value || null };
     $('shf-oprev').textContent = t.offer_type && t.offer_value ? (shopOfferOn(t) ? `Sells for ${money(shopPrice(t))} instead of ${money(t.price)}.` : 'This offer has ended.') : ''; };
   ['price', 'otype', 'oval', 'ountil'].forEach(n => f[n].addEventListener('input', oPrev)); oPrev();
+  const isSoon = () => !!f.elements.soon?.checked;
+  const drawSoon = () => { if ($('shf-soonon')) $('shf-soonon').hidden = !isSoon(); $('shf-pl').innerHTML = isSoon() ? 'Selling price <span class="muted small">(optional for now)</span>' : 'Selling price *'; };
+  f.elements.soon?.addEventListener('change', drawSoon); drawSoon();
   $('shf-count')?.addEventListener('click', () => shopCount(i));
   f.photo.addEventListener('change', () => { const fl = f.photo.files[0]; if (fl) $('shf-pp').innerHTML = `<img src="${URL.createObjectURL(fl)}" alt="">`; });
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!f.name.value.trim()) return toast('Give the item a name', 'bad');
-    if (f.price.value === '') return toast('Enter the selling price', 'bad');
+    if (f.price.value === '' && !isSoon()) return toast('Enter the selling price', 'bad');
+    if (i?.coming_soon && !isSoon() && !(Number(f.price.value) > 0)) return toast('Enter the selling price before you put it on sale', 'bad');
     if (f.otype.value === 'pct' && Number(f.oval.value) > 100) return toast('An offer can’t be more than 100%', 'bad');
     await busy($('shf-save'), 'Saving…', async () => {
       const p = { id: i?.id || null, name: f.name.value.trim(), category: f.cat.value, price: Number(f.price.value), cost: f.cost.value === '' ? '' : Number(f.cost.value),
@@ -383,6 +401,10 @@ function shopForm(i) {
         ...(edit ? { active: f.active.checked } : { stock: Number(f.stock.value) || 0 }) };
       const { data: newId, error } = await sb.rpc('shop_item_save', { p });
       if (error) return toast(isSetupErr(error) ? 'Run 063_shop.sql in Supabase first' : errText(error), 'bad');
+      if (f.elements.soon && (isSoon() || i?.coming_soon)) {
+        const r = await sb.rpc('shop_item_soon', { p_item: edit ? i.id : newId, p_soon: isSoon(), p_on: isSoon() ? f.soon_on.value || null : null });
+        if (r.error) toast(isSetupErr(r.error) ? 'Saved, but not as coming soon: run 086_shop_coming_soon.sql in Supabase' : errText(r.error), 'bad');
+      }
       if (f.photo.files[0]) await shopSavePhoto(edit ? i : { id: newId }, f.photo.files[0]);
       toast(edit ? 'Saved' : `${p.name} added`, 'good'); closeModal(); route(true);
     });

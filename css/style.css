@@ -2535,3 +2535,6 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .modal-wrap { grid-template-columns: minmax(0, 1fr); }
 .md-card .grid2.period-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); } .period-dates label, .period-dates input { min-width: 0; }
 @media (max-width: 480px) { .md-card .grid2.period-dates { grid-template-columns: minmax(0, 1fr); } }
+/* shop: coming soon (086) */
+.shf-soon { display: grid; gap: .8rem; } .shf-soon [hidden] { display: none; }
+.shop-card.is-soon { border-color: rgba(255, 230, 0, .45); }

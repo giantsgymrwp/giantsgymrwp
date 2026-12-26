@@ -777,3 +777,6 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 .px-more:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; border-radius: 10px; }
 .mb-brand.gear.slim { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 72px; padding: .7rem 1rem; }
 .mb-brand.gear.slim img { width: 132px; height: auto; flex: none; margin: 0; } .mb-brand.gear.slim small { text-align: right; }
+/* coming soon items (086) */
+.sh-soon { background: #ffe600; color: #0b0b0c; } .sh-st.coming { color: var(--mb-yellow); }
+html[data-theme="light"] .sh-st.coming { color: #7a6000; }

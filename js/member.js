@@ -1115,45 +1115,46 @@ const SHOP_LOOK = {   // category → colour + line icon (used when an item has 
   accessory: ['#ff9f43', '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>'],
   other: ['#9a9aa2', '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
 };
-const SHOP_ST = { in: ['Available', 'ok'], few: ['Only a few left', 'few'], out: ['Sold out', 'out'] };
+const SHOP_ST = { in: ['Available', 'ok'], few: ['Only a few left', 'few'], out: ['Sold out', 'out'], soon: ['Coming soon', 'coming'] };
 const rs = n => `Rs ${Number(n).toLocaleString('en-PK')}`;
 const shopOff = i => Number(i.now) < Number(i.price);
 const shopOffTxt = i => i.offer_type === 'pct' ? `${+Number(i.offer_value)}% off` : `${rs(i.offer_value)} off`;
-// offers first, then in stock, sold out last
-const shopSort = items => [...items].sort((x, y) => (shopOff(y) - shopOff(x)) || ((x.state === 'out') - (y.state === 'out')) || x.name.localeCompare(y.name));
+// offers first, then in stock, coming soon, sold out last
+const shopRank = i => i.state === 'out' ? 2 : i.state === 'soon' ? 1 : 0;
+const shopSort = items => [...items].sort((x, y) => (shopOff(y) - shopOff(x)) || (shopRank(x) - shopRank(y)) || x.name.localeCompare(y.name));
 function shopCardHTML(i, k) {
   const [col, ic] = SHOP_LOOK[i.category] || SHOP_LOOK.other, [sl, sc] = SHOP_ST[i.state] || SHOP_ST.in, off = shopOff(i);
   return `<li class="sh-card ${i.state === 'out' ? 'is-out' : ''}" style="--sh:${col}">
     <button type="button" class="sh-hit" data-shk="${k}" aria-expanded="false">
       <span class="sh-art ${i.photo ? 'has-photo' : ''}" aria-hidden="true">${i.photo ? `<img src="${esc(sb.storage.from('shop-photos').getPublicUrl(i.photo).data?.publicUrl || '')}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg><img class="sh-wm" src="assets/gear-head-line.svg" alt="">`}
-        ${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}${i.state === 'out' ? '<em class="sh-soldout">Sold out</em>' : ''}</span>
+        ${off ? `<em class="sh-rib">${shopOffTxt(i)}</em>` : ''}${i.state === 'out' ? '<em class="sh-soldout">Sold out</em>' : i.state === 'soon' ? '<em class="sh-rib sh-soon">Coming soon</em>' : ''}</span>
       <span class="sh-txt"><b class="sh-name">${esc(i.name)}</b>${i.note ? `<small class="sh-note">${esc(i.note)}</small>` : ''}
-        <span class="sh-price"><b>${rs(i.now)}</b>${off ? `<s>${rs(i.price)}</s>` : ''}</span>
-        <span class="sh-st ${sc}"><i></i>${sl}</span></span>
+        <span class="sh-price">${i.state === 'soon' && !Number(i.now) ? '' : `<b>${rs(i.now)}</b>`}${off ? `<s>${rs(i.price)}</s>` : ''}</span>
+        <span class="sh-st ${sc}"><i></i>${i.state === 'soon' ? (i.soon_on ? `Expected ${dayFmt(i.soon_on)}` : 'Not on sale yet') : sl}</span></span>
     </button>
     <div class="sh-more" hidden>
       ${i.note ? `<p>${esc(i.note)}</p>` : ''}
       ${off && i.offer_until ? `<p class="sh-until">Offer ends ${dayFmt(i.offer_until)}</p>` : ''}
-      <p class="muted small">Pay and collect at reception${i.unit && i.unit !== 'pcs' ? ` · sold per ${esc(i.unit)}` : ''}.</p>
+      <p class="muted small">${i.state === 'soon' ? 'On its way. You’ll be able to buy it at reception' : 'Pay and collect at reception'}${i.unit && i.unit !== 'pcs' ? ` · sold per ${esc(i.unit)}` : ''}.</p>
       ${shopAskLink(i)}
     </div></li>`;
 }
 function shopAskLink(i) {
   const ph = String(MB.data?.gym?.phone || '').replace(/\D/g, ''); if (ph.length < 10) return '';
   const intl = ph.startsWith('0') ? '92' + ph.slice(1) : ph;
-  const msg = `Assalam-o-Alaikum, is the ${i.name} (${rs(i.now)}) available? ${MB.data?.member?.name || ''} ${MB.data?.member?.code ? '· ' + MB.data.member.code : ''}`.trim();
+  const msg = `Assalam-o-Alaikum, ${i.state === 'soon' ? `when will the ${i.name} be available?` : `is the ${i.name} (${rs(i.now)}) available?`} ${MB.data?.member?.name || ''} ${MB.data?.member?.code ? '· ' + MB.data.member.code : ''}`.trim();
   return `<a class="sh-ask" href="https://wa.me/${intl}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg>Ask the gym on WhatsApp</a>`;
 }
 function shopListHTML(items) {
   if (!items) return '<p class="muted small">The shop isn’t open in the app yet.</p>';
   if (!items.length) return '<div class="sh-empty"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><p><b>Nothing for sale right now.</b></p><p class="muted small">New stock is announced here. Ask at reception.</p></div>';
-  const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, inN = list.filter(i => i.state !== 'out').length;
+  const list = shopSort(items), cats = [...new Set(list.map(i => i.category))], offers = list.filter(shopOff).length, soonN = list.filter(i => i.state === 'soon').length, inN = list.filter(i => i.state !== 'out').length - soonN;
   MB.shopList = list;
   return `<div class="gg-hero">
       <div class="gg-hero-t"><img src="assets/gear-words.svg" alt="" width="716" height="330"><p>See it, try it and pay at reception.</p></div>
       <img class="gg-hero-man" src="assets/gear-bust.svg" alt="" width="585" height="424">
-      <div class="gg-hero-bar"><b>${inN} item${inN === 1 ? '' : 's'} in stock</b>${offers ? `<b class="gg-sale">${offers} offer${offers === 1 ? '' : 's'} on now</b>` : ''}</div></div>
+      <div class="gg-hero-bar">${inN || !soonN ? `<b>${inN} ${soonN ? '' : `item${inN === 1 ? '' : 's'} `}in stock</b>` : ''}${soonN ? `<b>${soonN} coming soon</b>` : ''}${offers ? `<b class="gg-sale">${offers} offer${offers === 1 ? '' : 's'} on now</b>` : ''}</div></div>
     ${cats.length > 1 ? `<div class="sh-chips" role="tablist" aria-label="Categories"><button type="button" role="tab" aria-selected="true" data-shc="">All</button>${cats.map(c => `<button type="button" role="tab" aria-selected="false" data-shc="${c}">${SHOP_CAT[c] || 'Other'}</button>`).join('')}</div>` : ''}
     <ul class="sh-grid">${list.map((i, k) => shopCardHTML(i, k).replace('<li class="sh-card', `<li data-cat="${i.category}" class="sh-card`)).join('')}</ul>
     <p class="muted small sh-foot">Prices and stock can change. Reception has the final word.</p>`;
