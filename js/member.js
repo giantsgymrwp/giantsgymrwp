@@ -163,7 +163,7 @@ async function load() {
     root().innerHTML = `<section class="mb-login"><p class="mb-alert">Couldn't load your details: ${esc(errText(error))}</p><button class="btn btn-primary" onclick="load()">Try again</button></section>`;
     return;
   }
-  MB.data = data; FD.diet = undefined;   // look again: Giants Plus or the plan may have changed
+  MB.data = data; MB.weeks = undefined; FD.diet = undefined;   // look again: Giants Plus or the plan may have changed
   ME.gym = { name: data.gym?.name };
   const want = (location.hash || '').slice(1);
   if (isPlace(want)) { if (PAGES[want]) { MB.tab = 'more'; MB.page = want; MB.from = 'home'; } else MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
@@ -265,24 +265,29 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
 
 // The membership pass: front = days left with one tick per day of the plan; tap to flip to the member QR
+// The membership card: black, with the Giant, the days left and a block for each day of the plan.
+// Tapping it (or My QR) turns it over to the QR code; the buttons sit right under it.
 function passHTML(D) {
   const M = D.membership, m = D.member, left = Number(M.days_left ?? 0), total = Number(M.total_days || 0);
   const tone = !M.plan ? 'none' : M.status === 'expired' ? 'bad' : M.status === 'expiring_soon' ? 'warn' : 'good';
-  const statusText = { active: 'Active', expiring_soon: 'Ending soon', expired: 'Ended', no_plan: 'No plan yet', pending: 'Awaiting approval' }[M.status] || M.status;
+  const chip = { expiring_soon: 'Ending soon', expired: 'Ended', no_plan: 'No plan', pending: 'Awaiting approval' }[M.status];
   const n = total ? Math.min(total, 31) : 0, per = n ? total / n : 1;
   const usedTicks = total ? Math.round(Math.min(total, Math.max(0, total - Math.max(0, left))) / per) : 0;
-  const big = !M.plan ? '0' : String(Math.abs(left));
-  const label = !M.plan ? 'No plan yet' : left < 0 ? `day${Math.abs(left) === 1 ? '' : 's'} since it ended` : left === 0 ? 'Last day today' : `day${left === 1 ? '' : 's'} left`;
+  const days = Math.abs(left), label = left < 0 ? `day${days === 1 ? '' : 's'} since it ended` : left === 0 ? 'Last day today' : `day${left === 1 ? '' : 's'} left`;
+  const name = String(m.name || '').trim(), word = Math.max(...name.split(/\s+/).map(w => w.length), 0), size = word > 11 || name.length > 22 ? 'xs' : word > 8 || name.length > 16 ? 's' : '';
+  const since = m.joined ? new Date(m.joined + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
   const qr = window.GymQR ? GymQR.svg(`GIANTSGYM:${m.code || m.phone || ''}`, 'M') : '';
+  const waiting = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new'), hot = tone !== 'good' && !waiting && M.status !== 'pending';
+  const month = Number(D.visits?.month || 0), wk = MB.weeks || 0;
   return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}">
     <div class="pass-card">
       <div class="pass-face pass-front">
-        <div class="pass-top"><img src="assets/giants-gym-logo.jpg" alt=""><span class="pass-status">${statusText}</span></div>
-        <div class="pass-big"><b data-count="${M.plan ? Math.abs(left) : 0}">${big}</b><span>${label}</span></div>
+        <img class="pass-fig" src="assets/gear-bust.svg" alt="">
+        <div class="pass-chips">${D.plus?.on && !plusBlocked(D) ? '<span class="pass-plus">PLUS+</span>' : '<img src="assets/giants-gym-logo.jpg" alt="">'}${chip ? `<span class="pass-status">${chip}</span>` : ''}</div>
+        <div class="pass-name ${size}">${esc(name)}</div>
+        <p class="pass-sub"><span>${[m.code, M.plan || SECTION_LABEL[m.section]].filter(Boolean).map(esc).join(', ')}</span>${since ? `<span>Member since ${since}</span>` : ''}</p>
+        <div class="pass-big">${M.plan ? `<b data-count="${days}">${days}</b><span>${label}<small>${left < 0 ? 'Ended' : 'Ends'} ${dayFmt(M.end)}</small></span>` : '<span>No plan yet<small>Choose one below or ask at reception</small></span>'}</div>
         ${n ? `<div class="pass-ticks" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < usedTicks ? 'used' : ''}" style="--i:${i}"></i>`).join('')}</div>` : ''}
-        <div class="pass-foot"><span><b>${esc(M.plan || 'Choose a plan')}</b>${M.plan ? `<small>${left < 0 ? 'Ended' : 'Ends'} ${dayFmt(M.end)}</small>` : '<small>Ask at reception or renew below</small>'}</span>
-          <span class="pass-who"><b>${esc(m.name)}</b><small>${esc(m.code || '')} · ${esc(SECTION_LABEL[m.section] || '')}</small></span></div>
-        <span class="pass-hint" aria-hidden="true">Tap for your QR</span>
       </div>
       <div class="pass-face pass-back">
         <div class="pass-qr">${qr}</div>
@@ -290,7 +295,31 @@ function passHTML(D) {
       </div>
     </div>
   </section>
-  ${(D.payments || []).length ? '<button type="button" class="mb-pass-link" data-page="receipts">See my receipts <span aria-hidden="true">›</span></button>' : ''}`;
+  <div class="pass-acts">
+    <button type="button" id="pass-qr-btn">${ic('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>')}My QR</button>
+    <button type="button" id="mb-renew" class="${hot ? 'hot' : ''}">${ic('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>')}${M.plan ? 'Renew' : 'Get a plan'}</button>
+    <button type="button" data-page="receipts">${ic(MORE_IC.receipts)}Receipts</button>
+    <button type="button" id="pass-invite">${ic('<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>')}Invite</button>
+  </div>
+  ${Number(M.owed) > 0 ? `<p class="pass-line due">${ic(MORE_IC.receipts)}<span><b>${money(M.owed)} due</b>${M.due_date ? ` by ${dayFmt(M.due_date)}` : ''}</span></p>` : ''}
+  <p class="pass-line" id="pass-streak" ${month || wk > 1 ? '' : 'hidden'}>${ic(FIRE)}<span>${passStreak(month, wk)}</span></p>`;
+}
+const FIRE = '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z"/>';
+const passStreak = (month, wk) => [month ? `${month} visit${month === 1 ? '' : 's'} this month` : '', wk > 1 ? `${wk} weeks in a row` : ''].filter(Boolean).join(', ');
+// weeks in a row with a visit (088); without it the line shows this month's visits only
+async function loadStreak(D) {
+  if (MB.weeks !== undefined) return;
+  MB.weeks = 0;
+  const { data, error } = await sb.rpc('member_visit_weeks').then(r => r, e => ({ error: e }));
+  if (error || !Number(data)) return;
+  MB.weeks = Number(data);
+  const el = $('pass-streak'); if (!el) return;
+  const t = passStreak(Number(D.visits?.month || 0), MB.weeks); el.hidden = !t; el.querySelector('span').textContent = t;
+}
+async function inviteFriend(D) {
+  const url = new URL('gym.html', location.href).href.split('#')[0], text = `I train at ${D.gym?.name || 'Giants Gym'}. Come and train with me! Timings and location:`;
+  if (navigator.share) { try { await navigator.share({ title: D.gym?.name || 'Giants Gym', text, url }); } catch (_) {} return; }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank', 'noopener');
 }
 function weekHTML(D) {
   const today = D.member.today || isoLocal(Date.now());
@@ -313,15 +342,13 @@ const ACT_IC = {
   food: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>',
 };
 // four shortcuts in one row; Renew is left out while the big Renew button is showing
-function actionsHTML(D, bigRenew) {
-  const waitingRenew = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new');
+// Renew and Receipts are under the membership card
+function actionsHTML(D) {
   const acts = [
-    !waitingRenew && !bigRenew && ['renew', 'Renew'],
     D.plus?.videos !== false && !(plusBlocked(D) && D.plus.videos) && ['videos', 'Exercise videos'],
     D.plus?.nutrition !== false && !(plusBlocked(D) && D.plus.nutrition) && ['food', 'Food diary'],
     D.plus?.consult && !plusBlocked(D) && ['clinic', 'Ask the clinic'],
     ['weight', 'Log weight'],
-    ['receipts', 'Receipts'],
   ].filter(Boolean).slice(0, 4);
   return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark('icon') : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
 }
@@ -375,23 +402,20 @@ function plusPromoHTML(D) {
 }
 
 function homeHTML(D) {
-  const M = D.membership, m = D.member, left = M.days_left;
+  const m = D.member;
   const waitingRenew = (D.requests || []).find(r => r.kind === 'renewal' && r.status === 'new');
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
-  const needRenew = !waitingRenew && (M.status === 'expired' || M.status === 'expiring_soon' || !M.plan);
   return `
     <div data-install-slot="banner"></div>
     <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${openNow(D)}</div>
     ${passHTML(D)}
-    ${Number(M.owed) > 0 ? `<p class="mb-due">Fee due <b>${money(M.owed)}</b>${M.due_date ? `, by ${dayFmt(M.due_date)}` : ''}</p>` : ''}
-    ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>`
-      : needRenew ? `<div class="mb-renewbox ${M.status === 'expired' ? 'bad' : ''}"><p>${M.status === 'expired' ? 'Your membership has ended. Renew to keep training.' : !M.plan ? 'You don’t have a plan yet.' : `Your membership ends ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}.`}</p><button class="btn btn-primary" id="mb-renew">${M.plan ? 'Renew' : 'Choose a plan'}</button></div>` : ''}
+    ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
     ${brandsHTML(D)}
     ${lastReply ? (lastReply.kind === 'consult'
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
       : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
     ${todayHTML(D)}
-    ${actionsHTML(D, needRenew)}
+    ${actionsHTML(D)}
     ${weekHTML(D)}
     ${noteAskHTML()}`;
 }
@@ -403,7 +427,7 @@ function wireHome(D) {
   const pass = $('mb-pass');
   if (pass) {
     const flip = () => { MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
-    pass.addEventListener('click', flip);
+    pass.addEventListener('click', flip); $('pass-qr-btn')?.addEventListener('click', flip);
     pass.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     // the one entrance moment: count the days up and fill the ticks, first time per visit only
     if (!MB.passAnim) {
@@ -419,13 +443,14 @@ function wireHome(D) {
   }
   root().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.act;
-    if (k === 'renew') return renewSheet(D);
     if (k === 'clinic') return consultSheet(D);
     if (k === 'workout') MB.sub = 'plan';
     if (k === 'videos') MB.sub = 'videos';
     go({ workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k], k === 'weight' ? 'mb-weight' : null);
   }));
-  $('mb-renew')?.addEventListener('click', () => renewSheet(D));
+  $('mb-renew')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new') ? toast('Your renewal request is already sent. Reception will confirm it.') : renewSheet(D));
+  $('pass-invite')?.addEventListener('click', () => inviteFriend(D));
+  loadStreak(D).catch(() => {});
   $('mb-pt')?.addEventListener('click', () => ptSheet());
   root().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 }
