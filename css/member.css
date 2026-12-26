@@ -272,6 +272,7 @@
 .cl-sheet .modal-head { background: var(--cl-char); border-bottom: 0; }
 .cl-sheet .modal-head h2 { font-family: var(--cl-font); text-transform: none; letter-spacing: 0; font-weight: 700; color: var(--cl-soft); font-size: .95rem; }
 .cl-sheet .modal-body { background: var(--cl-char); }
+.cl-sheet .btn-ghost { color: var(--cl-ink) !important; background: transparent; border-color: var(--cl-line); }
 .cl-hero { text-align: center; margin: -.4rem 0 1.1rem; }
 .cl-logo { display: block; width: min(250px, 72%); height: auto; margin: 0 auto; }
 .cl-line { display: block; width: min(260px, 76%); height: 18px; margin: .1rem auto .6rem; color: var(--cl-lime); opacity: .9; }
@@ -293,7 +294,7 @@
 .cl-btn { background: var(--cl-lime) !important; color: #191a1b !important; border-color: var(--cl-lime) !important; font-family: var(--cl-font); font-weight: 700; }
 .cl-btn:hover { filter: brightness(1.05); }
 .cl-foot { display: flex; align-items: center; justify-content: center; gap: .4rem; margin: 1rem 0 0; color: var(--cl-soft); font-size: .76rem; }
-.cl-mark { width: 1.1em; height: 1.1em; color: var(--cl-lime); flex: none; }
+.cl-mark { width: 1.7em; height: 1.7em; color: var(--cl-lime); flex: none; }
 /* the clinic card on More, the clinic's reply on Home */
 .mb-body .cl-card { background: var(--cl-char); border: 1px solid var(--cl-line); border-top: 3px solid var(--cl-lime); text-align: center; font-family: var(--cl-font); }
 .mb-body .cl-card .cl-sub { margin-bottom: .9rem; }
@@ -303,7 +304,7 @@
 .cl-reply p { color: var(--cl-ink); }
 /* the clinic tile among the quick actions */
 .mb-acts .cl-act .mb-act-ic { background: var(--cl-char); border: 1.5px solid var(--cl-lime); color: var(--cl-lime); }
-.mb-acts .cl-act .mb-act-ic .cl-mark { width: 22px; height: 22px; }
+.mb-acts .cl-act .mb-act-ic .cl-mark { width: 27px; height: 27px; }
 @media (max-width: 360px) { .cl-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .cl-topic > span { transition: none; } }
 
@@ -740,7 +741,8 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 @media (prefers-reduced-motion: reduce) { .mb-now.next { animation: none; } }
 .mb-body .mm-group h2, .mb-body .wl-in h2 { text-transform: none; letter-spacing: 0; }
 .mb-acts .cl-act .mb-act-ic .cl-mark { color: var(--cl-lime); }
-.mm-ic .cl-mark { width: 23px; height: 23px; color: var(--mb-accent); }
+.mm-ic.clinic { width: 28px; height: 28px; margin: -2px; border-radius: 7px; background: var(--cl-char); box-shadow: inset 0 0 0 1px rgba(222, 233, 51, .35); }
+.mm-ic .cl-mark { width: 21px; height: 21px; color: var(--cl-lime); }
 .mb-now .mb-howto-row, .mb-now > .mb-howto { margin-top: .6rem; }
 .mb-week li i { max-width: 100%; aspect-ratio: 1; height: auto; } .mb-week ol { min-width: 0; } .mb-week li { min-width: 0; }
 @media (max-width: 350px) { .mb-brand { padding: .9rem .75rem; } .mb-brand .px-word b { font-size: 1.35rem; } .mb-brand .px-word small { font-size: .8rem; } }

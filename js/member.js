@@ -433,10 +433,11 @@ function wireHome(D) {
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
 const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'] };
 // line icons for the benefits (the emoji above stay for plain-text places)
+const CLINIC_D = '<g transform="translate(.4 .9) scale(.0905)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="23" d="M72 42C122 12 246 -18 243 84C240 160 150 217 96 205C54 195 52 138 122 135"/><path stroke-width="15" d="M72 42C50 32 22 38 12 54M72 42C66 64 46 80 20 78"/><path stroke-width="13" d="M116 50L78 236"/><circle cx="130" cy="134" r="12" fill="currentColor" stroke-width="8"/></g>';
 const PLUS_IC = {
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
-  consult: '<path d="M7 4v5a5 5 0 0 0 10 0V4"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14"/><circle cx="21" cy="12" r="1.6"/>',
+  consult: CLINIC_D,
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
   lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
 };
@@ -545,8 +546,8 @@ function clinicLogoWatch() {
   const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.replace('wait', 'play'); io.unobserve(en.target); } }), { threshold: .5 });
   els.forEach(e => io.observe(e));
 }
-// the stethoscope line from the clinic logo: a tube that ends in a chest-piece dot
-const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v5a5 5 0 0 0 10 0V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14v2.5a4.5 4.5 0 0 0 9 0V14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="3.5" r="1.3" fill="currentColor"/><circle cx="17" cy="3.5" r="1.3" fill="currentColor"/></svg>`;
+// the clinic's logo made simple, like the Giants Gear head: the stethoscope "D" of "Dr" with its needle
+const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true">${CLINIC_D}</svg>`;
 function consultSheet(D) {
   if (plusLocked(D, 'consult')) return plusSheet(D);
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
