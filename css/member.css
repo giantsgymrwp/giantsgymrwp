@@ -783,7 +783,7 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 .px-ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .25rem; color: var(--mb-mid); font-size: .92rem; } .px-ph { font-size: 1.05rem; margin: .5rem 0 .2rem; }
 .co-ask { margin: 0 0 1rem; display: flex; align-items: center; justify-content: center; gap: .5rem; } .co-ask svg { width: 20px; height: 20px; }
 .my-link { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; color: var(--mb-chalk); font: inherit; cursor: pointer; } .my-link > span:first-child { display: grid; } .my-link small { color: var(--mb-soft); }
-.mb-body .co-box { max-height: none; margin-bottom: .8rem; } .mb-body .co-m { background: var(--mb-plate); border: 0; } .mb-body .co-m.me { background: var(--mb-yellow); color: #111; } .mb-body .co-m.me small, .mb-body .co-m.me em { color: rgba(0, 0, 0, .68); }
+.mb-page:has(#mb-chat) { animation: none; }   /* the chat covers the whole screen, bars included */
 .my-head .nu-kbar { height: 8px; border-radius: 99px; background: rgb(var(--mb-fg) / .12); overflow: hidden; margin: 0; } .my-head .nu-kbar i { display: block; height: 100%; border-radius: inherit; background: var(--mb-yellow); transition: width .35s; }
 /* diet plan in Urdu */
 @font-face { font-family: 'GG Urdu'; font-weight: 400; font-display: swap; src: url('../assets/fonts/nastaliq-400.woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }

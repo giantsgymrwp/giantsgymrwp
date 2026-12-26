@@ -718,40 +718,28 @@ function planPlusHTML(D, kind) {
     <div class="px-buy">${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}${plusWaiting(D) ? '<p class="px-wait">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}</div></section>`;
 }
 const wireCoach = r => r.querySelectorAll('[data-coach]').forEach(b => b.addEventListener('click', () => { MB.topic = b.dataset.coach; openPage('chat'); }));
-const CHAT_T = { workout: 'Workout plan', diet: 'Diet plan' };
-const chatBubble = x => `<div class="co-m ${x.me ? 'me' : ''} ${x.wait ? 'wait' : ''}">${CHAT_T[x.topic] ? `<em>${CHAT_T[x.topic]}</em>` : ''}<p dir="auto">${esc(x.body)}</p><small>${x.wait ? 'Sending…' : `${x.me ? '' : esc(first(x.by || 'Trainer')) + ', '}${noteAgo(x.at)}${x.me && x.read !== undefined ? `, ${x.read ? '<b class="co-seen">Seen</b>' : 'sent'}` : ''}`}</small></div>`;
-let CHAT = [];
-function paintChat(extra, jump) {
-  const el = $('mb-chat-list'); if (!el) return;
-  const low = innerHeight + scrollY > document.documentElement.scrollHeight - 160;
-  el.innerHTML = [...CHAT, ...(extra ? [extra] : [])].map(chatBubble).join('') || '<p class="muted small">No messages yet. Ask about an exercise, a meal swap or how your plan is going.</p>';
-  if ((low || jump) && CHAT.length > 3) scrollTo(0, document.documentElement.scrollHeight);
-}
+let CHAT = null;
 async function fillChat(quiet) {
   const box = $('mb-chat'); if (!box) return;
+  if (CHAT && !CHAT.live) CHAT = null;
   const { data: c, error } = await sb.rpc('member_chat').then(r => r, e => ({ error: e }));
   if (!box.isConnected) return;
   if (error) { if (!quiet) box.innerHTML = `<section class="mb-card"><p class="muted" style="margin:0">${/member_chat|schema cache/i.test(error.message) ? 'Messages aren’t switched on yet.' : esc(errText(error))}</p></section>`; return; }
   if (!c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
   const lastIn = c.items.filter(x => !x.me).at(-1);
   if (lastIn && new Date(lastIn.at) > chatSeen()) { MB.chatSeen = +new Date(lastIn.at) + 5000; try { localStorage.setItem('gg-m-chatseen', MB.chatSeen); } catch (_) {} noteBadge(); }
-  const more = c.items.length > CHAT.length, frame = !$('mb-cf2');
-  CHAT = c.items;
-  if (frame) {      // drawn once; after that only the bubbles change, so a half-typed message is never lost
-    box.innerHTML = `<p class="muted small" style="margin:-.4rem 0 .9rem">${c.trainer ? `With ${esc(c.trainer)}, your trainer` : 'With the gym’s trainers'}. For chest pain, fainting or an emergency, don’t wait for a reply: get medical help.</p>
-      <div class="co-box" id="mb-chat-list" aria-live="polite"></div>
-      <form id="mb-cf2" class="co-f" novalidate><textarea id="mb-cmsg" name="b" rows="2" maxlength="1000" dir="auto" placeholder="${MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Write a message'}" aria-label="Message"></textarea><button class="btn btn-primary" id="mb-csend">Send</button></form>`;
-    $('mb-cf2').addEventListener('submit', async e => { e.preventDefault(); const i = $('mb-cmsg'), go = $('mb-csend'), t = i.value.trim(); if (!t || go.disabled) return;
-      const topic = MB.topic || 'general'; go.disabled = true; i.value = ''; paintChat({ me: true, topic, body: t, wait: true }, true);
-      const { error: e2 } = await sb.rpc('member_chat_send', { p_body: t, p_topic: topic }).then(r => r, x => ({ error: x }));
-      go.disabled = false; if (e2) { paintChat(null, true); i.value = i.value ? `${t}\n${i.value}` : t; return toast(errText(e2), 'bad'); }
-      await fillChat(true); });
-  }
-  if (!$('mb-csend').disabled) paintChat(null, frame || (more && c.items.at(-1)?.me));
+  if (CHAT) return CHAT.set(c.items);
+  CHAT = chatMount(box, { full: true, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', onBack: () => $('mb-back')?.click(),
+    avatar: c.trainer ? `<span class="ch-av">${esc(c.trainer.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>` : '<img class="ch-av" src="assets/giants-gym-logo.jpg" alt="">',
+    intro: 'For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.', empty: 'Ask about an exercise, a meal swap or how your plan is going.',
+    placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
+    showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general',
+    send: async (t, topic) => { const r = await sb.rpc('member_chat_send', { p_body: t, p_topic: topic }); if (!r.error) await fillChat(true); return r; } });
+  CHAT.set(c.items, true);
 }
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
 let LIVE = null;
-function liveStop() { CHAT = []; if (LIVE) { try { sb.removeChannel(LIVE); } catch (_) {} LIVE = null; } }
+function liveStop() { CHAT = null; if (LIVE) { try { sb.removeChannel(LIVE); } catch (_) {} LIVE = null; } }
 function goLive(D) {
   if (SELF || LIVE || !D.member?.id) return;
   let t; const chat = () => { clearTimeout(t); t = setTimeout(() => { if (MB.page === 'chat' && !document.hidden) fillChat(true); else noteLook(); }, 150); };

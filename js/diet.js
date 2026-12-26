@@ -357,10 +357,11 @@ VIEWS.messages = {
   title: 'Messages',
   async render(el) {
     if (!nuCanSee()) { el.innerHTML = '<p class="muted">Only the administrator, managers and trainers can see messages.</p>'; return; }
-    el.innerHTML = `<div class="wk-filters"><input type="search" id="co-q" placeholder="Search member" value="${esc(CO.q)}" aria-label="Search messages"><button class="btn btn-primary" id="co-new">+ New message</button></div>
-      <div class="chips tight dt-chips" role="group" aria-label="Show"><button class="chip" data-cow="">All</button><button class="chip" data-cow="1">Waiting for a reply</button></div>
-      <div id="co-list"><div class="charging"><span></span></div></div>
-      <p class="muted small">Members with Giants Plus can ask about their workout or diet plan. Their trainer answers here, and the member reads it in the app.</p>`;
+    el.innerHTML = `<div class="cl-wrap"><div class="cl-side"><div class="cl-head"><input type="search" id="co-q" placeholder="Search" value="${esc(CO.q)}" aria-label="Search messages"><button class="cl-new" id="co-new" aria-label="New message" title="New message">${chIc('plus')}</button></div>
+        <div class="chips tight" role="group" aria-label="Show"><button class="chip" data-cow="">All</button><button class="chip" data-cow="1">Waiting for a reply</button></div>
+        <div id="co-list"><div class="charging"><span></span></div></div></div>
+      <div class="cl-pane" id="co-pane"><div class="cl-none"><strong>Choose a chat</strong><span>Members with Giants Plus can ask about their workout or diet plan. Their trainer answers here.</span></div></div></div>`;
+    CO.open = null;
     $('co-q').addEventListener('input', e => { CO.q = e.target.value; coachDraw(); });
     el.querySelectorAll('[data-cow]').forEach(b => b.addEventListener('click', () => { CO.wait = !!b.dataset.cow; coachDraw(); }));
     $('co-new').addEventListener('click', () => memberSearch('Message to…', m => openCoach(m)));
@@ -377,42 +378,41 @@ function coachDraw() {
   const q = CO.q.trim().toLowerCase(), n = CO.list.filter(t => !t.me).length;
   document.querySelectorAll('[data-cow]').forEach(b => { b.classList.toggle('on', !!b.dataset.cow === CO.wait); if (b.dataset.cow) b.innerHTML = `Waiting for a reply <b>${n}</b>`; });
   const L = CO.list.filter(t => (!CO.wait || !t.me) && (!q || `${t.name} ${t.code || ''}`.toLowerCase().includes(q)));
-  box.innerHTML = L.length ? `<div class="wk-list">${L.map(t => `<button class="wk-card" data-co="${t.member_id}"><span class="wk-av sec-${t.section || 'gents'}">${esc(initials(t.name))}</span><span class="wk-main"><strong>${esc(t.name)}</strong><span class="small co-last ${t.new ? '' : 'muted'}">${t.me ? 'Gym: ' : ''}${esc(t.last)}</span><span class="muted small">${t.trainer ? `Trainer: ${esc(t.trainer)} · ` : ''}${notifAgo(t.at)}</span></span>${t.new ? `<span class="pill pill-yellow">${t.new} new</span>` : ''}</button>`).join('')}</div>`
-    : `<p class="empty">${!CO.list.length ? 'No messages yet. Tap “New message” to write to a member.' : CO.wait && !q ? 'Every message has been answered.' : 'No member matches.'}</p>`;
+  box.innerHTML = L.length ? `<div class="cl-list">${L.map(t => `<button class="cl-row ${CO.open?.id === t.member_id ? 'on' : ''}" data-co="${t.member_id}"><span class="wk-av sec-${t.section || 'gents'}">${esc(initials(t.name))}</span>
+      <span class="cl-main"><span class="cl-a"><strong>${esc(t.name)}</strong><time class="${t.new ? 'new' : ''}">${chWhen(t.at)}</time></span><span class="cl-b"><span class="cl-last" dir="auto">${t.me ? 'You: ' : ''}${esc(t.last)}</span>${t.new ? `<b class="cl-n" aria-label="${t.new} new">${t.new}</b>` : ''}</span>${t.trainer && ME.role !== 'trainer' ? `<small class="muted">Trainer: ${esc(t.trainer)}</small>` : ''}</span></button>`).join('')}</div>`
+    : `<p class="empty">${!CO.list.length ? 'No messages yet. Tap + to write to a member.' : CO.wait && !q ? 'Every message has been answered.' : 'No member matches.'}</p>`;
   box.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', () => openCoach({ id: b.dataset.co, full_name: CO.list.find(t => t.member_id === b.dataset.co).name })));
 }
 // new messages appear by themselves while the app is open
 setInterval(() => { if (document.hidden || typeof ME === 'undefined' || !ME?.role || !nuCanSee()) return; $('co-list') ? coachLoad() : dtBadge().catch(() => {}); }, 60000);
-const CO_TOPIC = { workout: 'Workout plan', diet: 'Diet plan' };
-const coBubble = x => `<div class="co-m ${x.me ? 'me' : ''} ${x.wait ? 'wait' : ''}">${CO_TOPIC[x.topic] ? `<em>${CO_TOPIC[x.topic]}</em>` : ''}<p dir="auto">${esc(x.body)}</p><small>${x.wait ? 'Sending…' : `${x.me ? esc(x.by || 'Staff') + ' · ' : ''}${notifAgo(x.at)}${x.me ? ` · ${x.read ? '<b class="co-seen">Seen</b>' : 'Sent'}` : ''}`}</small></div>`;
+// on a computer the chat opens beside the list; on a phone, or from a member's card, it fills the screen
 async function openCoach(m) {
-  const title = `Messages · ${esc(m.full_name)}`, wait = '<div class="charging"><span></span></div>';
-  const body = $('modal') ? setModal(title, wait) : openModal({ title, body: wait, onClose: () => { CO.open = null; $('co-list') ? coachLoad() : dtBadge().catch(() => {}); } });
-  let items = [];
-  // only the bubbles are redrawn, so a half-typed reply is never lost
-  const paint = (extra, jump) => { const c = $('co-box'); if (!c) return; const low = c.scrollHeight - c.scrollTop - c.clientHeight < 80;
-    c.innerHTML = [...items, ...(extra ? [extra] : [])].map(coBubble).join('') || '<p class="muted small">No messages yet.</p>'; if (low || jump) c.scrollTop = c.scrollHeight; };
-  const load = async first => {
+  const pane = $('co-pane'), side = pane && !$('modal') && matchMedia('(min-width: 1000px)').matches, wait = '<div class="charging"><span></span></div>', T = `Messages · ${esc(m.full_name)}`;
+  let host;
+  if (side) { host = pane; host.innerHTML = wait; }
+  else { host = $('modal') ? setModal(T, wait) : openModal({ title: T, body: wait, onClose: () => { CO.open = null; $('co-list') ? coachLoad() : dtBadge().catch(() => {}); } }); $('modal').classList.add('ch-modal'); }
+  const me = CO.open = { id: m.id, load: () => load() };
+  const alive = () => CO.open === me && (chat ? chat.live : host.isConnected);
+  let chat = null;
+  const load = async () => {
     const { data: d, error } = await sb.rpc('coach_thread', { p_member: m.id });
-    if (!body.isConnected || (CO.open && CO.open.id !== m.id)) return;
-    if (error) { if (first) body.innerHTML = `<p class="muted">${error.code === '42501' ? 'You can message members on personal training with you.' : dtMissing(error) ? DT_SETUP.replace('diet plans', 'messages') : esc(errText(error))}</p>`; return; }
-    items = d.items;
-    if (first) {
-      body.innerHTML = `<div class="co-box" id="co-box" aria-live="polite"></div>
-        ${d.plus && d.login ? '<form id="co-f" class="co-f" novalidate><textarea name="b" rows="2" maxlength="1000" dir="auto" placeholder="Write a message" aria-label="Message"></textarea><button class="btn btn-primary" id="co-go">Send</button></form>' : `<p class="hint">${d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.'}</p>`}`;
-      const f = $('co-f');
-      f?.addEventListener('submit', async e => { e.preventDefault(); const t = f.b.value.trim(), go = $('co-go'); if (!t || go.disabled) return; const topic = [...items].reverse().find(x => !x.me)?.topic || 'general';
-        go.disabled = true; f.b.value = ''; paint({ me: true, topic, body: t, wait: true }, true);
-        const { error: e2 } = await sb.rpc('coach_reply', { p_member: m.id, p_body: t, p_topic: topic }).then(r => r, x => ({ error: x }));
-        go.disabled = false; if (e2) { paint(null, true); f.b.value = f.b.value ? `${t}\n${f.b.value}` : t; return toast(errText(e2), 'bad'); }
-        await load(); });
-      // on a computer, Enter sends and Shift+Enter starts a new line
-      f?.b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); f.requestSubmit(); } });
-    }
-    if (!document.querySelector('#co-box .wait') || !$('co-go')?.disabled) paint(null, first);
+    if (!alive()) return;
+    if (error) { if (!chat) host.innerHTML = `<div class="ch-err"><p class="muted">${error.code === '42501' ? 'You can message members on personal training with you.' : dtMissing(error) ? DT_SETUP.replace('diet plans', 'messages') : esc(errText(error))}</p>${side ? '' : '<button class="btn btn-ghost" data-close>Close</button>'}</div>`; return; }
+    if (!chat) {
+      const row = CO.list.find(t => t.member_id === m.id), sec = row?.section || m.section || 'gents';
+      chat = chatMount(host, { full: !side && matchMedia('(max-width: 640px)').matches, title: d.name || m.full_name, sub: [d.code, row?.trainer && `Trainer: ${row.trainer}`].filter(Boolean).join(', '),
+        avatar: `<span class="wk-av sec-${sec}">${esc(initials(d.name || m.full_name))}</span>`, onBack: side ? null : () => closeModal(),
+        extra: `<button type="button" class="ch-card" aria-label="Open member card" title="Member card">${chIc('person')}</button>`,
+        empty: 'No messages yet. Say hello.', showBy: x => x.me && x.by && x.by !== ME.name,
+        hint: d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
+        topic: L => [...L].reverse().find(x => !x.me)?.topic || 'general',
+        send: async (t, topic) => { const r = await sb.rpc('coach_reply', { p_member: m.id, p_body: t, p_topic: topic }); if (!r.error) { await load(); if ($('co-list')) coachLoad(); } return r; } });
+      chat.el.querySelector('.ch-card').addEventListener('click', () => { if (!side) closeModal(); openMember(m.id); });
+      chat.set(d.items, true);
+      if ($('co-list')) coachLoad();
+    } else chat.set(d.items);
   };
-  CO.open = { id: m.id, load };
-  load(true);
+  await load();
 }
 // live: a new message or "Seen" arrives at once (089); without it the checks below still catch up
 function coachLive() {
@@ -422,11 +422,11 @@ function coachLive() {
 }
 function coachCatchUp() {
   if (document.hidden || !ME.role || !nuCanSee()) return;      // unseen on a sleeping screen is not "Seen"
-  if (CO.open && $('co-box')) CO.open.load();
+  CO.open?.load();
   $('co-list') ? coachLoad() : dtBadge().catch(() => {});
 }
 document.addEventListener('visibilitychange', coachCatchUp);
-setInterval(() => { if (CO.open && $('co-box') && !document.hidden) CO.open.load(); }, 15000);
+setInterval(() => { if (CO.open && !document.hidden) CO.open.load(); }, 15000);
 // member card: their diet plan and messages
 async function memberDietBlock(mem, box) {
   const { data, error } = await sb.from('diet_plans').select('id, title, status, kcal, version').eq('member_id', mem.id).neq('status', 'archived').order('updated_at', { ascending: false });
