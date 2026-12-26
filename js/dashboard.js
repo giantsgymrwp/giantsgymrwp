@@ -17,6 +17,7 @@ const NAV = [
   { id: 'training',   label: 'Training',      roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'nutrition',  label: 'Nutrition',     roles: ['owner', 'manager', 'trainer'], ready: true },
+  { id: 'messages',   label: 'Messages',      roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'myworkout',  label: 'My workout',    roles: ['owner'], ready: true },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
@@ -40,6 +41,7 @@ const NAV_ICON = {
   shop: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
   inventory: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
+  messages: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/><path d="M9 11h7M9 14h4"/>',
   mywork: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   myworkout: '<path d="M14.4 14.4 9.6 9.6M18.7 21.5l2.8-2.8M2.5 5.3l2.8-2.8M3.9 9.6 9.6 3.9M14.4 20.1l5.7-5.7"/><path d="m5.3 11 7.7-5.7M11 18.7l5.7-7.7"/>',
   workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/>',
@@ -53,7 +55,7 @@ const NAV_ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
-  ['Personal', ['myworkout']],
+  ['Personal', ['messages', 'myworkout']],
   ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],

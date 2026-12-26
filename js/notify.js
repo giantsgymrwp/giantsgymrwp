@@ -369,7 +369,7 @@ async function goNotif(n) {
   const link = n.link || '';
   if (link === 'workouts:requests') { WK.tab = 'review'; WK.editing = null; location.hash === '#workouts' ? route(true) : (location.hash = '#workouts'); }
   else if (link.startsWith('diet:')) openDiet(link.slice(5));
-  else if (link.startsWith('coach:')) { DT.id = null; NU.tab = 'messages'; location.hash === '#nutrition' ? route(true) : (location.hash = '#nutrition'); setTimeout(() => openCoach({ id: link.slice(6), full_name: String(n.title || '').replace(/^Message from /, '') }), 500); }
+  else if (link.startsWith('coach:')) { location.hash = '#messages'; setTimeout(() => openCoach({ id: link.slice(6), full_name: String(n.title || '').replace(/^Message from /, '') }), 500); }
   else if (link.startsWith('workouts:')) { WK.tab = null; openPlan(link.slice(9)); }
   else if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }

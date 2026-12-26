@@ -9,10 +9,10 @@ VIEWS.nutrition = {
   async render(el) {
     if (!nuCanSee()) { el.innerHTML = '<p class="muted">Only the administrator, managers and trainers can see food diaries.</p>'; return; }
     el.innerHTML = `
-      <div class="seg seg-scroll" role="tablist">${[['diet', 'Diet plans'], ['messages', 'Messages'], ['members', 'Members’ diaries'], ['foods', 'Food list']].map(([k, l]) => `<button type="button" data-nutab="${k}" aria-selected="${NU.tab === k}">${l}</button>`).join('')}</div>
+      <div class="seg seg-scroll" role="tablist">${[['diet', 'Diet plans'], ['members', 'Members’ diaries'], ['foods', 'Food list']].map(([k, l]) => `<button type="button" data-nutab="${k}" aria-selected="${NU.tab === k}">${l}</button>`).join('')}</div>
       <div id="nu-pane" class="nu-pane"></div>`;
     el.querySelectorAll('[data-nutab]').forEach(b => b.addEventListener('click', () => { if (DT.S?.dirty && !confirm('Leave without saving the changes?')) return; DT.id = null; DT.S = null; NU.tab = b.dataset.nutab; VIEWS.nutrition.render(el); }));
-    ({ diet: dtPane, messages: coachPane, foods: nuFoodsPane, members: nuMembersPane }[NU.tab] || dtPane)($('nu-pane'));
+    ({ diet: dtPane, foods: nuFoodsPane, members: nuMembersPane }[NU.tab] || dtPane)($('nu-pane'));
     if (NU.tab !== 'diet') dtBadge().catch(() => {});
   },
 };
