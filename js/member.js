@@ -203,7 +203,29 @@ function greet(D) {
 }
 
 /* ---------------- shell ---------------- */
+// ---------- the floating chat button, above the tabs: one tap to the trainer from any main page ----------
+function drawFab() {
+  const D = MB.data, on = D && !SELF && !MB.page && coachOn(D) && hasAnyPlan(D); let b = $('mb-fab');
+  document.body.classList.toggle('has-fab', !!on);
+  if (!on) { b?.remove(); return; }
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
+    b.innerHTML = `<span class="fab-say" aria-live="polite"></span><span class="fab-ic">${ic(PLUS_IC.coach)}</span><em></em>`;
+    // the question is filed under the plan they were looking at
+    b.addEventListener('click', () => { MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general'; openPage('chat'); });
+    document.body.appendChild(b);
+  }
+  const n = MB.newChat || 0, em = b.querySelector('em'); em.hidden = !n; em.textContent = n > 9 ? '9+' : n || '';
+  b.setAttribute('aria-label', n ? `Message my trainer, ${n} new` : 'Message my trainer');
+}
+// a new message opens the button for a few seconds: who, and the first words
+function fabSay(x) {
+  const b = $('mb-fab'); if (!b) return;
+  b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto">${esc(x.body || 'New message')}</small>`;
+  b.classList.add('say'); buzz(10); clearTimeout(fabSay.t); fabSay.t = setTimeout(() => b.classList.remove('say'), 7000);
+}
 function drawTabs() {
+  drawFab();
   if (SELF) return;   // My workout: the tabs are in the staff app
   const t = $('mb-tabs'); t.hidden = false;
   if (!t.querySelector('[data-tab]')) {
@@ -350,10 +372,9 @@ function actionsHTML(D) {
     D.plus?.videos !== false && !(plusBlocked(D) && D.plus.videos) && ['videos', 'Exercise videos'],
     D.plus?.nutrition !== false && !(plusBlocked(D) && D.plus.nutrition) && ['food', 'Food diary'],
     D.plus?.consult && !plusBlocked(D) && ['clinic', 'Ask the clinic'],
-    // members with a trainer or a plan get their trainer here; for the rest, Log weight (it is also in Progress)
-    coachOn(D) && hasAnyPlan(D) ? ['trainer', 'My trainer'] : ['weight', 'Log weight'],
+    ['weight', 'Log weight'],
   ].filter(Boolean).slice(0, 4);
-  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark('icon') : ic(k === 'trainer' ? PLUS_IC.coach : ACT_IC[k])}${k === 'trainer' ? `<em id="mb-chat-n" ${MB.newChat ? '' : 'hidden'}>${MB.newChat || ''}</em>` : ''}</span><span>${l}</span></button>`).join('')}</nav>`;
+  return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark('icon') : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
 }
 // "Open now until 11:00 pm", from today's timings for the member's section
 function openNow(D) {
@@ -447,7 +468,6 @@ function wireHome(D) {
   root().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.act;
     if (k === 'clinic') return consultSheet(D);
-    if (k === 'trainer') { MB.topic = 'general'; return openPage('chat'); }
     if (k === 'workout') MB.sub = 'plan';
     if (k === 'videos') MB.sub = 'videos';
     go({ workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k], k === 'weight' ? 'mb-weight' : null);
@@ -740,7 +760,7 @@ async function fillChat(quiet) {
 }
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
 let LIVE = null;
-function liveStop() { CHAT = null; if (LIVE) { try { sb.removeChannel(LIVE); } catch (_) {} LIVE = null; } }
+function liveStop() { CHAT = null; $('mb-fab')?.remove(); document.body.classList.remove('has-fab'); if (LIVE) { try { sb.removeChannel(LIVE); } catch (_) {} LIVE = null; } }
 function goLive(D) {
   if (SELF || LIVE || !D.member?.id) return;
   let t; const chat = () => { clearTimeout(t); t = setTimeout(() => { if (MB.page === 'chat' && !document.hidden) fillChat(true); else noteLook(); }, 150); };
@@ -1136,9 +1156,9 @@ async function noteBadge() {
   NOTE.seen = new Set(list.map(x => x.id));
   MB.newNotes = n; const c = $('mb-new-n'); if (c) { c.hidden = !n; c.textContent = n; }
   const k = $('mb-bell-n'); if (k) { k.hidden = !n; k.textContent = n > 9 ? '9+' : n || ''; k.parentElement.setAttribute('aria-label', bellLabel(n)); }
-  MB.newChat = fresh.filter(x => x.kind === 'coach_message').length; const t = $('mb-chat-n'); if (t) { t.hidden = !MB.newChat; t.textContent = MB.newChat || ''; }
+  MB.newChat = fresh.filter(x => x.kind === 'coach_message').length; drawFab();
   if (!isNew.length) return;
-  if (MB.page === 'chat' && isNew[0].kind === 'coach_message') fillChat(true); else toast(isNew[0].title, 'good');
+  if (isNew[0].kind === 'coach_message' && MB.page === 'chat') fillChat(true); else if (isNew[0].kind === 'coach_message' && $('mb-fab')) fabSay(isNew[0]); else toast(isNew[0].title, 'good');
   const bell = $('mb-bell'); if (bell) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
   if (MB.page === 'notes') fillNotes();
 }

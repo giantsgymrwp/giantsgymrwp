@@ -795,6 +795,14 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 /* notifications bell */
 .mb-bell { position: relative; margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--mb-steel); background: var(--mb-plate); color: var(--mb-chalk); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .mb-bell svg { width: 20px; height: 20px; } .mb-bell + .mb-theme { margin-left: 0; } .mb-bell:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
-.mb-act-ic { position: relative; }
-.mb-bell em, .mb-act-ic em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-act-ic em { font-style: normal; top: -2px; } .mb-bell em[hidden], .mb-act-ic em[hidden] { display: none; }
+.mb-bell em, #mb-fab em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-bell em[hidden] { display: none; }
 .mb-bell.ring svg { animation: bellRing .9s ease; transform-origin: 50% 10%; } @media (prefers-reduced-motion: reduce) { .mb-bell.ring svg { animation: none; } }
+/* floating chat button */
+#mb-fab { font-family: Montserrat, system-ui, sans-serif; position: fixed; z-index: 22; right: max(1rem, calc(50vw - 264px)); bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; align-items: center; height: 58px; padding: 0; border: 0; border-radius: 29px; background: #ffe600; color: #111; cursor: pointer; box-shadow: 0 6px 22px rgba(0, 0, 0, .45), 0 0 0 3px var(--mb-bg); max-width: min(330px, calc(100vw - 2rem)); transition: bottom .25s, transform .15s; -webkit-tap-highlight-color: transparent; }
+#mb-fab .fab-ic { flex: none; width: 58px; height: 58px; display: grid; place-items: center; } #mb-fab svg { width: 27px; height: 27px; stroke: #111; }
+#mb-fab .fab-say { max-width: 0; min-width: 0; overflow: hidden; display: grid; text-align: left; line-height: 1.25; font-family: inherit; transition: max-width .35s cubic-bezier(.2, .9, .3, 1), padding .35s; } #mb-fab.say .fab-say { max-width: 272px; padding-left: 1.1rem; }
+.fab-say b, .fab-say small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; } .fab-say small { font-size: .82rem; font-weight: 600; }
+#mb-fab em { top: -5px; right: -3px; font-style: normal; } #mb-fab em[hidden] { display: none; } #mb-fab:active { transform: scale(.95); } #mb-fab:focus-visible { outline: 3px solid var(--mb-chalk); outline-offset: 3px; }
+.mb-body.has-fab .mb-root { padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
+body:has(#upd-bar) #mb-fab { bottom: calc(160px + env(safe-area-inset-bottom)); } body:has(.mb-rest.show) #mb-fab { bottom: calc(172px + env(safe-area-inset-bottom)); } body:has(.mb-rest.show):has(#upd-bar) #mb-fab { bottom: calc(244px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { #mb-fab, #mb-fab .fab-say { transition: none; } }
