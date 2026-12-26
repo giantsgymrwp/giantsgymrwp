@@ -363,7 +363,7 @@ function plusPromoHTML(D) {
     : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
   return `<section class="px-card px-promo" aria-label="${esc(plusName(D))}">
     <div class="px-top">${plusWordmark(D)}${chip}</div>
-    <h2>${p.on ? 'Every extra is unlocked for you' : p.last_until && !waiting ? 'Get your extras back' : 'Get more from every workout'}</h2>
+    <h2>${p.on ? 'Every extra is unlocked for you' : p.last_until && !waiting ? 'Get your extras back' : p.diet && p.coach ? 'Your plan, your meals, your trainer: all in the app' : 'Get more from every workout'}</h2>
     <div class="px-also">${plusKeys(p).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('')}</div>
     <div class="px-buy">
       ${p.on ? '<button type="button" class="btn px-btn" data-page="plus">See what you can use</button>'
@@ -431,7 +431,16 @@ function wireHome(D) {
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
-const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'], diet: ['🥗', 'Diet plan', 'Your meals, ticked off as you eat'], coach: ['💬', 'Trainer messages', 'Ask about your plan any time'] };
+// shown in this order on every Giants Plus card
+const PLUS_ITEMS = {
+  workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'],
+  diet: ['🥗', 'Diet plan', 'Your meals, ticked off as you eat'],
+  coach: ['💬', 'Trainer messages', 'Ask about your plan any time'],
+  nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'],
+  lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'],
+  videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'],
+  consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'],
+};
 // line icons for the benefits (the emoji above stay for plain-text places)
 const CLINIC_D = '<image href="assets/clinic-d.svg" width="24" height="24"/>';   // the clinic app's own icon
 const PLUS_IC = {
@@ -464,7 +473,7 @@ function plusCardHTML(D) {
     : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
   return `<section class="px-card ${p.on ? 'on' : ''}" aria-label="${esc(plusName(D))}">
     <div class="px-top">${plusWordmark(D)}${chip}</div>
-    <p class="px-lead">${p.on ? (p.paid_until ? 'All your extras are unlocked.' : 'Our launch gift to you: every extra, unlocked.') : 'More from your membership, in one add-on.'}</p>
+    <p class="px-lead">${p.on ? (p.paid_until ? 'All your extras are unlocked.' : 'Our launch gift to you: every extra, unlocked.') : p.diet && p.coach ? 'Follow your workout and diet plans, log them, and ask your trainer.' : 'More from your membership, in one add-on.'}</p>
     <div class="px-grid">${items.map(k => plusTile(k, p.on)).join('')}</div>
     ${p.on ? '' : `<div class="px-buy">
       ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
@@ -1238,7 +1247,7 @@ function moreHTML(D) {
       row('details', 'My details and PIN', esc(m.code || '')),
       row('notes', 'Notifications', '', undefined, undefined, `<em class="mm-n" id="mb-new-n" ${n ? '' : 'hidden'}>${n}</em>`)])}
     ${group('Extras', [
-      D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
+      D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', esc(plusName(D)), D.plus.diet && D.plus.coach ? 'Diet plan, trainer messages and more' : 'Everything it includes'),
       row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
       D.plus?.consult && !plusBlocked(D) && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
       coachOn(D) && hasAnyPlan(D) && row('chat', 'My trainer', plusLocked(D, 'coach') ? `Message your trainer with ${esc(plusName(D))}` : 'Ask about your workout or diet plan'),
