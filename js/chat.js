@@ -92,9 +92,36 @@ function chatMount(host, o) {
       const { error } = await go().then(r => r || {}, x => ({ error: x }));
       sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph) setPick(ph); size(); paint(null, true); toast(errText(error), 'bad'); } });
   }
-  // full screen: follow the visible part of the screen so the bar stays above the keyboard
-  const vv = window.visualViewport, fit = () => { if (!el.isConnected) return vv.removeEventListener('resize', fit), vv.removeEventListener('scroll', fit); const l = low(); el.style.height = vv.height + 'px'; el.style.top = vv.offsetTop + 'px'; if (l) end(); };
-  if (o.full && vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  // Keep the message bar and the newest messages above the phone's keyboard. Three ways, because devices differ:
+  // 1. ask the browser to make the page shorter when the keyboard opens (only while a chat is open)
+  const vm = document.querySelector('meta[name="viewport"]'), was = vm?.content.replace(/,\s*interactive-widget=[\w-]+/, '');
+  if (vm) vm.content = was + ', interactive-widget=resizes-content';
+  // 2. follow the part of the screen that is really visible
+  const vv = window.visualViewport, touch = matchMedia('(pointer: coarse)').matches; let guess = 0, rest = vv ? vv.height : innerHeight;
+  const fit = () => {
+    if (!el.isConnected) return stop();
+    const top = vv ? vv.offsetTop : 0, vis = vv ? vv.height : innerHeight, h = guess ? Math.min(vis, guess) : vis, l = low();
+    if (o.full) { el.style.top = top + 'px'; el.style.height = h + 'px'; }
+    else {      // in a window or beside the list: shorten it, or use the whole screen if too little is left
+      el.classList.remove('full'); el.style.top = el.style.height = '';
+      const b = el.getBoundingClientRect(), left = top + h - b.top;
+      if (b.bottom > top + h + 1) { if (left >= 280) el.style.height = left + 'px'; else { el.classList.add('full'); el.style.top = top + 'px'; el.style.height = h + 'px'; } }
+    }
+    if (l) end();
+  };
+  // 3. some tablets and split screens say nothing at all: then lift the bar to above where the keyboard sits
+  const shrunk = () => rest - (vv ? vv.height : innerHeight) > 90;
+  const opened = () => { if (!touch) return; end(); [250, 600].forEach(ms => setTimeout(fit, ms));
+    setTimeout(() => { if (document.activeElement !== ta || shrunk() || hard) return; guess = Math.round(innerHeight * (screen.height >= screen.width ? .54 : .44)); fit(); end(); }, 900); };
+  let hard = false;                                                    // a real keyboard is attached: nothing covers the screen
+  const closed = () => { setTimeout(() => { if (document.activeElement === ta) return; guess = 0; fit(); }, 120); };
+  const sized = () => { if (guess && shrunk()) guess = 0; if (document.activeElement !== ta) rest = vv ? vv.height : innerHeight; fit(); };
+  const alive = setInterval(() => { if (!el.isConnected) stop(); }, 1000);
+  function stop() { clearInterval(alive); vv?.removeEventListener('resize', sized); vv?.removeEventListener('scroll', fit); removeEventListener('resize', sized); if (vm && !document.querySelector('.ch')) vm.content = was; }
+  vv?.addEventListener('resize', sized); vv?.addEventListener('scroll', fit); addEventListener('resize', sized);
+  if (ta) { ta.addEventListener('focus', opened); ta.addEventListener('click', opened); ta.addEventListener('blur', closed);
+    ta.addEventListener('keydown', e => { if (touch && !hard && e.key && e.key.length === 1 && e.keyCode !== 229 && e.code) { hard = true; if (guess) { guess = 0; fit(); } } }); }
+  fit();
   // set(): a message that has reached the list is no longer drawn as "sending", so it never shows twice
   return { el, get live() { return el.isConnected; }, set(next, first) { const add = next.filter(x => !x.me).length - items.filter(x => !x.me).length; if (!first && add > 0 && !low()) unseen += add; const mine = L => L.filter(x => x.me).length; if (sending && mine(next) > mine(items)) sending.sent = true; items = next; paint(sending, first); } };
 }
