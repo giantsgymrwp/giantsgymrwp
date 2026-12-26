@@ -610,6 +610,7 @@ html[data-theme="light"] .mb-body .mb-chart .ln { stroke: #c9a200; }
 html[data-theme="light"] #mb-tabs [data-tab].has-dot::after { box-shadow: 0 0 0 2px #fff; }
 
 /* theme switch in the top bar */
+.mb-bell { flex: none; }
 .mb-theme { margin-left: auto; flex: none; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--mb-steel); background: var(--mb-plate); color: var(--mb-chalk);
   display: grid; place-items: center; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; transition: transform .35s cubic-bezier(.2, 1.4, .4, 1); }
 .mb-theme svg { width: 20px; height: 20px; }
@@ -791,3 +792,8 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 .my-ur, .my-ur .btn, .mb-body .my-ur h2 { font-family: 'GG Urdu', 'Montserrat', system-ui, sans-serif; letter-spacing: 0; } .my-ur { line-height: 2.1; } .my-ur b, .my-ur h2, .my-ur .btn { font-weight: 700; } .mb-body .my-ur h2 { font-size: 1.15rem; line-height: 2; }
 .my-ur .my-tot b { line-height: 1.4; } .my-ur .my-tot span { line-height: 1.9; } .my-ur .my-opt li { padding: .1rem 0; } .my-ur .my-opt li b { text-align: left; } .my-ur .small { font-size: .84rem; line-height: 2.1; } .my-ur .btn { line-height: 1.7; padding-top: .2rem; padding-bottom: .45rem; }
 .my-ur .mb-note { border-left: 0; border-right: 3px solid var(--mb-yellow); } .my-ur .my-or { line-height: 1.9; }
+/* notifications bell */
+.mb-bell { position: relative; margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--mb-steel); background: var(--mb-plate); color: var(--mb-chalk); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.mb-bell svg { width: 20px; height: 20px; } .mb-bell + .mb-theme { margin-left: 0; } .mb-bell:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
+.mb-bell em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-bell em[hidden] { display: none; }
+.mb-bell.ring svg { animation: bellRing .9s ease; transform-origin: 50% 10%; } @media (prefers-reduced-motion: reduce) { .mb-bell.ring svg { animation: none; } }

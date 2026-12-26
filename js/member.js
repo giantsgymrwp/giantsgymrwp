@@ -246,7 +246,7 @@ addEventListener('popstate', () => { if (MB.data && MB.page && history.state?.gg
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, more: MB.page ? pageHTML : moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = SELF ? `<div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>` : `
-    <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${themeBtnHTML()}</header>
+    <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
@@ -411,13 +411,13 @@ function homeHTML(D) {
     ${passHTML(D)}
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
     ${brandsHTML(D)}
+    ${noteAskHTML()}
     ${lastReply ? (lastReply.kind === 'consult'
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
       : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
     ${todayHTML(D)}
     ${actionsHTML(D)}
-    ${weekHTML(D)}
-    ${noteAskHTML()}`;
+    ${weekHTML(D)}`;
 }
 function wireHome(D) {
   wirePlus(D);
@@ -1060,7 +1060,7 @@ function noteAskHTML() {
   if (Date.now() - later < 7 * 864e5) return '';
   return `<section class="mb-card mb-note-ask" id="mb-note-ask">
     <div class="mb-note-ask-ic" aria-hidden="true">${ic('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>')}</div>
-    <div><h2>Never miss a renewal</h2><p class="small">Get a reminder 3 days before your plan ends, your receipts the moment you pay, and new videos.</p>
+    <div><h2>Turn on notifications</h2><p class="small">Get your trainer’s messages, a reminder 3 days before your plan ends, your receipts and new videos.</p>
       ${iosNeedsInstall() ? '<p class="small muted">On iPhone: first tap <b>Share → Add to Home Screen</b>, then open the app from your Home Screen.</p>' : `<div class="btn-row"><button class="btn btn-primary sm" id="mb-note-on">Turn on</button><button class="btn btn-ghost sm" id="mb-note-later">Not now</button></div>`}</div>
   </section>`;
 }
@@ -1102,17 +1102,32 @@ async function noteLoad() {
   NOTE.list = error ? null : (data || []);
   return NOTE.list;
 }
+const bellLabel = n => n ? `Notifications, ${n} new` : 'Notifications';
+const bellHTML = () => `<button type="button" class="mb-bell" id="mb-bell" aria-label="${bellLabel(MB.newNotes || 0)}">${ic(MORE_IC.notes)}<em id="mb-bell-n" ${MB.newNotes ? '' : 'hidden'}>${MB.newNotes > 9 ? '9+' : MB.newNotes || ''}</em></button>`;
+document.addEventListener('click', e => { if (e.target.closest?.('#mb-bell') && MB.data) openPage('notes'); });
+// the number on the bell and on More; anything that arrived since the last look also pops up on screen
 async function noteBadge() {
+  if (SELF) return;
   const list = await noteLoad(); if (!list) return;
-  const n = list.filter(x => !x.read_at).length, b = document.querySelector('#mb-tabs [data-tab=more]');
+  const fresh = list.filter(x => !x.read_at), n = fresh.length, b = document.querySelector('#mb-tabs [data-tab=more]');
   if (b) { b.classList.toggle('has-dot', n > 0); b.setAttribute('aria-label', n ? `More, ${n} new notification${n === 1 ? '' : 's'}` : 'More'); }
+  const isNew = NOTE.seen ? fresh.filter(x => !NOTE.seen.has(x.id)) : [];
+  NOTE.seen = new Set(list.map(x => x.id));
   MB.newNotes = n; const c = $('mb-new-n'); if (c) { c.hidden = !n; c.textContent = n; }
+  const k = $('mb-bell-n'); if (k) { k.hidden = !n; k.textContent = n > 9 ? '9+' : n || ''; k.parentElement.setAttribute('aria-label', bellLabel(n)); }
+  if (!isNew.length) return;
+  if (MB.page === 'chat' && isNew[0].kind === 'coach_message') fillChat(true); else toast(isNew[0].title, 'good');
+  const bell = $('mb-bell'); if (bell) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
+  if (MB.page === 'notes') fillNotes();
 }
+// look again every minute and whenever the app is opened again, so the bell works even with phone notifications off
+const noteLook = () => { if (!document.hidden && MB.data) noteBadge().catch(() => {}); };
+setInterval(noteLook, 60000); document.addEventListener('visibilitychange', noteLook);
 const noteAgo = ts => { const m = Math.round((Date.now() - new Date(ts)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : dayFmt(ts); };
 async function fillNotes() {
   const box = $('mb-notes-box'); if (!box) return;
   const list = await noteLoad();
-  if (!list) { box.closest('section')?.remove(); return; }
+  if (!list) { box.innerHTML = '<p class="muted small" style="margin:0">Couldn’t load your notifications. Check your internet and try again.</p>'; return; }
   const perm = noteSupported() ? Notification.permission : 'unsupported';
   let on = false;
   if (perm === 'granted') {
@@ -1126,7 +1141,7 @@ async function fillNotes() {
         : iosNeedsInstall() ? '<p class="small muted">On iPhone, first tap <b>Share → Add to Home Screen</b>, then open the app from your Home Screen to turn notifications on.</p>'
         : perm === 'denied' ? '<p class="small muted">Notifications are blocked on this phone. Allow them in your phone’s settings for this app.</p>'
         : perm === 'unsupported' ? '<p class="small muted">This browser can’t show notifications. Open the app in Chrome.</p>'
-        : '<p class="small">Reminders before your plan ends, your receipts and new videos.</p><button class="btn btn-primary sm" id="mb-note-turn">Turn on notifications</button>'}
+        : '<p class="small">Your trainer’s messages, reminders before your plan ends, your receipts and new videos.</p><button class="btn btn-primary sm" id="mb-note-turn">Turn on notifications</button>'}
     </div>
     ${list.length ? `<ul class="mb-notes">${list.map(n => `<li class="${n.read_at ? '' : 'new'}" ${n.link ? `data-go="${esc(n.link)}"` : ''}><b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<small>${noteAgo(n.created_at)}</small></li>`).join('')}</ul>`
       : '<p class="muted small">No notifications yet.</p>'}`;
@@ -1144,7 +1159,7 @@ async function fillNotes() {
 // the app is open when a notification arrives: show it here, and open the right tab when one is tapped
 navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data || {};
-  if (d.type === 'notif-new' && MB.data) { noteBadge(); if (d.title) toast(d.title, 'good'); if (MB.tab === 'more') fillNotes(); }
+  if (d.type === 'notif-new' && MB.data) noteBadge();
   if (d.type === 'notif-open' && MB.data && isPlace(d.link)) go(d.link);
 });
 // keep this phone registered (the browser can renew its address)
