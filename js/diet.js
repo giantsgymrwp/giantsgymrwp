@@ -202,7 +202,7 @@ async function dtEditor(box, id) {
         <p class="muted small" style="margin:.2rem 0">The administrator sees these when approving. They aren’t printed on the member’s copy.</p></fieldset>
       <label>Allergies<input name="allergies" maxlength="200" value="${esc(p.allergies || '')}" placeholder="e.g. peanuts, eggs, lactose"></label>
       <label>Foods to avoid or limit<textarea name="avoid" rows="2" maxlength="600" placeholder="e.g. Cold drinks, bakery items, fried food">${esc(p.avoid || '')}</textarea></label>
-      <label>Notes for the member<textarea name="notes" rows="2" maxlength="800" placeholder="e.g. Eat the lunch roti after training on training days">${esc(p.notes || '')}</textarea></label>`
+      <label>Notes for the member <span class="muted small">(shown as you type them, so write in Urdu for members who read Urdu)</span><textarea name="notes" rows="2" maxlength="800" placeholder="e.g. Eat the lunch roti after training on training days">${esc(p.notes || '')}</textarea></label>`
       : `<div class="wk-facts"><div><span>Plan</span><b>${esc(p.title)}</b></div><div><span>Goal</span><b>${esc(p.goal || '–')}</b></div><div><span>Water</span><b>${p.water} glasses</b></div><div><span>Start</span><b>${p.start_date ? fmtDay(p.start_date) : '–'}</b></div><div><span>Weeks</span><b>${p.weeks || '–'}</b></div></div>
         ${p.conditions?.length ? `<div class="wk-prec"><b>Health conditions:</b> ${esc(p.conditions.join(', '))}</div>` : ''}${p.allergies ? `<div class="wk-prec"><b>Allergies:</b> ${esc(p.allergies)}</div>` : ''}${p.avoid ? `<p><b>Avoid or limit:</b> ${esc(p.avoid)}</p>` : ''}${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}${p.content ? `<p class="muted">${esc(p.content)}</p>` : ''}`}</section>
     <div class="wk-actions" id="dt-actions"></div></div>`;
@@ -277,7 +277,7 @@ function dtActions() {
   if (['draft', 'changes'].includes(p.status) && !owner) b.push('<button class="btn btn-primary" id="da-send">Send for approval</button>');
   if (owner && p.status === 'submitted') b.push('<button class="btn btn-ghost danger" id="da-return">Send back</button>');
   if (owner && S.editable) b.push('<button class="btn btn-primary" id="da-ok">Approve</button>');
-  if (p.status === 'approved') b.push('<button class="btn btn-primary" id="da-pdf">Download / print PDF</button>', p.members?.phone ? '<button class="btn btn-ghost wa" id="da-wa">WhatsApp</button>' : '', '<button class="btn btn-ghost" id="da-msg">Messages</button>', '<button class="btn btn-ghost" id="da-ver">Make changes (new version)</button>');
+  if (p.status === 'approved') b.push('<button class="btn btn-primary" id="da-pdf">Print in English</button>', '<button class="btn btn-primary" id="da-pdfu">Print in Urdu <span lang="ur">اردو</span></button>', p.members?.phone ? '<button class="btn btn-ghost wa" id="da-wa">WhatsApp</button>' : '', '<button class="btn btn-ghost" id="da-msg">Messages</button>', '<button class="btn btn-ghost" id="da-ver">Make changes (new version)</button>');
   if (S.meals.length) b.push('<button class="btn btn-ghost" id="da-tpl">Save as ready-made plan</button>');
   if ((owner || p.created_by === ME.user.id) && ['draft', 'changes'].includes(p.status)) b.push('<button class="btn btn-ghost danger" id="da-del">Delete draft</button>');
   $('dt-actions').innerHTML = `${p.status === 'submitted' && !owner ? '<p class="muted small">Waiting for the medical supervisor. You can change it again if it’s sent back.</p>' : S.editable && !owner ? '<p class="muted small">The member sees it, and you can print it, once the medical supervisor approves it.</p>' : ''}<div class="btn-row wrap end">${b.join('')}</div>`;
@@ -285,7 +285,7 @@ function dtActions() {
   on('da-save', 'Saving…', async () => { if (await dtSave()) toast('Draft saved', 'good'); });
   on('da-send', 'Sending…', async () => { if (!(await dtSave())) return; const { error } = await sb.from('diet_plans').update({ status: 'submitted' }).eq('id', p.id); if (error) return toast(errText(error), 'bad'); toast('Sent to the medical supervisor for approval', 'good'); DT.id = null; dtPane(box); });
   $('da-ok')?.addEventListener('click', () => dtReview(true)); $('da-return')?.addEventListener('click', () => dtReview(false));
-  $('da-pdf')?.addEventListener('click', () => printDiet(p)); $('da-wa')?.addEventListener('click', () => dietWa(p)); $('da-msg')?.addEventListener('click', () => openCoach({ id: p.member_id, full_name: p.members?.full_name }));
+  $('da-pdf')?.addEventListener('click', () => printDiet(p)); $('da-pdfu')?.addEventListener('click', () => printDiet(p, 'ur')); $('da-wa')?.addEventListener('click', () => dietWa(p)); $('da-msg')?.addEventListener('click', () => openCoach({ id: p.member_id, full_name: p.members?.full_name }));
   on('da-ver', 'Copying…', async () => { const { data, error } = await sb.rpc('new_diet_version', { p_plan: p.id }); if (error) return toast(errText(error), 'bad'); DT.id = data; dtPane(box); });
   on('da-del', 'Deleting…', async () => { if (!confirm('Delete this draft?')) return; const { error } = await sb.from('diet_plans').delete().eq('id', p.id); if (error) return toast(errText(error), 'bad'); toast('Draft deleted', 'good'); DT.id = null; dtPane(box); });
   $('da-tpl')?.addEventListener('click', () => {
@@ -308,16 +308,17 @@ function dtReview(ok) {
 }
 
 /* ---------------- print and WhatsApp (approved plans only) ---------------- */
-function dietHTMLForPrint(p, plus) {
-  const t = dietDay(p.meals), end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null, fact = printFact;
-  const item = i => `<li><span>${esc(i.name)}</span><b>${esc(dietAmount(i))}</b></li>`;
-  return printShell(p, { title: p.title, sub: 'Personal diet plan', css: `
+const DT_PRINT_CSS = `
     .facts.five { grid-template-columns: 1.5fr repeat(4, 1fr); } .mac { font-size: 18px !important; font-weight: 900; } .mac small { font-size: 10px; font-weight: 600; color: #6c6d75; }
     .meal { break-inside: avoid; border: 1px solid #e3e3e8; border-radius: 12px; overflow: hidden; margin: 0 0 9px; }
     .meal .opts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } .meal .opt { padding: 8px 12px 9px; } .meal .opt + .opt { border-left: 1px dashed #c9c9d1; background: #fbfbfc; }
     .meal .or { display: block; font-size: 10px; font-weight: 800; color: #8a6100; margin-bottom: 3px; } .meal ul { list-style: none; margin: 0; padding: 0; }
     .meal li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #f0f0f3; } .meal li:last-child { border-bottom: 0; } .meal li b { white-space: nowrap; }
-    .meal .sum { color: #6c6d75; font-size: 10px; margin-top: 4px; }` },
+    .meal .sum { color: #6c6d75; font-size: 10px; margin-top: 4px; }`;
+function dietHTMLForPrint(p, plus) {
+  const t = dietDay(p.meals), end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null, fact = printFact;
+  const item = i => `<li><span>${esc(i.name)}</span><b>${esc(dietAmount(i))}</b></li>`;
+  return printShell(p, { title: p.title, sub: 'Personal diet plan', css: DT_PRINT_CSS },
   `<div class="facts five"><div class="fact goal"><span>Goal</span><b>${esc(p.goal || '–')}</b></div>
     <div class="fact"><span>Calories a day</span><b class="mac">${nFmt(t.kcal)}</b></div><div class="fact"><span>Protein</span><b class="mac">${nFmt(t.protein)} <small>g</small></b></div><div class="fact"><span>Carbs</span><b class="mac">${nFmt(t.carbs)} <small>g</small></b></div><div class="fact"><span>Fat</span><b class="mac">${nFmt(t.fat)} <small>g</small></b></div></div>
   <div class="facts">${fact('Starts', p.start_date ? fmtDay(p.start_date) : '')}${fact('Ends', end ? fmtDay(end) : '')}${fact('Water', `${p.water} glasses a day`)}${fact('Version', p.version)}</div>
@@ -327,9 +328,24 @@ function dietHTMLForPrint(p, plus) {
   ${p.avoid ? `<div class="box prec"><b>Avoid or limit:</b> ${esc(p.avoid)}</div>` : ''}${p.notes ? `<div class="box note">${esc(p.notes)}</div>` : ''}
   <p class="small-note">Totals count the first choice of each meal. Calories are for typical home portions: a good guide, not exact. If you feel unwell, start a new medicine or have a health problem, stop and ask before carrying on.</p>`, plus, 'diet');
 }
-async function printDiet(p) {
+// the same plan in Urdu, right to left; the meals and amounts come from the same plan
+function dietHTMLForPrintUr(p, plus) {
+  const t = dietDay(p.meals), end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null, fact = printFact, opts = m => m.options.length > 1;
+  const free = (x, keep) => isUrdu(x) ? esc(x) : urWords(x, keep), gm = v => `<b class="mac">${nFmt(v)} <small>گرام</small></b>`;
+  return printShell(p, { title: p.title, sub: 'ذاتی غذائی پلان', lang: 'ur', css: DT_PRINT_CSS + `
+    .ur .meal .opt { padding: 2px 12px 5px; } .ur .meal .opt + .opt { border-left: 0; border-right: 1px dashed #c9c9d1; } .ur .meal .or { font-size: 11px; margin: 0; } .ur .meal li { padding: 0; } .ur .meal .sum { font-size: 10.5px; margin: 0; } .ur .mac { line-height: 1.5 !important; font-size: 18px !important; }` },
+  `<div class="facts five"><div class="fact goal"><span>مقصد</span><b>${esc(urGoal(p.goal))}</b></div>
+    <div class="fact"><span>روزانہ کیلوریز</span><b class="mac">${nFmt(t.kcal)}</b></div><div class="fact"><span>پروٹین</span>${gm(t.protein)}</div><div class="fact"><span>کاربز (نشاستہ)</span>${gm(t.carbs)}</div><div class="fact"><span>چکنائی</span>${gm(t.fat)}</div></div>
+  <div class="facts">${fact('شروع', p.start_date ? urDay(p.start_date) : '')}${fact('اختتام', end ? urDay(end) : '')}${fact('پانی', `دن میں ${p.water} گلاس`)}${fact('ورژن', p.version)}</div>
+  ${p.allergies ? `<div class="box prec"><b>⚕ الرجی:</b> ${free(p.allergies, true)}</div>` : ''}
+  ${p.meals.map(m => `<section class="meal"><div class="day-h"><b>${UR_SLOTS[m.slot] || slotName(m.slot)}</b><span class="c">${m.time ? urTime(m.time) + ' · ' : ''}${nFmt(dietOption(m.options[0]).kcal)} کیلوریز</span></div>
+    <div class="opts">${m.options.map((o, k) => { const x = dietOption(o); return `<div class="opt">${opts(m) ? `<span class="or">${k ? 'یا' : 'پہلا انتخاب'}</span>` : ''}<ul>${o.items.map(i => `<li><span>${urName(i)}</span><b>${dietAmountUr(i)}</b></li>`).join('')}</ul><div class="sum">${nFmt(x.kcal)} کیلوریز · ${nFmt(x.protein)} گرام پروٹین</div></div>`; }).join('')}</div></section>`).join('')}
+  ${p.avoid ? `<div class="box prec"><b>پرہیز کریں یا کم کھائیں:</b> ${free(p.avoid)}</div>` : ''}${p.notes ? `<div class="box note" dir="auto">${esc(p.notes)}</div>` : ''}
+  <p class="small-note">کل مقدار میں ہر کھانے کا پہلا انتخاب شامل ہے۔ کیلوریز گھر کے عام کھانوں کے حساب سے ہیں، اس لیے یہ اندازہ ہے، بالکل درست عدد نہیں۔ اگر طبیعت خراب ہو، نئی دوا شروع کریں یا صحت کا کوئی مسئلہ ہو تو پلان روک دیں اور آگے بڑھنے سے پہلے پوچھیں۔</p>`, plus, 'diet');
+}
+async function printDiet(p, lang) {
   if (p.status !== 'approved') return toast('Only approved plans can be printed.', 'bad');
-  openPrint(p.member_id, plus => dietHTMLForPrint(p, plus));
+  openPrint(p.member_id, plus => (lang === 'ur' ? dietHTMLForPrintUr : dietHTMLForPrint)(p, plus));
 }
 function dietWa(p) {
   const t = dietDay(p.meals), line = o => o.items.map(i => `${i.name}: ${dietAmount(i)}`).join('\n');

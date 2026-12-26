@@ -134,12 +134,14 @@ const dietItems = o => (o?.items || []).map(i => ({ ...i, ...foodFor(i, Number(i
 const dietOption = o => nutriTotals(dietItems(o));
 const dietDay = meals => nutriTotals((meals || []).flatMap(m => dietItems(m.options?.[0])));                // first choice of each meal
 // "2 × 1 medium roti" reads badly on a plan: 2 medium roti
+const dietNice = v => ({ 0.25: '¼', 0.5: '½', 0.75: '¾' }[v] || (v % 1 === 0.5 ? `${Math.floor(v)}½` : g1(v)));
+// "1/2 fruit" -> { n: 0.5, unit: 'fruit' }
+function dietParse(s) { const m = String(s).match(/^(\d+(?:\.\d+)?)(?:\/(\d+))?\s*(.*)$/); return m && { n: Number(m[1]) / Number(m[2] || 1), unit: m[3] }; }
 function dietAmount(i) {
-  const q = Number(i.qty) || 0, s = String(i.serving || ''), m = s.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
-  const nice = v => ({ 0.25: '¼', 0.5: '½', 0.75: '¾' }[v] || (v % 1 === 0.5 ? `${Math.floor(v)}½` : g1(v)));
-  if (!m) return `${nice(q)} × ${s || 'serving'}`;
-  const n = nRound(q * Number(m[1]), 2);
-  if (/\+|^-/.test(m[2])) return q === 1 ? s : `${nice(q)} × ${s}`;
-  const plural = n > 1 ? m[2].replace(/^(boiled |fried )?(egg white|egg|bowl|slice|cup|plate|breast|serving|fruit|glass|scoop|tablespoon|teaspoon|piece|bar|handful|bottle|can|packet|kebab|samosa|naan|paratha|date)(?![a-z])/i, (_, a, w) => `${a || ''}${w}${/ss$/i.test(w) ? 'es' : 's'}`) : m[2];
-  return `${nice(n)} ${plural}`.trim();
+  const q = Number(i.qty) || 0, s = String(i.serving || ''), x = dietParse(s);
+  if (!x) return `${dietNice(q)} × ${s || 'serving'}`;
+  if (/\+|^-/.test(x.unit)) return q === 1 ? s : `${dietNice(q)} × ${s}`;
+  const n = nRound(q * x.n, 2);
+  const unit = n > 1 ? x.unit.replace(/^(boiled |fried )?(egg white|egg|bowl|slice|cup|plate|breast|serving|fruit|glass|scoop|tablespoon|teaspoon|piece|bar|handful|bottle|can|packet|kebab|samosa|naan|paratha|date)(?![a-z])/i, (_, a, w) => `${a || ''}${w}${/ss$/i.test(w) ? 'es' : 's'}`) : x.unit;
+  return `${dietNice(n)} ${unit}`.trim();
 }

@@ -611,15 +611,27 @@ const PRINT_CSS = `
     .plusbox .t { flex: 1; font-size: 11px; line-height: 1.45; } .plusbox .t b { font-size: 13px; display: block; } .plusbox .t i { font-style: normal; color: #ffd400; font-weight: 800; white-space: nowrap; }
     .plusbox .q { flex: none; text-align: center; font-size: 8.5px; } .plusbox .q img { display: block; width: 62px; height: 62px; background: #fff; border-radius: 6px; padding: 3px; margin: 0 auto 2px; }
 `;
+// Urdu needs taller lines, no letter spacing and slightly bigger text
+const PRINT_CSS_UR = `
+    body { font-family: 'GG Urdu', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; } .hero .sub, .seal { letter-spacing: 0; text-transform: none; }
+    .hero .sub { font-size: 14px; line-height: 2; } .seal { line-height: 1.9; padding: 0 12px 4px; } .seal small { letter-spacing: 0; line-height: 1.7; }
+    .ur { font-size: 12.5px; line-height: 2.05; } .ur .fact { padding: 3px 10px 5px; } .ur .fact span { font-size: 10.5px; letter-spacing: 0; line-height: 1.8; } .ur .fact b { font-size: 13px; line-height: 1.9; }
+    .ur .day-h { padding: 5px 12px 4px; } .ur .un { margin-left: .2em; } .ur .day-h b { font-size: 15px; letter-spacing: 0; } .ur .day-h .c { margin-left: 0; margin-right: auto; font-size: 11px; }
+    .ur .box { padding: 4px 12px 7px; } .ur .small-note { font-size: 11px; line-height: 2.05; } .ur .plusbox { line-height: 2; } .ur .plusbox .t { font-size: 11.5px; line-height: 2.05; } .ur .plusbox .t b { font-size: 13.5px; } .ur .plusbox .q { font-size: 9px; }
+    .urt { line-height: 2; } .sigline small { line-height: 2; }
+`;
 const printFact = (k, v) => `<div class="fact"><span>${k}</span><b>${v || '–'}</b></div>`;
 // Giants Plus on the printed plan: how to log it and talk to the trainer in the app (nothing for members it is hidden from)
-function printPlus(plus, kind) {
+function printPlus(plus, kind, ur) {
   const g = ME.gymRow || {}; if (!plus || plus.blocked) return '';
   const keys = kind === 'diet' ? ['nutrition', 'diet'] : ['lifts'], extra = keys.some(k => plus[k]) || plus.coach; if (!extra) return '';
   const words = String(plus.name || 'Giants Plus').split(' '), big = words.pop(), price = Number(plus.price || 0);
   const url = typeof MEMBER_APP_URL === 'function' ? MEMBER_APP_URL() : '', what = kind === 'diet' ? 'Tick off each meal and see your calories and protein add up' : 'Log your weights for every set and watch your best lifts grow';
+  const qr = window.GymQR && url ? `<div class="q"><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(url, 'M'))}">${ur ? 'ممبر ایپ' : 'Member app'}</div>` : '';
+  if (ur) return `<div class="plusbox"><div class="w" dir="ltr">${esc(words.join(' '))}<b>${esc(big)}+</b></div><div class="t"><b>${plus.on ? 'یہ پلان اپنی ایپ میں استعمال کریں' : 'یہ پلان اپنی ایپ میں فالو کریں'}</b>ہر کھانے پر نشان لگائیں اور اپنی کیلوریز اور پروٹین دیکھیں۔ ${plus.coach ? 'کسی بھی وقت اپنے ٹرینر سے میسج پر پوچھیں۔ ' : ''}
+    ${plus.on ? '' : `${price ? `<i>${price.toLocaleString('en-US')} روپے ماہانہ۔</i> ` : ''}ممبر ایپ میں یا ریسپشن پر سبسکرائب کریں۔`}</div>${qr}</div>`;
   return `<div class="plusbox"><div class="w">${esc(words.join(' '))}<b>${esc(big)}+</b></div><div class="t"><b>${plus.on ? 'Use this plan in your app' : 'Follow this plan in your app'}</b>${what}. ${plus.coach ? 'Ask your trainer about it by message, any time. ' : ''}
-    ${plus.on ? '' : `<i>${price ? `${money(price)} a month. ` : ''}</i>Subscribe in the member app or at reception.`}</div>${window.GymQR && url ? `<div class="q"><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(url, 'M'))}">Member app</div>` : ''}</div>`;
+    ${plus.on ? '' : `<i>${price ? `${money(price)} a month. ` : ''}</i>Subscribe in the member app or at reception.`}</div>${qr}</div>`;
 }
 // p: the plan row; o: { title, sub, css }; body: what goes between the header and the signature
 function printShell(p, o, body, plus, kind) {
@@ -630,27 +642,28 @@ function printShell(p, o, body, plus, kind) {
   const sig = WK.sigPrint || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sup.signature || '') ? sup.signature : '');
   const consult = sup.consult_phone || sup.clinic_phone || '';
   const approvedOn = p.reviewed_at ? fmtDay(p.reviewed_at.slice(0, 10)) : '';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(o.title)} · ${esc(ME.gym?.name || 'Giants Gym')}</title>
-  <style>${PRINT_CSS}${o.css || ''}</style></head><body><div class="wrap">
+  const ur = o.lang === 'ur';
+  return `<!DOCTYPE html><html ${ur ? 'lang="ur"' : ''}><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(o.title)} · ${esc(ME.gym?.name || 'Giants Gym')}</title>
+  <style>${ur ? `@font-face { font-family: 'GG Urdu'; font-weight: 400; src: url('${new URL('assets/fonts/nastaliq-400.woff2', location.href).href}'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; } @font-face { font-family: 'GG Urdu'; font-weight: 700; src: url('${new URL('assets/fonts/nastaliq-700.woff2', location.href).href}'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF; }` : ''}${PRINT_CSS}${ur ? PRINT_CSS_UR : ''}${o.css || ''}</style></head><body><div class="wrap">
   <header class="hero">
     <img class="logo" src="${esc(logo)}" alt="">
     <div><h1>${esc((ME.gym?.name || 'Giants Gym').replace(/^(\S+)/, '<b>$1</b>')).replace(/&lt;(\/?)b&gt;/g, '<$1b>')}</h1><div class="sub">${o.sub}</div></div>
-    <div class="seal">APPROVED<small>${esc(approvedOn)}</small></div>
+    <div class="seal">${ur ? 'منظور شدہ' : 'APPROVED'}<small dir="${ur ? 'rtl' : 'ltr'}">${ur && p.reviewed_at ? urDay(p.reviewed_at) : esc(approvedOn)}</small></div>
     <div class="who"><b>${esc(p.members?.full_name || '')}</b><span>${esc(p.members?.member_code || '')}${p.members?.section ? ' · ' + esc(SECTION_LABEL[p.members.section] || '') : ''}</span></div>
   </header>
-  ${body}
-  ${printPlus(plus, kind)}
+  ${ur ? '<div class="ur" dir="rtl">' : ''}${body}
+  ${printPlus(plus, kind, ur)}${ur ? '</div>' : ''}
   <div class="closing"><div class="sign">
     <div class="sup">${clinicLogo ? `<img class="clogo" src="${esc(clinicLogo)}" alt="">` : ''}<div>
       <b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
       <span class="tt">${esc(sup.title || 'Medical supervisor')}</span>
       ${creds.length ? `<div class="clinic">${creds.map(esc).join(' · ')}</div>` : ''}
       ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b></div>` : ''}</div></div>
-    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small>Approved${approvedOn ? ' ' + approvedOn : ''}</small></div>
+    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small ${ur ? 'dir="rtl"' : ''}>${ur ? `منظوری کی تاریخ: ${p.reviewed_at ? urDay(p.reviewed_at) : ''}` : `Approved${approvedOn ? ' ' + approvedOn : ''}`}</small></div>
   </div>
-  ${consult ? `<div class="consult"><span class="ic">✚</span><div>For a quick consultation, contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b></div></div>` : ''}
+  ${consult ? `<div class="consult"><span class="ic">✚</span><div ${ur ? 'dir="rtl" class="urt"' : ''}>${ur ? `فوری مشورے کے لیے رابطہ کریں: <b dir="ltr">${esc(sup.name || '')}</b> <b class="ph" dir="ltr">${esc(consult)}</b>` : `For a quick consultation, contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b>`}</div></div>` : ''}
   <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div></div>
-  </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  </div><script>window.onload=()=>document.fonts.ready.then(()=>setTimeout(()=>window.print(),400))<\/script></body></html>`;
 }
 // open the print window first (pop-up blockers), then fill it
 async function openPrint(memberId, html) {
