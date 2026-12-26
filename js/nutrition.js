@@ -1,6 +1,6 @@
 // Staff app: members' food diaries (054_nutrition.sql). Administrator, managers and trainers.
 // Members log food in the member app (Food tab, Giants Plus). Shared helpers: js/nutri.js.
-const NU = { tab: 'members', days: 7, q: '', foodQ: '', foodCat: '' };
+const NU = { tab: 'diet', days: 7, q: '', foodQ: '', foodCat: '' };
 const nuCanSee = () => ['owner', 'manager', 'trainer'].includes(ME.role);
 const NU_SETUP = 'Run <b>054_nutrition.sql</b> in Supabase to turn on food diaries.';
 
@@ -9,10 +9,11 @@ VIEWS.nutrition = {
   async render(el) {
     if (!nuCanSee()) { el.innerHTML = '<p class="muted">Only the administrator, managers and trainers can see food diaries.</p>'; return; }
     el.innerHTML = `
-      <div class="seg seg-scroll" role="tablist">${[['members', 'Members’ diaries'], ['foods', 'Food list']].map(([k, l]) => `<button type="button" data-nutab="${k}" aria-selected="${NU.tab === k}">${l}</button>`).join('')}</div>
+      <div class="seg seg-scroll" role="tablist">${[['diet', 'Diet plans'], ['messages', 'Messages'], ['members', 'Members’ diaries'], ['foods', 'Food list']].map(([k, l]) => `<button type="button" data-nutab="${k}" aria-selected="${NU.tab === k}">${l}</button>`).join('')}</div>
       <div id="nu-pane" class="nu-pane"></div>`;
-    el.querySelectorAll('[data-nutab]').forEach(b => b.addEventListener('click', () => { NU.tab = b.dataset.nutab; VIEWS.nutrition.render(el); }));
-    NU.tab === 'foods' ? nuFoodsPane($('nu-pane')) : nuMembersPane($('nu-pane'));
+    el.querySelectorAll('[data-nutab]').forEach(b => b.addEventListener('click', () => { if (DT.S?.dirty && !confirm('Leave without saving the changes?')) return; DT.id = null; DT.S = null; NU.tab = b.dataset.nutab; VIEWS.nutrition.render(el); }));
+    ({ diet: dtPane, messages: coachPane, foods: nuFoodsPane, members: nuMembersPane }[NU.tab] || dtPane)($('nu-pane'));
+    if (NU.tab !== 'diet') dtBadge().catch(() => {});
   },
 };
 
@@ -205,4 +206,5 @@ async function memberNutriBlock(mem, body) {
   const anchor = body.querySelector('.plus-mem') || body.querySelector('.bio-mem') || body.querySelector('dl.facts');
   anchor ? anchor.before(box) : body.append(box);
   box.querySelector('#nu-open').addEventListener('click', () => openNutriDiary(mem));
+  memberDietBlock(mem, box).catch(() => {});
 }

@@ -549,20 +549,8 @@ function reviewForm(p, approve) {
 }
 
 /* ---------------- approved plan: PDF and WhatsApp ---------------- */
-function planHTMLForPrint(p) {
-  const S = WK.S, X = id => WK.ex.find(x => x.id === id) || {};
-  const G = ME.gymRow || {}, sup = typeof supervisorOf === 'function' ? supervisorOf(G) : { name: 'Dr Hammad', title: 'Medical supervisor', credentials: '' };
-  const creds = String(sup.credentials || '').split(/\n|·/).map(x => x.trim()).filter(Boolean);
-  const logo = new URL('assets/giants-gym-logo.jpg', location.href).href;
-  const clinicLogo = sup.clinic_logo !== false ? new URL('assets/clinic-logo.png', location.href).href : '';
-  const sig = WK.sigPrint || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sup.signature || '') ? sup.signature : '');
-  const consult = sup.consult_phone || sup.clinic_phone || '';
-  const end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null;
-  const approvedOn = p.reviewed_at ? fmtDay(p.reviewed_at.slice(0, 10)) : '';
-  const nEx = S.days.reduce((t, d) => t + d.items.length, 0);
-  const fact = (k, v) => `<div class="fact"><span>${k}</span><b>${v || '–'}</b></div>`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(p.name)} · ${esc(ME.gym?.name || 'Giants Gym')}</title>
-  <style>
+// the look shared by the printed workout plan and the printed diet plan
+const PRINT_CSS = `
     @page { size: A4; margin: 12mm 11mm 14mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { font: 11.5px/1.45 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #15161a; margin: 0; background: #fff; }
@@ -617,18 +605,71 @@ function planHTMLForPrint(p) {
     .consult b.ph { color: #ffd400; font-size: 14px; letter-spacing: .03em; white-space: nowrap; } .consult small { color: #b9bac1; display: block; }
     .sigline small { color: #6c6d75; }
     .foot { margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; color: #8a8b93; font-size: 9.5px; border-top: 1px solid #eee; padding-top: 6px; }
-  </style></head><body><div class="wrap">
+    .small-note { color: #6c6d75; font-size: 10px; margin: 4px 0 10px; }
+    .plusbox { display: flex; align-items: center; gap: 14px; border-radius: 12px; border: 2px solid #ffd400; background: #0d0d0f; color: #fff; padding: 10px 14px; margin: 8px 0 12px; break-inside: avoid; }
+    .plusbox .w { flex: none; font-weight: 900; font-size: 13px; line-height: 1; text-transform: uppercase; } .plusbox .w b { display: block; font-size: 26px; color: #ffd400; margin-top: 2px; }
+    .plusbox .t { flex: 1; font-size: 11px; line-height: 1.45; } .plusbox .t b { font-size: 13px; display: block; } .plusbox .t i { font-style: normal; color: #ffd400; font-weight: 800; white-space: nowrap; }
+    .plusbox .q { flex: none; text-align: center; font-size: 8.5px; } .plusbox .q img { display: block; width: 62px; height: 62px; background: #fff; border-radius: 6px; padding: 3px; margin: 0 auto 2px; }
+`;
+const printFact = (k, v) => `<div class="fact"><span>${k}</span><b>${v || '–'}</b></div>`;
+// Giants Plus on the printed plan: how to log it and talk to the trainer in the app (nothing for members it is hidden from)
+function printPlus(plus, kind) {
+  const g = ME.gymRow || {}; if (!plus || plus.blocked) return '';
+  const keys = kind === 'diet' ? ['nutrition', 'diet'] : ['lifts'], extra = keys.some(k => plus[k]) || plus.coach; if (!extra) return '';
+  const words = String(plus.name || 'Giants Plus').split(' '), big = words.pop(), price = Number(plus.price || 0);
+  const url = typeof MEMBER_APP_URL === 'function' ? MEMBER_APP_URL() : '', what = kind === 'diet' ? 'Tick off each meal and see your calories and protein add up' : 'Log your weights for every set and watch your best lifts grow';
+  return `<div class="plusbox"><div class="w">${esc(words.join(' '))}<b>${esc(big)}+</b></div><div class="t"><b>${plus.on ? 'Use this plan in your app' : 'Follow this plan in your app'}</b>${what}. ${plus.coach ? 'Ask your trainer about it by message, any time. ' : ''}
+    ${plus.on ? '' : `<i>${price ? `${money(price)} a month. ` : ''}</i>Subscribe in the member app or at reception.`}</div>${window.GymQR && url ? `<div class="q"><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(GymQR.svg(url, 'M'))}">Member app</div>` : ''}</div>`;
+}
+// p: the plan row; o: { title, sub, css }; body: what goes between the header and the signature
+function printShell(p, o, body, plus, kind) {
+  const G = ME.gymRow || {}, sup = typeof supervisorOf === 'function' ? supervisorOf(G) : { name: 'Dr Hammad', title: 'Medical supervisor', credentials: '' };
+  const creds = String(sup.credentials || '').split(/\n|·/).map(x => x.trim()).filter(Boolean);
+  const logo = new URL('assets/giants-gym-logo.jpg', location.href).href;
+  const clinicLogo = sup.clinic_logo !== false ? new URL('assets/clinic-logo.png', location.href).href : '';
+  const sig = WK.sigPrint || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sup.signature || '') ? sup.signature : '');
+  const consult = sup.consult_phone || sup.clinic_phone || '';
+  const approvedOn = p.reviewed_at ? fmtDay(p.reviewed_at.slice(0, 10)) : '';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.members?.full_name || '')} · ${esc(o.title)} · ${esc(ME.gym?.name || 'Giants Gym')}</title>
+  <style>${PRINT_CSS}${o.css || ''}</style></head><body><div class="wrap">
   <header class="hero">
     <img class="logo" src="${esc(logo)}" alt="">
-    <div><h1>${esc((ME.gym?.name || 'Giants Gym').replace(/^(\S+)/, '<b>$1</b>')).replace(/&lt;(\/?)b&gt;/g, '<$1b>')}</h1><div class="sub">Personal training programme</div></div>
+    <div><h1>${esc((ME.gym?.name || 'Giants Gym').replace(/^(\S+)/, '<b>$1</b>')).replace(/&lt;(\/?)b&gt;/g, '<$1b>')}</h1><div class="sub">${o.sub}</div></div>
     <div class="seal">APPROVED<small>${esc(approvedOn)}</small></div>
     <div class="who"><b>${esc(p.members?.full_name || '')}</b><span>${esc(p.members?.member_code || '')}${p.members?.section ? ' · ' + esc(SECTION_LABEL[p.members.section] || '') : ''}</span></div>
   </header>
-  <div class="facts">
-    ${fact('Programme', esc(p.name) + (p.version > 1 ? ` <small>(v${p.version})</small>` : ''))}
+  ${body}
+  ${printPlus(plus, kind)}
+  <div class="closing"><div class="sign">
+    <div class="sup">${clinicLogo ? `<img class="clogo" src="${esc(clinicLogo)}" alt="">` : ''}<div>
+      <b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
+      <span class="tt">${esc(sup.title || 'Medical supervisor')}</span>
+      ${creds.length ? `<div class="clinic">${creds.map(esc).join(' · ')}</div>` : ''}
+      ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b></div>` : ''}</div></div>
+    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small>Approved${approvedOn ? ' ' + approvedOn : ''}</small></div>
+  </div>
+  ${consult ? `<div class="consult"><span class="ic">✚</span><div>For a quick consultation, contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b></div></div>` : ''}
+  <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div></div>
+  </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+}
+// open the print window first (pop-up blockers), then fill it
+async function openPrint(memberId, html) {
+  const w = window.open('', '_blank');
+  if (!w) return toast('Allow pop-ups for this site to download the PDF.', 'bad');
+  w.document.write('<p style="font:14px sans-serif;padding:2rem">Preparing the plan…</p>');
+  const [sig, plus] = await Promise.all([crispSignature(supervisorOf?.(ME.gymRow)?.signature).catch(() => null), sb.rpc('plus_state', { p_member: memberId }).then(r => r.data, () => null)]);
+  WK.sigPrint = sig;
+  w.document.open(); w.document.write(html(plus)); w.document.close();
+}
+function planHTMLForPrint(p, plus) {
+  const S = WK.S, X = id => WK.ex.find(x => x.id === id) || {};
+  const end = p.start_date && p.weeks ? addDaysISO(p.start_date, p.weeks * 7 - 1) : null;
+  const nEx = S.days.reduce((t, d) => t + d.items.length, 0);
+  return printShell(p, { title: p.name, sub: 'Personal training programme' }, `<div class="facts">
+    ${printFact('Programme', esc(p.name) + (p.version > 1 ? ` <small>(v${p.version})</small>` : ''))}
     <div class="fact goal"><span>Goal</span><b>${esc(p.goal || '–')}</b></div>
-    ${fact('Level', esc(titleCase(p.level || '–')))}${fact('Days a week', p.days_per_week || S.days.length)}
-    ${fact('Starts', p.start_date ? fmtDay(p.start_date) : '')}${fact('Ends', end ? fmtDay(end) : '')}${fact('Length', p.weeks ? p.weeks + ' weeks' : '')}${fact('Exercises', nEx)}
+    ${printFact('Level', esc(titleCase(p.level || '–')))}${printFact('Days a week', p.days_per_week || S.days.length)}
+    ${printFact('Starts', p.start_date ? fmtDay(p.start_date) : '')}${printFact('Ends', end ? fmtDay(end) : '')}${printFact('Length', p.weeks ? p.weeks + ' weeks' : '')}${printFact('Exercises', nEx)}
   </div>
   <div class="week">${S.days.map((d, i) => `<span><i>${i + 1}</i>${esc(d.name)}</span>`).join('')}</div>
   ${p.precautions ? `<div class="box prec"><b>⚕ Medical precautions:</b> ${esc(p.precautions)}</div>` : ''}
@@ -650,26 +691,11 @@ function planHTMLForPrint(p) {
       <p style="margin:6px 0 0">Tempo 3-1-1 = 3 s down, 1 s pause, 1 s up. Write the weight you used in <b>Log</b>.</p></div>
     <div class="g"><h4>Stop and tell your trainer if you feel</h4>
       <p style="margin:0" class="stop">Chest pain or tightness · dizziness or faintness · unusual breathlessness · sharp or shooting joint pain · palpitations</p></div>
-  </div>
-  <div class="closing"><div class="sign">
-    <div class="sup">${clinicLogo ? `<img class="clogo" src="${esc(clinicLogo)}" alt="">` : ''}<div>
-      <b class="nm">${esc(sup.name || realName(p.reviewed_by) || '')}</b>
-      <span class="tt">${esc(sup.title || 'Medical supervisor')}</span>
-      ${creds.length ? `<div class="clinic">${creds.map(esc).join(' · ')}</div>` : ''}
-      ${sup.clinic ? `<div class="clinic"><b>${esc(sup.clinic)}</b></div>` : ''}</div></div>
-    <div class="sigline"><div class="ln">${sig ? `<img src="${sig}" alt="Signature">` : esc(sup.name || '')}</div><small>Approved${approvedOn ? ' ' + approvedOn : ''}</small></div>
-  </div>
-  ${consult ? `<div class="consult"><span class="ic">✚</span><div>For a quick consultation, contact <b>${esc(sup.name || 'the medical supervisor')}</b> at <b class="ph">${esc(consult)}</b></div></div>` : ''}
-  <div class="foot"><span>${esc(ME.gym?.name || 'Giants Gym')}${G.address ? ' · ' + esc(G.address) : ''}${G.phone ? ' · ' + esc(G.phone) : ''}</span><span>Plan ${esc(String(p.id).slice(0, 8).toUpperCase())} · v${p.version} · printed ${fmtDay(todayISO())}</span></div></div>
-  </div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
+  </div>`, plus, 'workout');
 }
 async function printPlan(p) {
   if (p.status !== 'approved') return toast('Only approved plans can be printed.', 'bad');
-  const w = window.open('', '_blank');
-  if (!w) return toast('Allow pop-ups for this site to download the PDF.', 'bad');
-  w.document.write('<p style="font:14px sans-serif;padding:2rem">Preparing the plan…</p>');
-  WK.sigPrint = await crispSignature(supervisorOf?.(ME.gymRow)?.signature).catch(() => null);
-  w.document.open(); w.document.write(planHTMLForPrint(p)); w.document.close();
+  openPrint(p.member_id, plus => planHTMLForPrint(p, plus));
 }
 // Make the signature print sharp: trim the empty edges, darken faint strokes to one deep ink colour,
 // and keep it at high resolution so it isn't squashed or blurred on paper

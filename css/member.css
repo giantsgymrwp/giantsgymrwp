@@ -782,3 +782,16 @@ html.mb-self .mb-rest { bottom: calc(10px + env(safe-area-inset-bottom)); flex-w
 /* coming soon items (086) */
 .sh-soon { background: #ffe600; color: #0b0b0c; } .sh-st.coming { color: var(--mb-yellow); }
 html[data-theme="light"] .sh-st.coming { color: #7a6000; }
+/* my diet plan and trainer messages (087) */
+.fd-seg { margin-bottom: 1rem; }
+.my-tot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: .2rem 0 .8rem; } .my-tot span { display: grid; color: var(--mb-soft); font-size: .76rem; } .my-tot b { color: var(--mb-chalk); font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+.my-mh { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; } .my-mh h2 { margin: 0 0 .3rem !important; }
+.my-opt + .my-opt { border-top: 1px dashed rgb(var(--mb-fg) / .16); margin-top: .8rem; padding-top: .7rem; } .my-or { margin: 0 0 .1rem; font-size: .8rem; font-weight: 700; color: var(--mb-accent); }
+.my-opt ul { list-style: none; margin: 0; padding: 0; } .my-opt li { display: flex; justify-content: space-between; gap: .8rem; padding: .4rem 0; } .my-opt li b { text-align: right; flex: none; max-width: 50%; } .my-opt em { font-style: normal; color: var(--mb-soft); font-size: .85em; }
+.my-f { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .4rem; } .my-f .btn { flex: none; }
+.my-meal.done { box-shadow: inset 0 0 0 1.5px rgba(70, 224, 138, .45); } .my-meal.done li { opacity: .7; }
+.px-ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .25rem; color: var(--mb-mid); font-size: .92rem; } .px-ph { font-size: 1.05rem; margin: .5rem 0 .2rem; }
+.co-ask { margin: 0 0 1rem; display: flex; align-items: center; justify-content: center; gap: .5rem; } .co-ask svg { width: 20px; height: 20px; }
+.my-link { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; color: var(--mb-chalk); font: inherit; cursor: pointer; } .my-link > span:first-child { display: grid; } .my-link small { color: var(--mb-soft); }
+.mb-body .co-box { max-height: none; margin-bottom: .8rem; } .mb-body .co-m { background: var(--mb-plate); border: 0; } .mb-body .co-m.me { background: var(--mb-yellow); color: #111; } .mb-body .co-m.me small, .mb-body .co-m.me em { color: rgba(0, 0, 0, .68); }
+.my-head .nu-kbar { height: 8px; border-radius: 99px; background: rgb(var(--mb-fg) / .12); overflow: hidden; margin: 0; } .my-head .nu-kbar i { display: block; height: 100%; border-radius: inherit; background: var(--mb-yellow); transition: width .35s; }

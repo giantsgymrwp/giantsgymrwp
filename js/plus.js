@@ -5,6 +5,8 @@ const PLUS_BENEFITS = [
   ['workout', 'Workout plan in the app', 'Their workout plan from the trainer (members on personal training always keep theirs)'],
   ['consult', 'Clinic consultation', 'Ask the clinic for nutrition and training advice from the app'],
   ['nutrition', 'Food diary & nutrition', 'Log meals from the Pakistani food list, calories, protein and water against daily goals'],
+  ['diet', 'Diet plan', 'Their diet plan in the Food tab, with “I ate this” for each meal (members on personal training can always read theirs)'],
+  ['coach', 'Messages with the trainer', 'Members ask their trainer about their workout or diet plan, and get the answer in the app'],
   ['lifts', 'Workout log & best lifts', 'Members log their sets (kilos, or the plate number on machines) and see their best lifts grow'],
 ];
 const PLUS_MONTHS = [1, 3, 6, 12];

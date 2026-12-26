@@ -123,3 +123,23 @@ function wireGoalsForm(form) {
     return { ...v, profile };
   };
 }
+
+/* ---------- diet plans (087): shared by the staff builder, the print and the member app ---------- */
+// slot, name, which meal of the food diary it counts as
+const DIET_SLOTS = [['sehri', 'Sehri', 'breakfast'], ['breakfast', 'Breakfast', 'breakfast'], ['midmorning', 'Mid-morning', 'snacks'], ['lunch', 'Lunch', 'lunch'],
+  ['evening', 'Evening snack', 'snacks'], ['pre', 'Before training', 'snacks'], ['post', 'After training', 'snacks'], ['iftar', 'Iftar', 'dinner'], ['dinner', 'Dinner', 'dinner'], ['bed', 'Before bed', 'snacks']];
+const slotName = k => (DIET_SLOTS.find(s => s[0] === k) || [, 'Meal'])[1];
+const slotMeal = k => (DIET_SLOTS.find(s => s[0] === k) || [, , 'snacks'])[2];
+const dietItems = o => (o?.items || []).map(i => ({ ...i, ...foodFor(i, Number(i.qty) || 0) }));      // values for the amount given
+const dietOption = o => nutriTotals(dietItems(o));
+const dietDay = meals => nutriTotals((meals || []).flatMap(m => dietItems(m.options?.[0])));                // first choice of each meal
+// "2 × 1 medium roti" reads badly on a plan: 2 medium roti
+function dietAmount(i) {
+  const q = Number(i.qty) || 0, s = String(i.serving || ''), m = s.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+  const nice = v => ({ 0.25: '¼', 0.5: '½', 0.75: '¾' }[v] || (v % 1 === 0.5 ? `${Math.floor(v)}½` : g1(v)));
+  if (!m) return `${nice(q)} × ${s || 'serving'}`;
+  const n = nRound(q * Number(m[1]), 2);
+  if (/\+|^-/.test(m[2])) return q === 1 ? s : `${nice(q)} × ${s}`;
+  const plural = n > 1 ? m[2].replace(/^(boiled |fried )?(egg white|egg|bowl|slice|cup|plate|breast|serving|fruit|glass|scoop|tablespoon|teaspoon|piece|bar|handful|bottle|can|packet|kebab|samosa|naan|paratha|date)(?![a-z])/i, (_, a, w) => `${a || ''}${w}${/ss$/i.test(w) ? 'es' : 's'}`) : m[2];
+  return `${nice(n)} ${plural}`.trim();
+}

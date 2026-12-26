@@ -2538,3 +2538,19 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 /* shop: coming soon (086) */
 .shf-soon { display: grid; gap: .8rem; } .shf-soon [hidden] { display: none; }
 .shop-card.is-soon { border-color: rgba(255, 230, 0, .45); }
+/* diet plans and messages (087) */
+.dt-chips { margin-bottom: .8rem; } .dt-cond { color: #ffb800; } html[data-theme="light"] .dt-cond { color: #8a5a00; }
+.dt-meals { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.dt-meal { margin: 0; padding: .9rem 1rem; min-width: 0; } .dt-meal header { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; } .dt-meal h3 { margin: 0 auto 0 0; font-size: 1.02rem; } .dt-meal header input { width: auto; padding: .35rem .5rem; font-size: .85rem; }
+.dt-opt + .dt-opt { border-top: 1px dashed var(--border); margin-top: .5rem; padding-top: .5rem; } .dt-or { margin: 0; font-size: .78rem; font-weight: 700; color: var(--brand-text); }
+.dt-item { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; } .dt-n { flex: 1; min-width: 0; display: grid; } .dt-n small { font-weight: 500; }
+.dt-q { display: inline-flex; align-items: center; gap: .3rem; } .dt-q b { min-width: 1.9rem; text-align: center; font-variant-numeric: tabular-nums; } .dt-item .icon-btn { width: 36px; height: 36px; }
+.dt-optf { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; } .dt-optf .link-btn { min-height: 36px; } .dt-optf span { margin-right: auto; } .dt-meal > .btn { margin-top: .5rem; }
+.dt-addmeal { display: flex; gap: .5rem; } .dt-addmeal select { width: auto; flex: 0 1 14rem; }
+.dt-total { margin: 0; padding: .8rem 1rem; position: sticky; top: calc(var(--topbar-h, 60px) + 4px); z-index: 5; } .dt-tot { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; } .dt-k b { font-size: 1.5rem; } .dt-m small { color: var(--muted); } .dt-tot .btn { margin-left: auto; }
+.dt-flags { margin: .5rem 0 0; padding: .5rem .8rem .5rem 1.7rem; border-radius: 10px; background: rgba(255, 184, 0, .08); border: 1px solid rgba(255, 184, 0, .35); font-size: .87rem; }
+.dt-health .chips { margin: .3rem 0; }
+.co-box { display: flex; flex-direction: column; gap: .5rem; max-height: 52vh; overflow: auto; padding: .2rem; } .co-m { align-self: flex-start; max-width: 85%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; padding: .5rem .8rem; } .co-m.me { align-self: flex-end; border-radius: 14px 14px 4px 14px; border-color: var(--brand-text); }
+.co-m p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .co-m small { color: var(--muted); font-size: .74rem; } .co-m em { display: block; font-style: normal; font-size: .74rem; font-weight: 700; color: var(--brand-text); }
+.co-f { display: flex; gap: .5rem; align-items: flex-end; margin-top: .8rem; } .co-f textarea { flex: 1; min-width: 0; } .co-last { white-space: nowrap; }
+@media (max-width: 640px) { .dt-total { position: static; } .dt-addmeal select { flex: 1; } }

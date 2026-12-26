@@ -23,7 +23,7 @@ const TABS = [['home', 'Home', '<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 
   ['progress', 'Progress', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
   ['more', 'More', '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>']];
 // Pages that open from the More menu (each with its own Back button)
-const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Gear', clinic: 'Ask the clinic', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
+const PAGES = { receipts: 'Receipts', notes: 'Notifications', visits: 'My visits', plus: 'Giants Plus', shop: 'Giants Gear', clinic: 'Ask the clinic', chat: 'My trainer', feedback: 'Feedback', gym: 'Timings and contact', details: 'My details' };
 const isPlace = k => TABS.some(t => t[0] === k) || (!SELF && !!PAGES[k]);
 // ?self=1: the administrator's own workout area inside the staff app (076). Same login as the staff app,
 // so never sign out from here, and only the training, food and progress tabs.
@@ -163,7 +163,7 @@ async function load() {
     root().innerHTML = `<section class="mb-login"><p class="mb-alert">Couldn't load your details: ${esc(errText(error))}</p><button class="btn btn-primary" onclick="load()">Try again</button></section>`;
     return;
   }
-  MB.data = data;
+  MB.data = data; FD.diet = undefined;   // look again: Giants Plus or the plan may have changed
   ME.gym = { name: data.gym?.name };
   const want = (location.hash || '').slice(1);
   if (isPlace(want)) { if (PAGES[want]) { MB.tab = 'more'; MB.page = want; MB.from = 'home'; } else MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
@@ -431,13 +431,15 @@ function wireHome(D) {
 }
 
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
-const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'] };
+const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'], diet: ['🥗', 'Diet plan', 'Your meals, ticked off as you eat'], coach: ['💬', 'Trainer messages', 'Ask about your plan any time'] };
 // line icons for the benefits (the emoji above stay for plain-text places)
 const CLINIC_D = '<image href="assets/clinic-d.svg" width="24" height="24"/>';   // the clinic app's own icon
 const PLUS_IC = {
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   consult: CLINIC_D,
+  diet: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18"/><path d="M17 21v-8c-2 0-3-1.5-3-4.5S15.5 3 17 3z"/>',
+  coach: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/><path d="M9 11h7M9 14h4"/>',
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
   lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
 };
@@ -476,7 +478,7 @@ function lockedHTML(D, k) {
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
     <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
     <h2>Unlock ${PLUS_ITEMS[k][1].toLowerCase()}</h2>
-    <p class="px-lead">${PLUS_ITEMS[k][1]} ${k === 'videos' ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
+    <p class="px-lead">${PLUS_ITEMS[k][1]} ${k === 'videos' || k === 'coach' ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
     <div class="px-also">${plusKeys(p).filter(x => x !== k).map(x => `<span>${ic(PLUS_IC[x])}${PLUS_ITEMS[x][1]}</span>`).join('')}</div>
     <div class="px-buy">
       ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
@@ -489,7 +491,9 @@ function wirePlus(D) {
   root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.plusGo;
     if (k === 'consult') return consultSheet(D);
-    if (k === 'nutrition') return go('food');
+    if (k === 'nutrition') { FD.view = 'diary'; return go('food'); }
+    if (k === 'diet') { if (FD.diet?.has) FD.view = 'plan'; else toast('You don’t have a diet plan yet. Ask your trainer for one.'); return go('food'); }
+    if (k === 'coach') return openPage('chat');
     MB.sub = k === 'videos' ? 'lib' : k === 'lifts' ? 'log' : 'plan'; go('training');
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
@@ -662,11 +666,44 @@ function ptSheet() {
   });
 }
 
+/* ---------------- messages with the trainer (087, Giants Plus) ---------------- */
+const coachOn = D => !SELF && !!D.plus?.coach && !plusBlocked(D);
+const hasAnyPlan = D => D.member.pt || (D.workout || []).length || D.workout_locked || (D.diet || []).length || FD.diet?.has;
+const coachBtnHTML = (D, topic) => coachOn(D) && !plusLocked(D, 'coach') ? `<button class="btn btn-ghost btn-block co-ask" data-coach="${topic}">${ic(PLUS_IC.coach)} Ask my trainer about this plan</button>` : '';
+// on a plan the member can read: what Giants Plus adds (log it, talk to the trainer)
+function planPlusHTML(D, kind) {
+  const p = D.plus; if (!p || p.on || SELF || plusBlocked(D)) return '';
+  const log = kind === 'diet' ? p.nutrition || p.diet : p.lifts; if (!log && !p.coach) return '';
+  const what = [log && (kind === 'diet' ? 'Tick off each meal and see your calories and protein add up' : 'Log your weights and see your best lifts grow'), p.coach && 'Ask your trainer about this plan by message'].filter(Boolean);
+  return `<section class="px-card px-plan" aria-label="${esc(plusName(D))}"><div class="px-top">${plusWordmark(D)}</div><h2 class="px-ph">Get more from this ${kind === 'diet' ? 'diet plan' : 'workout plan'}</h2>
+    <ul class="px-ul">${what.map(x => `<li>${x}</li>`).join('')}</ul>
+    <div class="px-buy">${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}${plusWaiting(D) ? '<p class="px-wait">✓ Request sent. Reception will confirm it.</p>' : `<button class="btn px-btn" data-plus-get>Get ${esc(plusName(D))}</button>`}</div></section>`;
+}
+const wireCoach = r => r.querySelectorAll('[data-coach]').forEach(b => b.addEventListener('click', () => { MB.topic = b.dataset.coach; openPage('chat'); }));
+async function fillChat(quiet) {
+  const box = $('mb-chat'); if (!box) return;
+  const { data: c, error } = await sb.rpc('member_chat');
+  if (!box.isConnected) return;
+  if (error) { if (!quiet) box.innerHTML = `<section class="mb-card"><p class="muted" style="margin:0">${/member_chat|schema cache/i.test(error.message) ? 'Messages aren’t switched on yet.' : esc(errText(error))}</p></section>`; return; }
+  if (!c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
+  const key = JSON.stringify(c.items.map(x => x.id)); if (quiet && key === box.dataset.key) return; box.dataset.key = key;
+  const T = { workout: 'Workout plan', diet: 'Diet plan' }, typed = $('mb-cmsg')?.value || '';
+  const list = c.items.map(x => `<div class="co-m ${x.me ? 'me' : ''}">${T[x.topic] ? `<em>${T[x.topic]}</em>` : ''}<p dir="auto">${esc(x.body)}</p><small>${x.me ? '' : esc(first(x.by || 'Trainer')) + ', '}${noteAgo(x.at)}</small></div>`).join('');
+  box.innerHTML = `<p class="muted small" style="margin:-.4rem 0 .9rem">${c.trainer ? `With ${esc(c.trainer)}, your trainer` : 'With the gym’s trainers'}. For chest pain, fainting or an emergency, don’t wait for a reply: get medical help.</p>
+    <div class="co-box">${list || '<p class="muted small">No messages yet. Ask about an exercise, a meal swap or how your plan is going.</p>'}</div>
+    <form id="mb-cf2" class="co-f" novalidate><textarea id="mb-cmsg" name="b" rows="2" maxlength="1000" dir="auto" placeholder="${MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Write a message'}" aria-label="Message"></textarea><button class="btn btn-primary" id="mb-csend">Send</button></form>`;
+  $('mb-cmsg').value = typed;
+  if (c.items.length > 3) $('mb-cf2').scrollIntoView({ block: 'end' });
+  $('mb-cf2').addEventListener('submit', async e => { e.preventDefault(); const t = $('mb-cmsg').value.trim(); if (!t) return;
+    await busy($('mb-csend'), 'Sending…', async () => { const { error: e2 } = await sb.rpc('member_chat_send', { p_body: t, p_topic: MB.topic || 'general' }); if (e2) return toast(errText(e2), 'bad'); $('mb-cmsg').value = ''; await fillChat(); }); });
+}
+setInterval(() => { if (MB.page === 'chat' && !document.hidden) fillChat(true); }, 20000);
+
 /* ---------------- my plan ---------------- */
 function planHTML(D) {
   if (D.workout_locked) return lockedHTML(D, 'workout') + ((D.diet || []).length ? planHTML({ ...D, workout_locked: false }) : '');
-  const W = (D.workout || [])[0], diet = D.diet || [];
-  if (!W && !diet.length) return `<section class="mb-card"><p>${D.member.pt
+  const W = (D.workout || [])[0], diet = (D.diet || []).filter(d => d.content), dietNew = (D.diet || []).length > diet.length;
+  if (!W && !diet.length && !dietNew) return `<section class="mb-card"><p>${D.member.pt
     ? 'Your trainer is preparing your plan. It appears here once our medical supervisor has approved it.'
     : 'Workout and nutrition plans come with personal training. Your plan appears here once it is approved.'}</p>
     ${D.member.pt ? '' : '<button class="btn btn-primary btn-block" id="mb-pt">Ask for personal training</button>'}</section>`;
@@ -685,8 +722,9 @@ function planHTML(D) {
         <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
         ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
         <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p></details>
-    </section>`;
+    </section>${planPlusHTML(D, 'workout')}${coachBtnHTML(D, 'workout')}`;
   }
+  if (dietNew) html += '<button class="mb-card my-link" data-go-diet><span><b>My diet plan</b><small>See your meals in the Food tab</small></span><span aria-hidden="true">›</span></button>';
   html += diet.map(d => `<section class="mb-card"><h2>${esc(d.title)}</h2><p class="mb-diet" dir="auto">${esc(d.content || '')}</p><p class="muted small">Nutrition plan · ${dayFmt(d.date)}</p></section>`).join('');
   return html;
 }
@@ -868,6 +906,7 @@ async function playVideo(id) {
   openModal({ title: esc(v.title), wide: true, body: `<video class="mv-video" src="${esc(data.signedUrl)}" controls autoplay playsinline ${v.thumb ? `poster="${esc(v.thumb)}"` : ''}></video>${notes}` });
 }
 function wireTraining(D) {
+  wireCoach(root()); root().querySelector('[data-go-diet]')?.addEventListener('click', () => { FD.view = 'plan'; go('food'); });
   wirePlus(D);
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
   if (MB.sub === 'plan') wirePlan(D); else lfWire(D);
@@ -1174,6 +1213,7 @@ function wireShop(root) {
 }
 // More: a plain list; each line opens its own page
 const MORE_IC = {
+  chat: PLUS_IC.coach,
   receipts: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
   visits: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 15.5 2 2 4-4"/>',
   details: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -1201,6 +1241,7 @@ function moreHTML(D) {
       D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', esc(plusName(D)), 'Everything it includes'),
       row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
       D.plus?.consult && !plusBlocked(D) && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
+      coachOn(D) && hasAnyPlan(D) && row('chat', 'My trainer', plusLocked(D, 'coach') ? `Message your trainer with ${esc(plusName(D))}` : 'Ask about your workout or diet plan'),
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
       row('gym', 'Timings and contact'),
@@ -1223,6 +1264,7 @@ ${x}</section>`;
     plus: () => plusCardHTML(D),
     shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
     clinic: () => clinicCardHTML(D),
+    chat: () => plusLocked(D, 'coach') || plusBlocked(D) ? lockedHTML(D, 'coach') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',
     feedback: () => card(`      <form id="mb-fb" class="form" novalidate>
         <div class="seg mb-seg">${[['feedback', 'Feedback'], ['complaint', 'Complaint'], ['suggestion', 'Idea']].map(([v, l], i) => `<label><input type="radio" name="kind" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <div class="mb-rate" role="radiogroup" aria-label="Rating">${['😞', '🙁', '😐', '🙂', '😃'].map((e, i) => `<label><input type="radio" name="rating" value="${i + 1}"><span>${e}</span></label>`).join('')}</div>
@@ -1249,6 +1291,7 @@ function wireMore(D) {
   root().querySelector('[data-more="tour"]')?.addEventListener('click', () => welcome());
   clinicLogoWatch();
   if (MB.page === 'receipts') wireReceipts(D);
+  if (MB.page === 'chat') fillChat();
   if (MB.page === 'shop') shopItems().then(items => { const b = $('mb-shop-page'); if (b) { b.innerHTML = shopListHTML(items); wireShop(b); } });
   fillNotes();
   wirePlus(D);

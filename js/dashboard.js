@@ -559,7 +559,7 @@ function trainingBadge() {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
-    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500); setTimeout(() => typeof mreqBadge === 'function' && mreqBadge().catch(() => {}), 1200);
+    updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); if (typeof dtBadge === 'function') dtBadge().catch(() => {}); fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500); setTimeout(() => typeof mreqBadge === 'function' && mreqBadge().catch(() => {}), 1200);
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route();
   } else if (me.member) {

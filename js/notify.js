@@ -217,6 +217,9 @@ const NOTIF_KINDS = {
   pt_request:       ['Personal training request', 'A trainer asks for a member to be put on personal training with them'],
   pt_decided:       ['Personal training request decided', 'The medical supervisor approves or declines a trainer’s request', 'The trainer who asked'],
   plan_submitted:   ['Workout plan to approve', 'A trainer sends a workout plan for approval'],
+  diet_submitted:   ['Diet plan to approve', 'A trainer sends a diet plan for approval'],
+  diet_reviewed:    ['Diet plan approved or sent back', 'The medical supervisor approves a diet plan or sends it back', 'The trainer who made it'],
+  coach_message:    ['Message from a member', 'A member with Giants Plus asks about their plan', 'Their trainer, or the administrator if they have none'],
   plan_reviewed:    ['Workout plan approved or sent back', 'The medical supervisor approves a plan or sends it back', 'The trainer who made it'],
   member_expired_in: ['Expired member checked in', 'A member whose membership has ended (or who has no plan) punches in on the fingerprint machine (receptionists hear about their own section only)'],
   name_fixed:       ['Member name corrected', 'A receptionist or the manager corrects a member’s name (shows the old and new name)'],
@@ -365,6 +368,8 @@ async function goNotif(n) {
   if (!n.read_at) { n.read_at = new Date().toISOString(); drawBell(); sb.from('notifications').update({ read_at: n.read_at }).eq('id', n.id).then(() => {}); }
   const link = n.link || '';
   if (link === 'workouts:requests') { WK.tab = 'review'; WK.editing = null; location.hash === '#workouts' ? route(true) : (location.hash = '#workouts'); }
+  else if (link.startsWith('diet:')) openDiet(link.slice(5));
+  else if (link.startsWith('coach:')) { DT.id = null; NU.tab = 'messages'; location.hash === '#nutrition' ? route(true) : (location.hash = '#nutrition'); setTimeout(() => openCoach({ id: link.slice(6), full_name: String(n.title || '').replace(/^Message from /, '') }), 500); }
   else if (link.startsWith('workouts:')) { WK.tab = null; openPlan(link.slice(9)); }
   else if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }

@@ -36,8 +36,66 @@ async function fdLoad() {
   if (MB.tab === 'food') draw();
 }
 
+/* ---------- my diet plan (087): made by the trainer, approved by the administrator ---------- */
+async function fdDietLoad() {
+  if (FD.dietBusy) return; FD.dietBusy = true;
+  const { data, error } = await sb.rpc('member_diet'); FD.dietBusy = false;
+  FD.diet = error ? { has: false } : data || { has: false };
+  if (FD.diet.has && !FD.view) FD.view = 'plan';
+  if (MB.tab === 'food') draw();
+}
+const fdHasPlan = () => !!(FD.diet?.has && !(FD.diet.locked && plusBlocked(MB.data)));
+const fdSeg = () => fdHasPlan() ? `<div class="seg mb-sub fd-seg" role="tablist">${[['plan', 'My diet plan'], ['diary', 'Food diary']].map(([k, l]) => `<button data-fd-view="${k}" aria-selected="${FD.view === k}">${l}</button>`).join('')}</div>` : '';
+// is this choice already in today's diary? (each diary entry counts once)
+function fdPlanDone(meals) {
+  const left = {}; (FD.day === fdToday() ? FD.rows || [] : []).forEach(r => { (left[`${r.meal}|${r.food_id || r.name}`] ||= []).push(r.id); });
+  return meals.map(m => { const meal = slotMeal(m.slot); for (let k = 0; k < m.options.length; k++) { const its = m.options[k].items, take = its.map(i => left[`${meal}|${i.food_id || i.name}`]?.[0]);
+    if (its.length && take.every(Boolean) && new Set(take).size === its.length) { its.forEach(i => left[`${meal}|${i.food_id || i.name}`].shift()); return { k, ids: take }; } } return null; });
+}
+function fdPlanHTML(D) {
+  const X = FD.diet, p = X.plan;
+  if (X.locked) return `<section class="mb-card"><h2>Your diet plan is ready</h2><p style="margin:0">Your trainer has made you a diet plan. Open it with ${esc(plusName(D))}, tick off each meal and ask your trainer about it.</p></section>${lockedHTML(D, 'diet')}`;
+  const done = X.log ? fdPlanDone(p.meals) : p.meals.map(() => null), n = done.filter(Boolean).length;
+  const t12f = t => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+  return `<section class="mb-card my-head"><h2>${esc(p.title)}</h2>
+      <div class="my-tot"><span><b>${nFmt(p.kcal)}</b>kcal</span><span><b>${nFmt(p.protein)} g</b>protein</span><span><b>${nFmt(p.carbs)} g</b>carbs</span><span><b>${nFmt(p.fat)} g</b>fat</span></div>
+      ${X.log ? `<div class="nu-kbar"><i style="width:${p.meals.length ? Math.round(n / p.meals.length * 100) : 0}%"></i></div><p class="muted small" style="margin:.4rem 0 0" aria-live="polite">${n === p.meals.length ? 'Every meal done today. Well done!' : `${n} of ${p.meals.length} meals eaten today`}</p>` : ''}
+      ${p.allergies ? `<p class="mb-note"><b>Allergies:</b> ${esc(p.allergies)}</p>` : ''}</section>
+    ${p.meals.map((m, i) => { const d = done[i]; return `<section class="mb-card my-meal ${d ? 'done' : ''}"><div class="my-mh"><h2>${slotName(m.slot)}</h2>${m.time ? `<span class="muted small">${t12f(m.time)}</span>` : ''}</div>
+      ${m.options.map((o, k) => d && d.k !== k ? '' : `<div class="my-opt">${m.options.length > 1 && !d ? `<p class="my-or">${k ? 'Or' : 'First choice'}</p>` : ''}<ul>${o.items.map(it => `<li><span>${esc(it.name)}${it.name_ur ? ` <em lang="ur" dir="rtl">${esc(it.name_ur)}</em>` : ''}</span><b>${esc(dietAmount(it))}</b></li>`).join('')}</ul>
+        <div class="my-f"><span class="muted small">${nFmt(dietOption(o).kcal)} kcal, ${nFmt(dietOption(o).protein)} g protein</span>${X.log ? (d ? `<button class="btn btn-ghost sm" data-my-undo="${i}">✓ Eaten · undo</button>` : `<button class="btn ${k ? 'btn-ghost' : 'btn-primary'} sm" data-my-eat="${i}:${k}">I ate this</button>`) : ''}</div></div>`).join('')}</section>`; }).join('')}
+    ${X.log ? '' : planPlusHTML(D, 'diet')}
+    <section class="mb-card"><p style="margin:0"><b>Water:</b> ${p.water} glasses a day</p>${p.avoid ? `<p><b>Avoid or limit:</b> ${esc(p.avoid)}</p>` : ''}${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
+      <p class="muted small" style="margin-bottom:0">Made by ${esc(X.by || 'your trainer')}, approved by the medical supervisor${p.approved_at ? ` on ${dayFmt(p.approved_at)}` : ''}. If you feel unwell, start a new medicine or have a health problem, stop and ask first.</p></section>
+    ${coachBtnHTML(D, 'diet')}`;
+}
+async function fdEat(i, k, btn) {
+  const m = FD.diet.plan.meals[i], meal = slotMeal(m.slot);
+  await busy(btn, 'Saving…', async () => {
+    const rows = m.options[k].items.map(it => { const v = foodFor(it, it.qty), r = x => x == null ? null : nRound(x, 1);
+      return { member_id: MB.data.member.id, day: fdToday(), meal, food_id: it.food_id || null, name: it.name, serving: it.serving, qty: it.qty, kcal: r(v.kcal) || 0, protein: r(v.protein) || 0, carbs: r(v.carbs) || 0, fat: r(v.fat) || 0, fiber: r(v.fiber), sugar: r(v.sugar), sodium_mg: r(v.sodium_mg) }; });
+    const { error } = await sb.from('food_log').insert(rows);
+    if (error) return toast(errText(error), 'bad');
+    buzz(15); toast(`${slotName(m.slot)} added to your food diary`, 'good'); FD.day = fdToday(); await fdLoad();
+  });
+}
+async function fdUneat(i, btn) {
+  const d = fdPlanDone(FD.diet.plan.meals)[i]; if (!d) return;
+  await busy(btn, '…', async () => { const { error } = await sb.from('food_log').delete().in('id', d.ids); if (error) return toast(errText(error), 'bad'); await fdLoad(); });
+}
+function wireFdPlan(r) {
+  r.querySelectorAll('[data-fd-view]').forEach(b => b.addEventListener('click', () => { FD.view = b.dataset.fdView; if (FD.view === 'plan' && FD.day !== fdToday()) { FD.day = fdToday(); FD.goals !== undefined && fdLoad(); } draw(); }));
+  r.querySelectorAll('[data-my-eat]').forEach(b => b.addEventListener('click', () => { const [i, k] = b.dataset.myEat.split(':').map(Number); fdEat(i, k, b); }));
+  r.querySelectorAll('[data-my-undo]').forEach(b => b.addEventListener('click', () => fdUneat(+b.dataset.myUndo, b)));
+}
+
 function foodHTML(D) {
-  if (plusLocked(D, 'nutrition')) return `<h1 class="mb-h">Food</h1>${lockedHTML(D, 'nutrition')}
+  if (FD.diet === undefined) fdDietLoad();
+  if (fdHasPlan() && FD.view === 'plan') {
+    if (FD.diet.log && !FD.err) { if (!FD.day) FD.day = fdToday(); if (FD.goals === undefined && !FD.loading) fdLoad(); }
+    return `<h1 class="mb-h">Food</h1>${fdSeg()}${fdPlanHTML(D)}`;
+  }
+  if (plusLocked(D, 'nutrition')) return `<h1 class="mb-h">Food</h1>${fdSeg()}${lockedHTML(D, 'nutrition')}
     ${plusBlocked(D) ? '' : `<section class="mb-card"><h2>What you get</h2><ul class="nu-perks"><li>Log breakfast, lunch, dinner and snacks from a list of Pakistani foods</li><li>See calories, protein, carbs and fat against your daily goal</li><li>Track water and see your week</li></ul></section>`}`;
   if (!FD.day) FD.day = fdToday();
   if (FD.err) return `<h1 class="mb-h">Food</h1><section class="mb-card"><p>${esc(FD.err)}</p><button class="btn btn-ghost" id="fd-retry">Try again</button></section>`;
@@ -54,6 +112,7 @@ function foodHTML(D) {
         <input type="date" id="fd-date" max="${today}" value="${FD.day}" hidden>
       </div>
     </div>
+    ${fdSeg()}
     ${G ? `<section class="nu-sum ${R.over ? 'over' : ''}" aria-label="Calories remaining">
         <div class="nu-left"><b data-count="${Math.abs(R.left)}">${nFmt(Math.abs(R.left))}</b><span>${R.over ? 'kcal over' : 'kcal remaining'}</span></div>
         <div class="nu-eq" aria-hidden="true"><span><b>${nFmt(R.goal)}</b>Goal</span><i>−</i><span><b>${nFmt(R.food)}</b>Food</span><i>=</i><span><b>${R.over ? '−' : ''}${nFmt(Math.abs(R.left))}</b>Left</span></div>
@@ -86,6 +145,7 @@ function foodHTML(D) {
 function wireFood(D) {
   wirePlus(D);
   const r = root();
+  wireFdPlan(r); wireCoach(r);
   r.querySelector('#fd-retry')?.addEventListener('click', () => { FD.goals = undefined; FD.err = ''; draw(); });
   r.querySelectorAll('[data-fd-day]').forEach(b => b.addEventListener('click', () => { FD.day = isoAdd(FD.day, +b.dataset.fdDay); fdLoad(); draw(); }));
   const dp = r.querySelector('#fd-date');
