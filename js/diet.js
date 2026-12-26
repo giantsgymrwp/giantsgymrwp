@@ -406,7 +406,8 @@ async function openCoach(m) {
         empty: 'No messages yet. Say hello.', showBy: x => x.me && x.by && x.by !== ME.name,
         hint: d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
         topic: L => [...L].reverse().find(x => !x.me)?.topic || 'general',
-        send: async (t, topic) => { const r = await sb.rpc('coach_reply', { p_member: m.id, p_body: t, p_topic: topic }); if (!r.error) { await load(); if ($('co-list')) coachLoad(); } return r; } });
+        folder: d.folder, reload: () => load(), canDel: x => ME.role === 'owner' || (x.me && x.by === ME.name),
+        send: async (t, topic, photo) => { const r = await sb.rpc('coach_reply', { p_member: m.id, p_body: t, p_topic: topic, ...(photo && { p_photo: photo }) }); if (!r.error) { await load(); if ($('co-list')) coachLoad(); } return r; } });
       chat.el.querySelector('.ch-card').addEventListener('click', () => { if (!side) closeModal(); openMember(m.id); });
       chat.set(d.items, true);
       if ($('co-list')) coachLoad();

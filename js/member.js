@@ -731,10 +731,11 @@ async function fillChat(quiet) {
   if (CHAT) return CHAT.set(c.items);
   CHAT = chatMount(box, { full: true, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', onBack: () => $('mb-back')?.click(),
     avatar: c.trainer ? `<span class="ch-av">${esc(c.trainer.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>` : '<img class="ch-av" src="assets/giants-gym-logo.jpg" alt="">',
-    intro: 'For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.', empty: 'Ask about an exercise, a meal swap or how your plan is going.',
+    intro: `For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.${c.folder ? '<br>Only you, your trainer, the managers and the administrator can see this chat and its photos.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
     placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
     showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general',
-    send: async (t, topic) => { const r = await sb.rpc('member_chat_send', { p_body: t, p_topic: topic }); if (!r.error) await fillChat(true); return r; } });
+    folder: c.folder, reload: () => fillChat(true), canDel: x => x.me,
+    send: async (t, topic, photo) => { const r = await sb.rpc('member_chat_send', { p_body: t, p_topic: topic, ...(photo && { p_photo: photo }) }); if (!r.error) await fillChat(true); return r; } });
   CHAT.set(c.items, true);
 }
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
