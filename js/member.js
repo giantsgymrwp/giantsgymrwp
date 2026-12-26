@@ -433,7 +433,7 @@ function wireHome(D) {
 /* ---------------- Giants Plus (048_member_plus.sql) ---------------- */
 const PLUS_ITEMS = { videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'], workout: ['📋', 'Workout plan', 'Your trainer’s plan, day by day'], consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'], nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'], lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'] };
 // line icons for the benefits (the emoji above stay for plain-text places)
-const CLINIC_D = '<g transform="translate(.4 .9) scale(.0905)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="23" d="M72 42C122 12 246 -18 243 84C240 160 150 217 96 205C54 195 52 138 122 135"/><path stroke-width="15" d="M72 42C50 32 22 38 12 54M72 42C66 64 46 80 20 78"/><path stroke-width="13" d="M116 50L78 236"/><circle cx="130" cy="134" r="12" fill="currentColor" stroke-width="8"/></g>';
+const CLINIC_D = '<image href="assets/clinic-d.svg" width="24" height="24"/>';   // the clinic app's own icon
 const PLUS_IC = {
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
@@ -546,8 +546,8 @@ function clinicLogoWatch() {
   const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.replace('wait', 'play'); io.unobserve(en.target); } }), { threshold: .5 });
   els.forEach(e => io.observe(e));
 }
-// the clinic's logo made simple, like the Giants Gear head: the stethoscope "D" of "Dr" with its needle
-const clinicMark = () => `<svg class="cl-mark" viewBox="0 0 24 24" aria-hidden="true">${CLINIC_D}</svg>`;
+// the clinic app's icon: the lime stethoscope "D" on charcoal
+const clinicMark = () => '<img class="cl-mark" src="assets/clinic-d.svg" alt="" width="24" height="24">';
 function consultSheet(D) {
   if (plusLocked(D, 'consult')) return plusSheet(D);
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
