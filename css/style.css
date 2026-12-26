@@ -2519,7 +2519,7 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .who .avatar { position: relative; }
 .gp-badge { position: absolute; right: -8px; bottom: -11px; padding: .06rem .28rem; border-radius: 6px; background: #ffe600; color: #111; border: 2px solid var(--surface); font: 800 .66rem/1.25 'Montserrat', sans-serif; letter-spacing: 0; white-space: nowrap; }
 /* a newer version of the app is out (js/update.js); sits under open forms */
-#upd-bar { position: fixed; z-index: 85; left: 50%; top: calc(72px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: stretch; width: max-content; max-width: calc(100vw - 1.6rem); border-radius: 14px; overflow: hidden; background: #ffe600; color: #111; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: upd-in .3s ease-out; }
+#upd-bar { position: fixed; z-index: 85; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: stretch; width: max-content; max-width: calc(100vw - 1.6rem); border-radius: 14px; overflow: hidden; background: #ffe600; color: #111; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: upd-in .3s ease-out; }
 #upd-bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; min-height: 52px; }
 #upd-bar .upd-go { display: flex; align-items: center; gap: .7rem; padding: .5rem .6rem .5rem 1rem; text-align: left; }
 #upd-bar .upd-go svg { width: 22px; height: 22px; flex: none; }
@@ -2527,7 +2527,8 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 #upd-bar .upd-go small { font-size: .82rem; font-weight: 600; }
 #upd-bar .upd-x { width: 48px; font-size: 1rem; border-left: 1px solid rgba(0, 0, 0, .18); }
 #upd-bar button:focus-visible { outline: 3px solid #111; outline-offset: -4px; }
-@keyframes upd-in { from { opacity: 0; transform: translate(-50%, -14px); } }
+@keyframes upd-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+.mb-body #upd-bar { bottom: calc(92px + env(safe-area-inset-bottom)); }   /* just above the member app's tab bar */
 @media (prefers-reduced-motion: reduce) { #upd-bar { animation: none; } }
 /* last receipt inside the "Already a member?" box */
 .prev-rc { display: block; margin-top: .3rem; font-size: .88rem; line-height: 1.5; }
@@ -2554,3 +2555,6 @@ html[data-theme="light"] .ts-working { --ts: #a88a00; }
 .co-m p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .co-m small { color: var(--muted); font-size: .74rem; } .co-m em { display: block; font-style: normal; font-size: .74rem; font-weight: 700; color: var(--brand-text); }
 .co-f { display: flex; gap: .5rem; align-items: flex-end; margin-top: .8rem; } .co-f textarea { flex: 1; min-width: 0; } .co-last { white-space: nowrap; }
 @media (max-width: 640px) { .dt-total { position: static; } .dt-addmeal select { flex: 1; } }
+/* keep pop-up messages and the rest timer clear of the update message */
+body:has(#upd-bar) #toasts { bottom: calc(86px + env(safe-area-inset-bottom)); } .mb-body:has(#upd-bar) #toasts { bottom: calc(158px + env(safe-area-inset-bottom)); }
+body:has(.mw-rest.show) #upd-bar { bottom: calc(110px + env(safe-area-inset-bottom)); } .mb-body:has(.mb-rest.show) #upd-bar { bottom: calc(176px + env(safe-area-inset-bottom)); }
