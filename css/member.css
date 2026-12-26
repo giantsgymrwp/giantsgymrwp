@@ -795,5 +795,6 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 /* notifications bell */
 .mb-bell { position: relative; margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--mb-steel); background: var(--mb-plate); color: var(--mb-chalk); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .mb-bell svg { width: 20px; height: 20px; } .mb-bell + .mb-theme { margin-left: 0; } .mb-bell:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
-.mb-bell em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-bell em[hidden] { display: none; }
+.mb-act-ic { position: relative; }
+.mb-bell em, .mb-act-ic em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-act-ic em { font-style: normal; top: -2px; } .mb-bell em[hidden], .mb-act-ic em[hidden] { display: none; }
 .mb-bell.ring svg { animation: bellRing .9s ease; transform-origin: 50% 10%; } @media (prefers-reduced-motion: reduce) { .mb-bell.ring svg { animation: none; } }
