@@ -116,16 +116,18 @@ function mwDrawSum() {
 
 /* ---------- today's workout ---------- */
 const mwLoad = ex => ex?.load || 'kg';
-function mwSetText(l, load) {
+const mwKind = l => l.p != null ? 'plate' : l.min != null ? 'time' : l.kg != null ? 'kg' : 'body';   // older sets keep the form they were written in
+function mwSetText(l) {
+  const load = mwKind(l);
   if (load === 'time') return `${Number(l.min)} min`;
   if (load === 'plate') return `P${l.p} × ${l.r}`;
-  if (load === 'reps') return `× ${l.r}`;
+  if (load === 'body') return `× ${l.r}`;
   return `${Number(l.kg)} kg × ${l.r}`;
 }
 function mwLastText(eid, load) {
   const today = mwToday(), past = (MW.lifts?.logs || []).filter(l => l.e === eid && l.d < today);
   if (!past.length) return '';
-  const d = past.reduce((m, l) => (l.d > m ? l.d : m), past[0].d), sets = past.filter(l => l.d === d);
+  const d = past.reduce((m, l) => (l.d > m ? l.d : m), past[0].d), day = past.filter(l => l.d === d), same = day.filter(l => mwKind(l) === load), sets = same.length ? same : day;
   const top = sets.reduce((a, b) => ((load === 'kg' ? Number(b.kg) : load === 'plate' ? b.p : load === 'time' ? Number(b.min) : b.r) > (load === 'kg' ? Number(a.kg) : load === 'plate' ? a.p : load === 'time' ? Number(a.min) : a.r) ? b : a));
   return `last ${mwSetText(top, load)}`;
 }
@@ -147,7 +149,7 @@ function mwDrawWorkout() {
   let total = 0, got = 0;
   const rows = items.map((i, x) => {
     const ex = mwLib(i.exercise), load = mwLoad(ex), n = Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
-    const logs = ex ? mwLogs(ex.id, today) : [], tick = ex ? null : mwTicks(day);
+    const logs = ex ? mwLogs(ex.id, today).filter(l => mwKind(l) === load) : [], tick = ex ? null : mwTicks(day);
     const done = ex ? logs.length : [...Array(n).keys()].filter(k => tick.has(`${x}-${k}`)).length;
     total += n; got += Math.min(n, done);
     const chips = [...Array(Math.max(n, logs.length)).keys()].map(k => {
@@ -221,7 +223,7 @@ function mwWirePlanBtn(box) {
 // note one set: weight (or plate / time) and reps, filled in from the set before or last time
 function mwSetForm(items, x, k) {
   const it = items[x], ex = mwLib(it.exercise); if (!ex) return;
-  const load = mwLoad(ex), today = mwToday(), logs = mwLogs(ex.id, today), cur = logs[k];
+  const load = mwLoad(ex), today = mwToday(), logs = mwLogs(ex.id, today).filter(l => mwKind(l) === load), cur = logs[k];
   const past = (MW.lifts.logs || []).filter(l => l.e === ex.id && l.d < today);
   const lastDay = past.length ? past.reduce((m, l) => (l.d > m ? l.d : m), past[0].d) : null;
   const ref = cur || logs[k - 1] || (lastDay && past.find(l => l.d === lastDay && l.s === k + 1)) || (lastDay && past.filter(l => l.d === lastDay).pop()) || null;
@@ -437,7 +439,7 @@ function mwBests() {
   (MW.lifts?.logs || []).forEach(l => {
     const ex = lib.find(e => e.id === l.e); if (!ex) return;
     const load = mwLoad(ex), v = load === 'kg' ? Number(l.kg) : load === 'plate' ? l.p : load === 'time' ? Number(l.min) : l.r;
-    if (v == null) return;
+    if (v == null || mwKind(l) !== load) return;
     const b = by[l.e];
     if (!b || v > b.v || (v === b.v && l.d > b.d)) by[l.e] = { v, d: l.d, ex, l, load };
   });

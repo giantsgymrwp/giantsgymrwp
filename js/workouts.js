@@ -788,7 +788,7 @@ async function drawExercises(body) {
         <p class="muted small">Members see these in the app's exercise library, under the video.</p>
         ${[0, 1, 2].map(i => `<label>Key point ${i + 1}<input name="c${i}" maxlength="80" value="${esc(n.cues[i] || '')}" placeholder="${['e.g. Feet flat, hips down', 'e.g. Elbows about 45°', 'e.g. Lower slowly'][i]}"></label>`).join('')}
         <label>Members log it by<select name="load">${Object.entries(EX_LOAD).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}${k === exDefaultLoad(x) ? ' (usual for this equipment)' : ''}</option>`).join('')}</select></label>
-        <p class="muted small">Plate number is for machines with a pin in the weight stack.</p>
+        <p class="muted small">Plate number is for machines with a pin in the weight stack. Choose Kilos when the weights are put on by hand, like many leg press machines.</p>
         <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="exn-save">Save</button></div>
       </form>` });
     m.querySelector('#exn').addEventListener('submit', async e => {
@@ -849,7 +849,7 @@ async function memberLiftsBlock(mem, body) {
     const byEx = {};
     data.forEach(l => { const k = l.exercise_id; (byEx[k] = byEx[k] || { name: l.exercises?.name || 'Exercise', ld: lgLd(l), rows: [] }).rows.push(l); });
     const val = (ld, l) => ld === 'plate' ? l.plate : ld === 'kg' ? Number(l.weight_kg) : ld === 'time' ? Number(l.minutes) : l.reps;
-    const bests = Object.values(byEx).map(x => { const b = x.rows.reduce((a, l) => val(x.ld, l) > val(x.ld, a) ? l : a, x.rows[0]); return { name: x.name, ld: x.ld, b }; })
+    const bests = Object.values(byEx).map(x => { const b = x.rows.filter(l => lgLd(l) === x.ld).reduce((a, l) => val(x.ld, l) > val(x.ld, a) ? l : a, x.rows[0]); return { name: x.name, ld: x.ld, b }; })
       .sort((a, b) => a.name.localeCompare(b.name));
     openModal({ title: `${esc(mem.full_name)} · workout log`, wide: true, body: `
       <h3>Best lifts <span class="muted small">last 90 days</span></h3>
@@ -858,8 +858,8 @@ async function memberLiftsBlock(mem, body) {
       <h3 style="margin-top:1rem">Sessions</h3>
       ${days.slice(0, 30).map(d => {
         const ls = data.filter(l => l.logged_on === d), ex = [...new Set(ls.map(l => l.exercise_id))];
-        return `<div class="lf-sess"><b>${fmtDay(d)}</b>${ex.map(id => { const r = ls.filter(l => l.exercise_id === id), ld = lgLd(r[0]);
-          return `<div class="small"><span>${esc(r[0].exercises?.name || '')}</span> <span class="muted">${r.map(l => esc(lgSet(ld, l))).join(' · ')}</span></div>`; }).join('')}</div>`;
+        return `<div class="lf-sess"><b>${fmtDay(d)}</b>${ex.map(id => { const r = ls.filter(l => l.exercise_id === id);
+          return `<div class="small"><span>${esc(r[0].exercises?.name || '')}</span> <span class="muted">${r.map(l => esc(lgSet(lgLd(l), l))).join(' · ')}</span></div>`; }).join('')}</div>`;
       }).join('')}` });
   });
 }

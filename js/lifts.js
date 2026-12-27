@@ -11,7 +11,11 @@ const lfExByName = n => (LF.data?.lib || []).find(e => e.name.toLowerCase() === 
 const LOAD_LABEL = { kg: 'kg', plate: 'Plate', body: '', time: 'min' };
 const LOAD_HELP = { kg: 'Weight in kilos', plate: 'Machine: write the plate (pin) number', body: 'Bodyweight: reps only', time: 'Cardio: minutes' };
 
-function lfSetText(ld, s) {
+// how a saved set was written: an exercise can be switched (plate number -> kilos), older sets keep their own form
+const lfKind = s => s.p != null && s.p !== '' ? 'plate' : s.min != null && s.min !== '' ? 'time' : s.kg != null && s.kg !== '' ? 'kg' : 'body';
+const lfHelp = e => e?.load === 'kg' && (e.equipment || '').toLowerCase() === 'machine' ? 'Weight in kilos, both sides added together' : LOAD_HELP[e?.load] || '';
+function lfSetText(_, s) {
+  const ld = lfKind(s);
   if (ld === 'time') return `${s.min} min`;
   if (ld === 'body') return `${s.r} reps`;
   return `${ld === 'plate' ? `Plate ${s.p}` : `${Number(s.kg)} kg`} × ${s.r}`;
@@ -27,9 +31,9 @@ function lfByEx() {
 }
 function lfHistory(id) {   // sessions newest first: [{day, sets, top}]
   const e = lfEx(id), days = lfByEx()[id] || {};
-  return Object.keys(days).sort().reverse().map(d => ({ day: d, sets: days[d], top: Math.max(...days[d].map(s => lfVal(e?.load, s))) }));
+  return Object.keys(days).sort().reverse().map(d => ({ day: d, sets: days[d], top: days[d].some(s => lfKind(s) === e?.load) ? Math.max(...days[d].filter(s => lfKind(s) === e?.load).map(s => lfVal(e?.load, s))) : null }));
 }
-function lfBest(id) { const h = lfHistory(id); if (!h.length) return null; const b = h.reduce((a, x) => x.top > a.top ? x : a, h[h.length - 1]); return b; }
+function lfBest(id) { const h = lfHistory(id).filter(x => x.top != null); if (!h.length) return null; const b = h.reduce((a, x) => x.top > a.top ? x : a, h[h.length - 1]); return b; }
 function lfLast(id, before) { return lfHistory(id).find(x => x.day < (before || '9999')); }
 
 async function lfLoad() {
@@ -53,9 +57,11 @@ function lfDay() {
     const saved = (by[id] || {})[LF.day] || [];
     let rows = d[id];
     if (!rows) rows = saved.map(s => ({ kg: s.kg, p: s.p, r: s.r, min: s.min, done: true }));
-    return { id, rows };
+    return { id, rows: lfFit(id, rows) };
   });
 }
+// a ticked set without a value in today's form (written before the switch) has to be filled in again
+const lfFit = (id, rows) => rows.map(r => r.done && lfValid(lfEx(id)?.load, r) ? { ...r, done: false } : r);
 function lfAdd(id, preset) {
   const d = lfDraft(); d._order = d._order || [];
   if (!d._order.includes(id)) d._order.push(id);
@@ -113,7 +119,7 @@ function lfExerciseSheet(id) {
   const vids = !vlocked && vidFor(e.name).length ? howtoHTML(e.name) : e.video && vlocked ? '<p class="muted small">The video is part of Giants Plus.</p>' : '';
   const body = openModal({ title: esc(e.name), body: `
     <div class="lf-sheet">
-      <p class="muted small">${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${e.load ? ` · ${LOAD_HELP[e.load]}` : ''}</p>
+      <p class="muted small">${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${e.load ? ` · ${lfHelp(e)}` : ''}</p>
       ${vids ? `<div class="lf-vids">${vids}</div>` : ''}
       ${(e.cues || []).length ? `<h3 class="lf-h3">Key points</h3><ul class="lf-cues">${e.cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>`
         : '<p class="muted small">Ask a trainer on the floor to show you this one.</p>'}
@@ -160,7 +166,7 @@ function lfCardHTML(x) {
   return `<section class="mb-card lf-card ${LF.flash === x.id ? 'flash' : ''}" data-lfcard="${x.id}">
     <div class="lf-card-head"><button class="lf-name" data-lfx="${x.id}"><b>${esc(e.name)}</b>${e.video ? ' <span class="lf-tag">▶</span>' : ''}</button>
       <button class="lf-del" data-lfdel="${x.id}" aria-label="Remove ${esc(e.name)} from this day">${ic(LF_IC.x)}</button></div>
-    <p class="muted small lf-meta">${[last && `Last: ${last.sets.map(s => lfSetText(ld, s)).join(', ')}`, best && `Best ${lfBestText(ld, best.top)}`].filter(Boolean).join(' · ') || LOAD_HELP[ld]}</p>
+    <p class="muted small lf-meta">${[last && `Last: ${last.sets.map(s => lfSetText(ld, s)).join(', ')}`, best && `Best ${lfBestText(ld, best.top)}`].filter(Boolean).join(' · ') || lfHelp(e)}</p>
     <div class="lf-sets c${head.length}">
       <span class="lf-th">Set</span>${head.map(h => `<span class="lf-th">${h}</span>`).join('')}<span class="lf-th"></span>
       ${x.rows.map((r, k) => `<span class="lf-n">${k + 1}</span>
@@ -173,7 +179,7 @@ function lfCardHTML(x) {
     ${pr ? `<div class="lf-pr">${ic(LF_IC.trophy)}<span><b>New best!</b> ${lfBestText(ld, LF.pr.best)}${LF.pr.prev != null ? ` · was ${lfBestText(ld, LF.pr.prev)}` : ''}</span></div>` : ''}
   </section>`;
 }
-function lfRowsOf(id) { const d = lfDraft(); return d[id] || (lfDay().find(x => x.id === id) || {}).rows || []; }
+function lfRowsOf(id) { const d = lfDraft(); return (d[id] && lfFit(id, d[id])) || (lfDay().find(x => x.id === id) || {}).rows || []; }
 function lfSetRows(id, rows) { const d = lfDraft(); d._order = d._order || []; if (!d._order.includes(id)) d._order.push(id); d[id] = rows; lfDraftSave(d); }
 async function lfSave(id, rows) {
   const e = lfEx(id), ld = e.load;
@@ -196,7 +202,7 @@ function lfValid(ld, r) {
 function lfPicker() {
   const D = MB.data, by = lfByEx(), recent = Object.keys(by).sort((a, b) => Object.keys(by[b]).sort().pop().localeCompare(Object.keys(by[a]).sort().pop())).slice(0, 8);
   const W = (D.workout || [])[0], inPlan = new Set(W ? W.items.filter(i => i.day === MB.planDay).map(i => lfExByName(i.exercise)?.id).filter(Boolean) : []);
-  const row = e => `<button class="lf-row sm" data-lfpick="${e.id}"><span class="lf-txt"><b>${esc(e.name)}</b><small>${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${inPlan.has(e.id) ? ' · in your plan' : ''}</small></span>${by[e.id] ? `<span class="lf-best">${lfBestText(e.load, lfBest(e.id).top)}</span>` : ''}</button>`;
+  const row = e => `<button class="lf-row sm" data-lfpick="${e.id}"><span class="lf-txt"><b>${esc(e.name)}</b><small>${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${inPlan.has(e.id) ? ' · in your plan' : ''}</small></span>${by[e.id] && lfBest(e.id) ? `<span class="lf-best">${lfBestText(e.load, lfBest(e.id).top)}</span>` : ''}</button>`;
   const body = openModal({ title: 'Add an exercise', body: `
     <input class="mb-search" id="lf-pq" type="search" placeholder="Search, e.g. curl" autocomplete="off">
     <div id="lf-plist">${recent.length ? `<h3 class="lf-h3">Recent</h3><div class="lf-list">${recent.map(id => lfEx(id)).filter(Boolean).map(row).join('')}</div>` : ''}
@@ -225,16 +231,16 @@ function lfBestsHTML(D) {
   const rows = ids.map(id => ({ e: lfEx(id), h: lfHistory(id), b: lfBest(id) })).sort((a, b) => b.h[0].day.localeCompare(a.h[0].day));
   return `<div class="lf-sum"><div><b>${month}</b><small>workouts this month</small></div><div><b>${weekSets}</b><small>sets in 7 days</small></div><div><b>${ids.length}</b><small>exercises</small></div></div>
     <div class="lf-list">${rows.map(({ e, h, b }) => {
-      const pts = h.slice(0, 8).reverse(), mx = Math.max(...pts.map(p => p.top)) || 1;
-      return `<button class="lf-row" data-lfhist="${e.id}"><span class="lf-txt"><b>${esc(e.name)}</b><small>Best ${lfBestText(e.load, b.top)} · ${dayFmt(b.day)}</small></span>
-        <svg class="lf-bars" viewBox="0 0 ${pts.length * 12} 30" aria-hidden="true">${pts.map((p, i) => `<rect x="${i * 12}" y="${30 - Math.max(3, p.top / mx * 28)}" width="8" height="${Math.max(3, p.top / mx * 28)}" rx="2" class="${p.day === b.day ? 'on' : ''}"/>`).join('')}</svg></button>`;
+      const pts = h.filter(x => x.top != null).slice(0, 8).reverse(), mx = Math.max(...pts.map(p => p.top)) || 1;
+      return `<button class="lf-row" data-lfhist="${e.id}"><span class="lf-txt"><b>${esc(e.name)}</b><small>${b ? `Best ${lfBestText(e.load, b.top)} · ${dayFmt(b.day)}` : `Last ${dayFmt(h[0].day)}`}</small></span>
+        <svg class="lf-bars" viewBox="0 0 ${pts.length * 12} 30" aria-hidden="true">${pts.map((p, i) => `<rect x="${i * 12}" y="${30 - Math.max(3, p.top / mx * 28)}" width="8" height="${Math.max(3, p.top / mx * 28)}" rx="2" class="${p.day === b?.day ? 'on' : ''}"/>`).join('')}</svg></button>`;
     }).join('')}</div>`;
 }
 function lfHistSheet(id) {
   const e = lfEx(id), h = lfHistory(id), b = lfBest(id);
   const body = openModal({ title: esc(e.name), body: `
-    <p class="muted small">Best ${lfBestText(e.load, b.top)} on ${dayFmt(b.day)} · ${h.length} session${h.length === 1 ? '' : 's'}</p>
-    <ol class="lf-hist">${h.map(x => `<li class="${x.day === b.day ? 'on' : ''}"><small>${lfDayLabel(x.day)}</small><span>${x.sets.map(s => lfSetText(e.load, s)).join(' · ')}</span></li>`).join('')}</ol>
+    <p class="muted small">${b ? `Best ${lfBestText(e.load, b.top)} on ${dayFmt(b.day)} · ` : ''}${h.length} session${h.length === 1 ? '' : 's'}</p>
+    <ol class="lf-hist">${h.map(x => `<li class="${x.day === b?.day ? 'on' : ''}"><small>${lfDayLabel(x.day)}</small><span>${x.sets.map(s => lfSetText(e.load, s)).join(' · ')}</span></li>`).join('')}</ol>
     <button class="btn btn-ghost btn-block" id="lf-hx">About this exercise</button>` });
   body.querySelector('#lf-hx').addEventListener('click', () => { closeModal(); lfExerciseSheet(id); });
 }
