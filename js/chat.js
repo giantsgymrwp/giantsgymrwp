@@ -50,20 +50,23 @@ function chView(src, alt, onDelete) {
 function chBubbles(items, showBy) {
   let day = '', who = null, topic = '';
   return items.map(x => {
-    const d = chDay(x.at || Date.now()), nd = d !== day, first = nd || who !== `${x.me}|${x.by || ''}`, name = first && showBy?.(x) ? x.by : '', tp = x.topic !== topic && CH_TOPIC[x.topic] ? CH_TOPIC[x.topic] : '';
+    const d = chDay(x.at || Date.now()), nd = d !== day;
+    if (x.line) { day = d; who = null; return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-line ${x.cls || ''}"><span>${esc(x.line)}<time>${chTime(x.at)}</time></span></div>`; }
+    const first = nd || who !== `${x.me}|${x.by || ''}`, name = first && showBy?.(x) ? x.by : '', tp = x.topic !== topic && CH_TOPIC[x.topic] ? CH_TOPIC[x.topic] : '';
     const rtl = /^[^A-Za-z]*[\u0590-\u08ff]/.test(x.body); day = d; who = `${x.me}|${x.by || ''}`; topic = x.topic;
     const pic = x.photo || x.blob, src = x.blob || chUrl(x.photo);
     const meta = `<span class="ch-meta">${x.wait ? '' : chTime(x.at)}${x.me ? chTick(x) : ''}</span>`;
-    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${x.wait ? 'wait' : ''}">${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Photo deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}</div>`;
+    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${x.wait ? 'wait' : ''}">${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${x.tag ? `<em class="ch-tag ${x.cls || ''}">${esc(x.tag)}</em>` : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Photo deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}</div>`;
   }).join('');
 }
 // o: { avatar, title, sub, extra (html in the header), onBack, intro, empty, hint (instead of the bar), placeholder, full, showBy, send(text, topic, photo) -> { error },
+//      strip: an empty row under the header for the caller to fill,
 //      quick: ready-made questions, del: the function that deletes a photo, folder: where this chat's photos go (none: no photo button), canDel(x) }
 function chatMount(host, o) {
   let items = [], unseen = 0, pick = null, last = '';
   host.innerHTML = `<section class="ch ${o.full ? 'full' : ''}" aria-label="Chat with ${esc(o.title)}">
     <header class="ch-top">${o.onBack ? `<button type="button" class="ch-back" aria-label="Back">${chIc('back')}</button>` : ''}${o.avatar}<div class="ch-who"><strong>${esc(o.title)}</strong>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.quick?.length && !o.hint ? '<button type="button" class="ch-qb" aria-expanded="false">Questions</button>' : ''}${o.extra || ''}</header>
-    <div class="ch-scroll" tabindex="0" role="log" aria-live="polite" aria-label="Messages">${o.intro ? `<p class="ch-intro">${o.intro}</p>` : ''}<div class="ch-list"></div></div>
+    ${o.strip ? '<div class="ch-strip"></div>' : ''}<div class="ch-scroll" tabindex="0" role="log" aria-live="polite" aria-label="Messages">${o.intro ? `<p class="ch-intro">${o.intro}</p>` : ''}<div class="ch-list"></div></div>
     <button type="button" class="ch-down" hidden aria-label="Newest messages">${chIc('down')}<em hidden></em></button>
     ${o.quick?.length && !o.hint ? `<div class="ch-quick" hidden><header><b>Quick questions</b><button type="button" class="ch-qx" aria-label="Close">${chIc('x')}</button></header><div>${o.quick.map(q => `<button type="button" data-quick dir="auto">${esc(q)}</button>`).join('')}</div></div>` : ''}
     ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove photo">${chIc('x')}</button><img alt="The photo you are about to send"></div>

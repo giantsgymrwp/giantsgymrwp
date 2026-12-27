@@ -561,9 +561,11 @@ function trainingBadge() {
     if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
+    // Opened by tapping a phone notification while the app was closed (…/app.html#go/task:ID)
+    const go = location.hash.startsWith('#go/') ? decodeURIComponent(location.hash.slice(4)) : ''; if (go) history.replaceState(null, '', location.pathname);
     updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); if (typeof dtBadge === 'function') dtBadge().catch(() => {}); if (typeof msLive === 'function') { msLive(); msRefresh(); } fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500); setTimeout(() => typeof mreqBadge === 'function' && mreqBadge().catch(() => {}), 1200);
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
-    route();
+    route(); if (go) goNotif({ link: go, read_at: 'x' });
   } else if (me.member) {
     $('page-title').textContent = `Welcome, ${me.member.full_name.split(' ')[0]}`;
     renderMessage('Member app coming soon', 'Your workouts, diet plan and progress will appear here.');

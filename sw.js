@@ -47,7 +47,7 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const link = e.notification.data?.link || '', page = e.notification.data?.app === 'member' ? 'member.html' : 'app.html';
-  const url = new URL(page + (link && !link.includes(':') ? '#' + link : ''), self.registration.scope).href;
+  const url = new URL(page + (!link ? '' : !link.includes(':') ? '#' + link : page === 'app.html' ? '#go/' + encodeURIComponent(link) : ''), self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const c = list.find(w => w.url.includes(page));
     if (c) { c.postMessage({ type: 'notif-open', link, id: e.notification.data?.id }); return c.focus(); }

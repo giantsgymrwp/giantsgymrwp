@@ -373,6 +373,7 @@ async function goNotif(n) {
   else if (link.startsWith('diet:')) openDiet(link.slice(5));
   else if (/^(coach|desk|staff):/.test(link)) { const [, kind, id] = link.match(/^(\w+):(.+)$/), who = String(n.title || '').replace(/^Message (for reception )?from | to all staff$/g, '');
     location.hash = '#messages'; setTimeout(() => msOpen({ kind, id, name: id === 'all' ? 'All staff' : who }), 500); }
+  else if (link.startsWith('task:')) { if (currentView !== 'tasks') location.hash = '#tasks'; setTimeout(() => msOpen({ kind: 'task', id: link.slice(5), name: String(n.title || '').replace(/^.*?: /, '') }), 500); }
   else if (link.startsWith('workouts:')) { WK.tab = null; openPlan(link.slice(9)); }
   else if (link.startsWith('member:')) { if (currentView !== 'members') location.hash = '#members'; setTimeout(() => openMember(link.slice(7)), 300); }
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
