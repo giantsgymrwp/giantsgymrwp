@@ -78,7 +78,7 @@ a{color:inherit}
 .clinic .lbl{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#231f20;color:var(--lime);padding:3px 9px;border-radius:99px;margin-bottom:10px;position:relative;z-index:1}
 .clinic h3{margin:12px 0 2px;font-size:1.1rem}
 .clinic .q{color:#5f5c57;font-size:.88rem;margin:0}
-.clinic .why{margin:12px 0 0;font-size:.92rem}
+.clinic .c-why{margin:12px 0 0;font-size:.92rem}.clinic > div{position:relative;z-index:1;min-width:0}
 .clinic .row{margin-top:10px;font-size:.9rem;white-space:pre-line}
 .clinic .row b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:#5f5c57}
 .clinic .svc li{background:#fff;border-color:#dcdcd3;color:#231f20}
@@ -242,6 +242,10 @@ footer a{color:var(--soft)}
 .pics li{flex:none;width:80%;scroll-snap-align:start}.pics .n1 li{width:100%}.pics button{position:relative;display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer}.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .pics button span{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 11px;border-radius:9px;background:rgba(0,0,0,.78);color:#fff;font:700 .86rem Montserrat,sans-serif}
 .why ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}.why li{border-inline-start:4px solid var(--y);padding-inline-start:14px}.why b{display:block;font-size:1.06rem;font-weight:800}.why li span{color:#cfcfd6}
+.plusw{background:#000;border-color:#3a3410}.card h2.x-w{display:flex;align-items:baseline;gap:.18em;font-weight:900;font-size:3.4rem;text-transform:uppercase;color:var(--y);line-height:.9;margin-bottom:12px;font-family:var(--dsp)!important}.x-w small{font-size:.48em;color:#fff}.card h2.x-w i{font-style:normal;font-size:.7em;transform:translateY(-.42em);width:auto;height:auto;background:none;border-radius:0}[dir="rtl"] .card h2.x-w{font-size:3.4rem;font-weight:900;line-height:.9;justify-content:flex-end;margin-bottom:16px}
+.plusw p{color:#cfcfd6}.plusw p.x-free{margin-top:14px;padding:10px 14px;border-radius:12px;background:var(--y);color:#111;font-weight:800}.plusw p.x-pr{margin-top:12px}.x-pr b{font-size:1.5rem;color:#fff}.plusw p.x-who{margin-top:8px;font-weight:700}
+.plusw .cta{margin-top:18px;background:#fff;color:#111;font-size:1rem}.x-app{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:4px;font-weight:700;font-size:.92rem;color:#cfcfd6}
+.plusw ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:16px}.plusw li{display:flex;gap:13px;align-items:flex-start}.plusw li svg{flex:none;width:28px;height:28px;color:var(--y);margin-top:2px}.plusw li b{display:block;font-weight:800}.plusw li small{display:block;color:var(--soft);font-size:.9rem;line-height:1.45}[dir="rtl"] .plusw li small{line-height:2}
 main > .share{margin-top:22px}footer{padding:0 16px 30px}
 .stick{position:fixed;inset:auto 0 0;z-index:30;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(11,11,13,.94) 35%)}.stick[hidden]{display:none}.stick .cta{width:100%;background:var(--y);color:var(--ink)}
 body:has(.stick:not([hidden])) footer{padding-bottom:96px}
@@ -259,7 +263,8 @@ dialog{border:0;color:var(--text);background:var(--card)}dialog::backdrop{backgr
   .bar{padding:14px 24px}.wrap{padding:28px 24px 0}.stick{display:none}
   .hero,.hero.has-pic{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);min-height:min(600px,72vh)}.h-tx{grid-column:1;grid-row:1;align-self:center;margin:0;max-width:none;padding-block:40px;padding-inline:max(24px,calc((100vw - 1112px)/2)) 34px}.h-pic,.has-pic .h-pic{grid-column:2;grid-row:1;aspect-ratio:auto;clip-path:none}.has-pic .h-pic{clip-path:polygon(9% 0,100% 0,100% 100%,0 100%)}[dir="rtl"] .has-pic .h-pic{clip-path:polygon(0 0,91% 0,100% 100%,0 100%)}
   .hero h1{font-size:clamp(4rem,6.6vw,6.2rem)}[dir="rtl"] .hero h1{font-size:3rem}.h-logo{width:min(330px,24vw);height:min(330px,24vw);margin:0}.hero .cta{width:auto;display:inline-flex;min-width:290px}.hero .h-look{text-align:start}.hero .acts{max-width:430px}
-  #info{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.pics,.why,.clinic{grid-column:1/-1}.offer{align-self:start}.card{padding:22px 24px}.card h2,.pics h2{font-size:2.1rem}
+  #info{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.pics,.why,.clinic,.plusw{grid-column:1/-1}.offer{align-self:start}.card{padding:22px 24px}.card h2,.pics h2{font-size:2.1rem}
+  .plusw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:48px;align-items:center;padding:32px 28px}.card h2.x-w{font-size:4.6rem}[dir="rtl"] .card h2.x-w{font-size:4.2rem}.plusw ul{margin:0;grid-template-columns:1fr 1fr;gap:24px 28px}
   .why ul{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
   .pics ul{margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;overflow:visible}.pics li,.pics .n1 li{width:auto}.pics .n1{grid-template-columns:1fr}.pics .n1 img{aspect-ratio:21/9}.pics .n2{grid-template-columns:1fr 1fr}.pics .n3{grid-template-columns:repeat(3,1fr)}.pics .n5 li:first-child{grid-column:span 2;grid-row:span 2}.pics .n5 li:first-child button,.pics .n5 li:first-child img{height:100%}
   /* the video on a computer: the whole picture in its own shape, half and half with the words */
@@ -267,7 +272,10 @@ dialog{border:0;color:var(--text);background:var(--card)}dialog::backdrop{backgr
   .hero.has-vid .h-pic{aspect-ratio:960/532;min-height:0;clip-path:none;margin-block:48px;margin-inline:10px max(24px,calc((100vw - 1112px)/2));border-radius:20px;overflow:hidden;background:var(--ink);box-shadow:0 0 0 8px var(--ink),0 24px 50px rgba(0,0,0,.3)}
   .hero.has-vid h1{font-size:clamp(3.4rem,5.6vw,5.4rem)}
   .h-pause{inset-inline:auto 14px;top:14px}
-  .fb{max-width:720px;margin-inline:auto}#visit{margin:auto;border-radius:22px;width:460px}.join{max-width:720px;margin-inline:auto}
+  /* everything below keeps the same left and right edge; long cards are split in two instead of stretched */
+  .clinic{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 48px;align-items:center;padding:28px}.clinic .c-why{font-size:1rem}.clinic .ch img{height:64px}.c-r > .row:first-child{margin-top:0}
+  .fb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);grid-template-rows:auto 1fr;column-gap:48px;padding:28px}.fb h2{font-size:2.5rem}.fb .prog{align-self:start}.fb #fbStep{grid-column:2;grid-row:1/3;min-width:0}
+  #visit{margin:auto;border-radius:22px;width:460px}.join{margin-bottom:18px;padding:18px 28px}
 }
 </style>
 </head>
@@ -341,6 +349,8 @@ const T = {
     lang:"اردو", noTime:"Ask at the front desk", mlogin:"Member login", h1:"Get strong, with a doctor on your side", h1sub:"Personal training and diet plans approved by our medical supervisor. Separate timings for gents and ladies.", h1b:"Get strong in Rawalpindi", h1bsub:"Strength and cardio training, with separate timings for gents and ladies.",
     book:"Book a free visit", bookSub:"Come and look around. Nothing to pay.", vWho:"Who is visiting?", vWhen:"When will you come?", vToday:"Today", vTom:"Tomorrow", vWeek:"Later this week", vGo:"Send on WhatsApp", vNote:"WhatsApp opens with your message ready. Tap send there.", close:"Close",
     why:"Why train here", w1:"A doctor approves your plan", w1t:"Personal training and diet plans are checked by our medical supervisor, including for old injuries, sugar and blood pressure.", w2:"Separate timings for ladies", w2t:"Gents and ladies train at their own times, never together.", w3:"The gym in your phone", w3t:"Members see their days left, visits and receipts in the Giants Gym app, in seconds.",
+    px:"Extra help in your phone: your trainer’s plan, your food and your progress in the Giants Gym app.", pxFree:"Launch offer: free now for", pxTill:"until", pxFor:"For", pxAsk:"Ask about it on WhatsApp", pxOpen:"Already a member? Open the app",
+    x_workout:"Workout plan", x_workoutT:"Your trainer’s plan, day by day", x_diet:"Diet plan", x_dietT:"Your meals, ticked off as you eat", x_coach:"Message your trainer", x_coachT:"Ask about your plan and get the answer in the app", x_nutrition:"Food diary", x_nutritionT:"Pakistani foods with calories and protein", x_lifts:"Workout log", x_liftsT:"Your sets and your best lifts", x_videos:"Exercise videos", x_videosT:"How to do each exercise, in English and Urdu", x_consult:"Ask the clinic", x_consultT:"Nutrition and training advice from the doctor", x_desk:"Message reception", x_deskT:"Fees, timings and lockers, without calling",
     pics:"Inside the gym", vidStop:"Pause video", vidPlay:"Play video", pc_gym:"Training floor", pc_machines:"Machines", pc_weights:"Free weights", pc_cardio:"Cardio", pc_ladies:"Ladies’ section", pc_trainer:"Our trainers", pc_outside:"Entrance", findUs:"Find us", openMap:"Open in Google Maps", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
@@ -368,6 +378,8 @@ const T = {
     lang:"English", noTime:"ریسیپشن سے معلوم کریں", mlogin:"ممبر لاگ اِن", h1:"مضبوط بنیں، ڈاکٹر کی نگرانی میں", h1sub:"پرسنل ٹریننگ اور ڈائٹ پلان ہمارے میڈیکل سپروائزر منظور کرتے ہیں۔ مردوں اور خواتین کے الگ اوقات۔", h1b:"راولپنڈی میں مضبوط بنیں", h1bsub:"ویٹ اور کارڈیو ٹریننگ، مردوں اور خواتین کے الگ اوقات کے ساتھ۔",
     book:"مفت وزٹ بُک کریں", bookSub:"آ کر جم دیکھیں۔ کوئی فیس نہیں۔", vWho:"کون آ رہا ہے؟", vWhen:"کب آئیں گے؟", vToday:"آج", vTom:"کل", vWeek:"اسی ہفتے", vGo:"واٹس ایپ پر بھیجیں", vNote:"واٹس ایپ آپ کے تیار پیغام کے ساتھ کھلے گا۔ وہاں سینڈ دبائیں۔", close:"بند کریں",
     why:"یہاں ٹریننگ کیوں؟", w1:"ڈاکٹر آپ کا پلان منظور کرتے ہیں", w1t:"پرسنل ٹریننگ اور ڈائٹ پلان ہمارے میڈیکل سپروائزر دیکھتے ہیں، پرانی چوٹ، شوگر اور بلڈ پریشر کو سامنے رکھ کر۔", w2:"خواتین کے الگ اوقات", w2t:"مرد اور خواتین اپنے اپنے وقت پر ٹریننگ کرتے ہیں، کبھی اکٹھے نہیں۔", w3:"جم آپ کے فون میں", w3t:"ممبرز جائنٹس جم ایپ میں باقی دن، حاضری اور رسیدیں فوراً دیکھ سکتے ہیں۔",
+    px:"آپ کے فون میں مزید مدد: ٹرینر کا پلان، آپ کی خوراک اور آپ کی پیش رفت، سب جائنٹس جم ایپ میں۔", pxFree:"افتتاحی آفر، ابھی مفت:", pxTill:"آخری تاریخ", pxFor:"برائے", pxAsk:"واٹس ایپ پر پوچھیں", pxOpen:"پہلے سے ممبر ہیں؟ ایپ کھولیں",
+    x_workout:"ورک آؤٹ پلان", x_workoutT:"ٹرینر کا پلان، ہر دن کے حساب سے", x_diet:"ڈائٹ پلان", x_dietT:"آپ کے کھانے، کھاتے جائیں اور نشان لگائیں", x_coach:"ٹرینر سے پیغام", x_coachT:"پلان کے بارے میں پوچھیں، جواب ایپ میں", x_nutrition:"فوڈ ڈائری", x_nutritionT:"پاکستانی کھانے، کیلوریز اور پروٹین کے ساتھ", x_lifts:"ورک آؤٹ لاگ", x_liftsT:"آپ کے سیٹ اور بہترین وزن", x_videos:"ایکسرسائز ویڈیوز", x_videosT:"ہر ورزش کا طریقہ، انگریزی اور اردو میں", x_consult:"کلینک سے پوچھیں", x_consultT:"خوراک اور ٹریننگ پر ڈاکٹر کا مشورہ", x_desk:"ریسیپشن سے پیغام", x_deskT:"فیس، اوقات اور لاکر، بغیر کال کیے",
     pics:"جم کے اندر", vidStop:"ویڈیو روکیں", vidPlay:"ویڈیو چلائیں", pc_gym:"ٹریننگ فلور", pc_machines:"مشینیں", pc_weights:"فری ویٹس", pc_cardio:"کارڈیو", pc_ladies:"زنانہ سیکشن", pc_trainer:"ہمارے ٹرینرز", pc_outside:"داخلی دروازہ", findUs:"ہمارا پتہ", openMap:"گوگل میپس میں کھولیں", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
@@ -433,6 +445,7 @@ function draw() {
     + picsCard(I.photos)
     + `<section class="card why"><h2>${esc(t("why"))}</h2><ul>${[doc && "w1", slotsOf("gents").length && slotsOf("ladies").length && !overlap() && "w2", "w3"].filter(Boolean).map(k => `<li><b>${esc(t(k))}</b><span>${esc(t(k + "t"))}</span></li>`).join("")}</ul></section>`
     + card("about", I.about ? `<p dir="auto">${esc(I.about)}</p>${soc ? `<div class="soc">${soc}</div>` : ""}` : soc ? `<div class="soc">${soc}</div>` : "")
+    + plusCard()
     + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`, "offer")
     + card("prices", priceBody)
     + (I.show_clinic === false ? "" : clinicCard());
@@ -440,6 +453,29 @@ function draw() {
   $("info").querySelectorAll("[data-pic]").forEach(b => b.onclick = () => openPics(+b.dataset.pic));
   $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); })); }
   $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="member.html">${esc(t("mlogin"))}</a>`;
+}
+/* ---------- Giants Plus: what is in it, live from Settings (097). Before that file is run: the usual features, without price or offer. ---------- */
+let PX = null;
+const PX_IC = {
+  videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
+  workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  diet: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18"/><path d="M17 21v-8c-2 0-3-1.5-3-4.5S15.5 3 17 3z"/>',
+  desk: '<path d="M3 18.5h18M5 18.5a7 7 0 0 1 14 0M12 11.5V8.5M9.5 8.5h5"/>',
+  coach: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/><path d="M9 11h7M9 14h4"/>',
+  nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
+  lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  consult: '<path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="5"/>'
+};
+async function loadPlus() { if (!SB) return; try { const {data, error} = await SB.rpc("public_plus"); if (error || !data) return; PX = data; keep(); draw(); } catch (e) {} }
+function plusCard() {
+  const I = G.info || {}, x = PX || {name: "Giants Plus", items: ["workout", "diet", "coach", "nutrition", "lifts", "videos", "consult", "desk"]}, L = (x.items || []).filter(k => PX_IC[k] && (k !== "consult" || I.show_clinic !== false)); if (I.show_plus === false || x.off || !L.length) return "";
+  const w = String(x.name).split(" "), big = w.pop(), wa = waNum(I.whatsapp || G.phone), day = d => new Date(d + "T12:00").toLocaleDateString(lang === "ur" ? "ur-PK" : "en-GB", {day: "numeric", month: "long"});
+  const who = Array.isArray(x.for) ? x.for : ["gents", "ladies"], F = x.free || {}, free = who.filter(k => k in F), same = free.length === 2 && F.gents === F.ladies;
+  const offer = !free.length ? "" : same ? `${t("both")}${F.gents ? `, ${t("pxTill")} ${day(F.gents)}` : ""}` : free.map(k => `${t(k)}${F[k] ? ` (${t("pxTill")} ${day(F[k])})` : ""}`).join(", ");
+  return `<section class="card plusw"><div class="x-l"><h2 class="x-w" dir="ltr">${w.length ? `<small>${esc(w.join(" "))}</small> ` : ""}${esc(big)}<i aria-hidden="true">+</i></h2><p>${esc(t("px"))}</p>
+      ${offer ? `<p class="x-free">${esc(t("pxFree"))} ${esc(offer)}</p>` : ""}${x.price ? `<p class="x-pr"><b><bdi dir="ltr">${money(x.price)}</bdi></b> / ${esc(t("month"))}</p>` : ""}${who.length === 1 ? `<p class="x-who">${esc(t("pxFor"))} ${esc(t(who[0]))}</p>` : ""}
+      ${wa ? `<a class="cta" href="https://wa.me/${wa}?text=${encodeURIComponent(`Assalam-o-Alaikum, I want to know about ${x.name}.`)}" target="_blank" rel="noopener">${esc(t("pxAsk"))}</a>` : ""}<a class="x-app" href="member.html">${esc(t("pxOpen"))}</a></div>
+    <ul>${L.map(k => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PX_IC[k]}</svg><span><b>${esc(t("x_" + k))}</b><small>${esc(t("x_" + k + "T"))}</small></span></li>`).join("")}</ul></section>`;
 }
 /* ---------- photos the gym added in Settings ---------- */
 const picUrl = p => { const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {}; return /^(data|https?):/.test(p) ? p : `${cfg.SUPABASE_URL}/storage/v1/object/public/shop-photos/${p.split("/").map(encodeURIComponent).join("/")}`; };
@@ -519,11 +555,11 @@ function clinicCard() {
   const cServices = String(c.services || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const tel = String(c.phone || "").replace(/[^\d+]/g, ""), wa = waNum(c.whatsapp || c.phone), map = mapOf(c.map, c.address);
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {}, clinicPage = cfg.CLINIC_PAGE || "";
-  return `<section class="card clinic">
+  return `<section class="card clinic"><div class="c-l">
     <span class="lbl">✚ ${esc(t("clinicLbl"))}</span>
     <div class="ch"><img src="assets/clinic-logo.png" alt="${esc(c.clinic_name || "Dr Rasheed Wellness Clinic")}"></div>
     ${docName ? `<h3>${esc(docName)}</h3><p class="q">${esc(t("supervisor"))}${quals ? " · " + esc(quals) : ""}</p>` : ""}
-    <p class="why">${esc(t("clinicWhy"))}</p>
+    <p class="c-why">${esc(t("clinicWhy"))}</p></div><div class="c-r">
     ${c.hours ? `<div class="row" dir="auto"><b>${esc(t("clinicHours"))}</b>${esc(c.hours)}</div>` : ""}
     ${c.address ? `<div class="row" dir="auto"><b>${esc(t("clinicAddr"))}</b>${esc(c.address)}</div>` : ""}
     ${cServices.length ? `<div class="row"><b>${esc(t("clinicSvc"))}</b></div><ul class="svc" style="margin-top:6px">${cServices.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>` : ""}
@@ -532,12 +568,12 @@ function clinicCard() {
       <a ${tel ? `href="tel:${esc(tel)}"` : 'aria-disabled="true"'}>${esc(t("call"))}</a>
       <a class="wa" ${wa ? `href="https://wa.me/${wa}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>WhatsApp</a>
       <a ${map ? `href="${esc(map)}" target="_blank" rel="noopener"` : 'aria-disabled="true"'}>${esc(t("dir"))}</a>
-    </div>
+    </div></div>
   </section>`;
 }
 // what was shown last time is drawn at once, then brought up to date quietly
-const keep = () => { try { localStorage.setItem("gg.pub.last", JSON.stringify({G, C, S: GR.items})); } catch (e) {} };
-function last() { try { const x = JSON.parse(localStorage.getItem("gg.pub.last")); if (!x?.G) return false; G = x.G; C = x.C; GR.items = x.S; draw(); drawGear(); showTab(); return true; } catch (e) { return false; } }
+const keep = () => { try { localStorage.setItem("gg.pub.last", JSON.stringify({G, C, PX, S: GR.items})); } catch (e) {} };
+function last() { try { const x = JSON.parse(localStorage.getItem("gg.pub.last")); if (!x?.G) return false; G = x.G; C = x.C; PX = x.PX || null; GR.items = x.S; draw(); drawGear(); showTab(); return true; } catch (e) { return false; } }
 async function load() {
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || window.GG_CONFIG || {};
   try {
@@ -546,7 +582,7 @@ async function load() {
     if (error) throw error;
     G = data || {name: "Giants Gym"}; keep();
   } catch (e) { G = G || {name: "Giants Gym", info: {}}; }
-  draw(); facts(); showTab(); await Promise.all([loadGear(), loadClinic(cfg)]);
+  draw(); facts(); showTab(); await Promise.all([loadGear(), loadClinic(cfg), loadPlus()]);
 }
 async function loadClinic(cfg) {
   // The clinic's own public details (read live from the clinic app)

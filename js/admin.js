@@ -766,6 +766,7 @@ Day pass for visitors">${esc(I.services || '')}</textarea></label>
     </div>
     <label class="check"><input type="checkbox" name="show_video" ${I.show_video !== false ? 'checked' : ''}> Show the video of the gym at the top (on computers, your first website photo is shown instead when there is one)</label>
     <label class="check"><input type="checkbox" name="show_visit" ${I.show_visit !== false ? 'checked' : ''}> Show “Book a free visit”: opens WhatsApp with a ready message (a look around, not a free workout)</label>
+    <label class="check"><input type="checkbox" name="show_plus" ${I.show_plus !== false ? 'checked' : ''}> Show Giants Plus and what is in it</label>
     <label class="check"><input type="checkbox" name="show_prices" ${I.show_prices ? 'checked' : ''}> Show membership fees, admission fee and day pass prices</label>
     <label class="check"><input type="checkbox" name="show_community" ${I.show_community !== false ? 'checked' : ''}> Show “Join our WhatsApp community” (uses the community link in the Front desk tab)</label>
     <label class="check"><input type="checkbox" name="show_shop" ${I.show_shop !== false ? 'checked' : ''}> Show the Giants Gear tab: everything on sale in the shop, with photos and prices (link: ${esc(location.host)}/gear)</label>
@@ -779,7 +780,7 @@ function wirePublic(g) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const v = Object.fromEntries(['whatsapp', 'days', 'map', 'about', 'services', 'instagram', 'facebook'].map(k => [k, f.elements[k].value.trim()]));
-    v.show_video = f.elements.show_video.checked; v.show_visit = f.elements.show_visit.checked; v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked; v.show_community = f.elements.show_community.checked; v.show_shop = f.elements.show_shop.checked;
+    v.show_plus = f.elements.show_plus.checked; v.show_video = f.elements.show_video.checked; v.show_visit = f.elements.show_visit.checked; v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked; v.show_community = f.elements.show_community.checked; v.show_shop = f.elements.show_shop.checked;
     for (const k of ['map', 'instagram', 'facebook']) if (v[k] && !/^https?:\/\//i.test(v[k])) v[k] = 'https://' + v[k];
     await busy($('pub-save'), 'Saving…', async () => {
       const error = await pubSave(v);      // keeps the website photos (webphotos.js)
