@@ -59,6 +59,11 @@
       "source": "/app/",
       "destination": "/member.html",
       "permanent": false
+    },
+    {
+      "source": "/gear",
+      "destination": "/gym.html#gear",
+      "permanent": false
     }
   ]
 }
