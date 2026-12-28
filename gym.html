@@ -276,7 +276,7 @@ const T = {
     st_in:"Available", st_few:"Only a few left", st_out:"Sold out", st_soon:"Not on sale yet", soon:"Coming soon", expected:"Expected", off:"off", offerEnds:"Offer ends",
     payAt:"Pay and collect at reception.", soonAt:"On its way. You'll be able to buy it at reception.", per:"Sold per", askWa:"Ask on WhatsApp", gearFoot:"Prices and stock can change. Reception has the final word.",
     gearNone:"Nothing for sale right now.", gearNoneSub:"New stock is shown here. Ask at reception.",
-    lang:"اردو", noTime:"Ask at the front desk", staff:"Staff login", mlogin:"Member login", summer:"Summer timings", winter:"Winter timings"},
+    lang:"اردو", noTime:"Ask at the front desk", mlogin:"Member login", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
     gymOpen:"ابھی کھلا ہے", gymClosed:"ابھی بند ہے", address:"پتہ", about:"ہمارے بارے میں", services:"سہولیات", prices:"فیس",
@@ -300,7 +300,7 @@ const T = {
     st_in:"دستیاب ہے", st_few:"تھوڑے باقی ہیں", st_out:"ختم ہو گیا", st_soon:"ابھی فروخت شروع نہیں ہوئی", soon:"جلد آ رہا ہے", expected:"متوقع", off:"رعایت", offerEnds:"آفر ختم ہو گی",
     payAt:"ادائیگی کریں اور ریسیپشن سے لیں۔", soonAt:"جلد آ رہا ہے۔ ریسیپشن سے خرید سکیں گے۔", per:"فی", askWa:"واٹس ایپ پر پوچھیں", gearFoot:"قیمت اور دستیابی بدل سکتی ہے۔ ریسیپشن سے تصدیق کر لیں۔",
     gearNone:"ابھی کوئی چیز فروخت کے لیے نہیں ہے۔", gearNoneSub:"نیا سامان یہاں دکھایا جائے گا۔ ریسیپشن سے پوچھیں۔",
-    lang:"English", noTime:"ریسیپشن سے معلوم کریں", staff:"اسٹاف لاگ اِن", mlogin:"ممبر لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
+    lang:"English", noTime:"ریسیپشن سے معلوم کریں", mlogin:"ممبر لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
 let lang = (() => { try { return localStorage.getItem("gg.pub.lang") || "en"; } catch (e) { return "en"; } })();
@@ -367,7 +367,7 @@ function draw() {
     + (I.show_clinic === false ? "" : clinicCard());
   if (html !== draw.was) { $("info").innerHTML = draw.was = html;
   $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); })); }
-  $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="index.html">${esc(t("staff"))}</a>`;
+  $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="member.html">${esc(t("mlogin"))}</a>`;
 }
 function clinicCard() {
   const S = G.supervisor || {}, c = C || {};
