@@ -436,7 +436,7 @@ VIEWS.settings = {
       </form>
       ${owner ? `<section class="set-pane" data-pane="notif"><div class="panel settings" id="notif-settings"><h2>Notifications</h2><p class="muted">Loading…</p></div></section>
         <section class="set-pane" data-pane="supervisor">${supervisorPanel(g)}</section>
-        <section class="set-pane" data-pane="public">${publicPanel(g)}</section>` : ''}
+        <section class="set-pane" data-pane="public">${webPhotosPanel(g)}${publicPanel(g)}</section>` : ''}
       ${ME.role === 'owner' || ME.role === 'manager' ? '<section class="set-pane" data-pane="bio" id="bio-box"></section><section class="set-pane" data-pane="plus" id="plus-box"></section>' : ''}`;
     const show = k => {
       SETTINGS_TAB = k;
@@ -447,7 +447,7 @@ VIEWS.settings = {
     };
     el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => show(b.dataset.stab)));
     show(SETTINGS_TAB);
-    wireTimings(g); wireSupervisor(g); wirePublic(g);
+    wireTimings(g); wireSupervisor(g); wirePublic(g); wireWebPhotos();
     if ($('notif-settings')) drawNotifSettings($('notif-settings'));
     const form = el.querySelector('#set-form');
     el.querySelector('#shared-laptop')?.addEventListener('change', e => {
@@ -764,6 +764,7 @@ Day pass for visitors">${esc(I.services || '')}</textarea></label>
       <label>Instagram link<input name="instagram" value="${esc(I.instagram || '')}" placeholder="https://instagram.com/…"></label>
       <label>Facebook link<input name="facebook" value="${esc(I.facebook || '')}" placeholder="https://facebook.com/…"></label>
     </div>
+    <label class="check"><input type="checkbox" name="show_visit" ${I.show_visit !== false ? 'checked' : ''}> Show “Book a free visit”: opens WhatsApp with a ready message (a look around, not a free workout)</label>
     <label class="check"><input type="checkbox" name="show_prices" ${I.show_prices ? 'checked' : ''}> Show membership fees, admission fee and day pass prices</label>
     <label class="check"><input type="checkbox" name="show_community" ${I.show_community !== false ? 'checked' : ''}> Show “Join our WhatsApp community” (uses the community link in the Front desk tab)</label>
     <label class="check"><input type="checkbox" name="show_shop" ${I.show_shop !== false ? 'checked' : ''}> Show the Giants Gear tab: everything on sale in the shop, with photos and prices (link: ${esc(location.host)}/gear)</label>
@@ -777,12 +778,12 @@ function wirePublic(g) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const v = Object.fromEntries(['whatsapp', 'days', 'map', 'about', 'services', 'instagram', 'facebook'].map(k => [k, f.elements[k].value.trim()]));
-    v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked; v.show_community = f.elements.show_community.checked; v.show_shop = f.elements.show_shop.checked;
+    v.show_visit = f.elements.show_visit.checked; v.show_prices = f.elements.show_prices.checked; v.show_clinic = f.elements.show_clinic.checked; v.show_community = f.elements.show_community.checked; v.show_shop = f.elements.show_shop.checked;
     for (const k of ['map', 'instagram', 'facebook']) if (v[k] && !/^https?:\/\//i.test(v[k])) v[k] = 'https://' + v[k];
     await busy($('pub-save'), 'Saving…', async () => {
-      const { error } = await sb.from('gyms').update({ public_info: v }).eq('id', ME.gym.id);
+      const error = await pubSave(v);      // keeps the website photos (webphotos.js)
       if (error) return toast(errText(error), 'bad');
-      ME.gymRow.public_info = v; toast('Public page updated', 'good');
+      toast('Public page updated', 'good');
     });
   });
 }

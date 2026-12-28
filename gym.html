@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Giants Gym · Timings, WhatsApp & directions</title>
-<meta name="description" content="Giants Gym, Rawalpindi: Gents and Ladies timings, WhatsApp, directions, services and medically supervised training with Dr Rasheed Wellness Clinic.">
+<title>Giants Gym Rawalpindi: gym for gents and ladies, with a doctor</title>
+<meta name="description" content="Giants Gym in Rawalpindi. Personal training and diet plans approved by a doctor, separate timings for gents and ladies. See timings, photos and directions, and book a free visit.">
+<link rel="canonical" href="https://giantsgymrwp.vercel.app/gym.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Giants Gym">
+<meta property="og:title" content="Giants Gym, Rawalpindi"><meta property="og:description" content="Personal training and diet plans approved by a doctor. Separate timings for gents and ladies. Book a free visit.">
+<meta property="og:url" content="https://giantsgymrwp.vercel.app/gym.html"><meta property="og:image" content="https://giantsgymrwp.vercel.app/assets/share-gym.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0d0d0f">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Montserrat:wght@500;600;700;800;900&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b0b0d;--card:#16161a;--card2:#1d1d22;--line:#2a2a31;--text:#f4f4f5;--soft:#a3a3ad;--y:#ffd400;--y2:#ffb800;--green:#35c972;--red:#ff6161;--lime:#dee933}
 *{box-sizing:border-box}
@@ -207,46 +212,97 @@ footer a{color:var(--soft)}
 .g-foot{text-align:center;color:var(--soft);font-size:.82rem;margin:14px 0 0}.g-none{text-align:center;padding:26px 16px}.g-none img{width:210px;max-width:80%;margin-bottom:10px}
 @media (min-width:600px){.g-chips{flex-wrap:wrap}.g-more{padding-top:14px}.g-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.g-grid li.open .g-hit{display:grid;grid-template-columns:1fr 1fr;align-items:center}}
 @media (max-width:340px){.tabs button{font-size:.85rem}}
+
+/* ================= the front of the website (2027): the yellow plate, black condensed type, the gym's own photo ================= */
+:root{--dsp:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--ink:#0d0d0f}
+.bar{display:flex;align-items:center;gap:10px;max-width:1160px;margin:0 auto;padding:10px 16px}
+.bn{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;font-size:1.12rem;text-transform:uppercase;margin-inline-end:auto;white-space:nowrap}.bn b{color:var(--y)}
+.bar .logo{width:46px;height:46px;border-width:2px;box-shadow:none}
+.b-mem{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:.86rem;white-space:nowrap}.b-mem svg{width:19px;height:19px;color:var(--y)}
+.lang,[dir="rtl"] .lang{position:static;min-height:44px;min-width:58px;border-radius:12px}
+.tabs{max-width:460px;margin:2px auto 12px;width:calc(100% - 32px)}
+.hero,.hero.has-pic{display:grid;padding:0;background:var(--y);color:var(--ink);overflow:hidden}.hero::before{display:none}
+.h-pic{position:relative;display:grid;place-items:center;min-height:210px;background:repeating-linear-gradient(45deg,rgba(0,0,0,.09) 0 2px,transparent 2px 13px),repeating-linear-gradient(-45deg,rgba(0,0,0,.09) 0 2px,transparent 2px 13px),var(--y)}
+.h-logo{width:168px;height:168px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 9px var(--ink),0 18px 40px rgba(0,0,0,.35);margin:26px 0 12px}
+.has-pic .h-pic{aspect-ratio:4/3;clip-path:polygon(0 0,100% 0,100% 90%,0 100%)}.has-pic .h-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.h-tx{padding:12px 18px 26px;max-width:620px;width:100%;margin:0 auto}
+.hero h1{font-family:var(--dsp);font-stretch:condensed;font-weight:900;font-size:clamp(2.9rem,13.4vw,5.6rem);line-height:.92;letter-spacing:-.005em;text-transform:none;margin:0;text-wrap:balance}
+.hero p{color:#2a2600;font-weight:600;font-size:1.03rem;margin:12px 0 0;max-width:46ch}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border:0;border-radius:14px;background:var(--ink);color:#fff;font:800 1.1rem Montserrat,sans-serif;cursor:pointer;text-decoration:none}.cta[hidden]{display:none}.cta:active{transform:scale(.98)}
+.hero .cta{width:100%;margin-top:18px}.hero .h-look{margin-top:8px;font-size:.9rem;text-align:center;max-width:none}.hero .h-look[hidden]{display:none}
+.hero :focus-visible{outline-color:var(--ink);outline-offset:3px}
+.hero .now{background:var(--ink);color:#6ee7a0;border:0;margin-top:16px;padding:7px 14px}.hero .now.closed{color:#ff9d9d}
+.hero .acts{margin:12px 0 0;gap:8px}.hero .act{background:rgba(0,0,0,.09);border:0;box-shadow:none;color:var(--ink);padding:11px 6px}.hero .act svg{color:var(--ink)}
+.wrap{max-width:1160px;padding:18px 16px 0}
+.card h2,.pics h2,.fb h2{font-family:var(--dsp);font-stretch:condensed;font-weight:800;font-size:1.75rem;line-height:1.05;letter-spacing:0;text-transform:none;margin:0 0 12px}
+#info{display:grid;gap:14px;margin-bottom:14px}#info .card{margin:0;min-width:0}
+.two-b{display:flex;flex-wrap:wrap;gap:8px}.copy{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none;border-radius:11px;font-size:.88rem}
+.pics{min-width:0;margin:10px 0 6px}.pics ul{list-style:none;margin:0 -16px;padding:0 16px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:16px;scrollbar-width:none}.pics ul::-webkit-scrollbar{display:none}
+.pics li{flex:none;width:80%;scroll-snap-align:start}.pics .n1 li{width:100%}.pics button{position:relative;display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer}.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.pics button span{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 11px;border-radius:9px;background:rgba(0,0,0,.78);color:#fff;font:700 .86rem Montserrat,sans-serif}
+.why ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}.why li{border-inline-start:4px solid var(--y);padding-inline-start:14px}.why b{display:block;font-size:1.06rem;font-weight:800}.why li span{color:#cfcfd6}
+main > .share{margin-top:22px}footer{padding:0 16px 30px}
+.stick{position:fixed;inset:auto 0 0;z-index:30;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(11,11,13,.94) 35%)}.stick[hidden]{display:none}.stick .cta{width:100%;background:var(--y);color:var(--ink)}
+body:has(.stick:not([hidden])) footer{padding-bottom:96px}
+dialog{border:0;color:var(--text);background:var(--card)}dialog::backdrop{background:rgba(0,0,0,.72)}
+#visit{width:min(440px,100%);max-width:none;margin:auto auto 0;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom))}#visit h2{font-family:var(--dsp);font-stretch:condensed;font-weight:900;font-size:2.2rem;line-height:1;margin:0}#visit p{margin:6px 0 0;color:#cfcfd6}#visit h3{margin:18px 0 8px;font-size:1rem}
+.v-ch{display:flex;flex-wrap:wrap;gap:8px}.v-ch button{flex:1 1 auto;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--text);font:700 .95rem Montserrat,sans-serif;cursor:pointer}.v-ch [aria-pressed="true"]{background:var(--y);border-color:var(--y);color:#111}
+#visit .cta{margin-top:20px;background:#25d366;color:#052e16}#visit .cta svg{width:24px;height:24px}#visit .v-n2{font-size:.84rem;text-align:center;color:var(--soft)}
+.v-x{position:absolute;top:12px;inset-inline-end:12px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(120,120,130,.25);color:inherit;font-size:1.1rem;cursor:pointer}
+.view{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;background:#000;color:#fff;overflow:hidden}.v-row{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.v-row::-webkit-scrollbar{display:none}.v-row figure{flex:none;width:100%;margin:0;display:grid;place-content:center;gap:12px;scroll-snap-align:center;scroll-snap-stop:always;text-align:center}.v-row img{max-width:100vw;max-height:84dvh;object-fit:contain}.v-row figcaption{font-weight:700}
+.v-n{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}.v-n.l{left:10px}.v-n.r{right:10px}@media (hover:none){.v-n{display:none}}
+[dir="rtl"] .hero h1,[dir="rtl"] .card h2,[dir="rtl"] .pics h2,[dir="rtl"] #visit h2{font-family:"Noto Nastaliq Urdu",serif;font-weight:700;line-height:1.9}[dir="rtl"] .hero h1{font-size:clamp(1.9rem,8.4vw,3.2rem)}[dir="rtl"] .card h2,[dir="rtl"] .pics h2{font-size:1.25rem}[dir="rtl"] #visit h2{font-size:1.5rem}[dir="rtl"] .cta,[dir="rtl"] .v-ch button,[dir="rtl"] .pics button span,[dir="rtl"] .copy{font-family:"Noto Nastaliq Urdu",serif;line-height:1.9}
+.waiting .hero .h-tx,.waiting .bar{opacity:0}.ready .h-tx{animation:rise .5s ease-out both}.ready .act{animation:none}
+@media (max-width:430px){.bar{gap:7px;padding:9px 12px}.bar .logo{width:40px;height:40px}.b-mem{padding:0 9px;gap:5px;font-size:.8rem}.bn{font-size:.98rem;gap:7px}.lang,[dir="rtl"] .lang{min-width:48px;padding:0 9px}}@media (max-width:374px){.b-mem span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (min-width:900px){
+  .bar{padding:14px 24px}.wrap{padding:28px 24px 0}.stick{display:none}
+  .hero,.hero.has-pic{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);min-height:min(600px,72vh)}.h-tx{grid-column:1;grid-row:1;align-self:center;margin:0;max-width:none;padding-block:40px;padding-inline:max(24px,calc((100vw - 1112px)/2)) 34px}.h-pic,.has-pic .h-pic{grid-column:2;grid-row:1;aspect-ratio:auto;clip-path:none}.has-pic .h-pic{clip-path:polygon(9% 0,100% 0,100% 100%,0 100%)}[dir="rtl"] .has-pic .h-pic{clip-path:polygon(0 0,91% 0,100% 100%,0 100%)}
+  .hero h1{font-size:clamp(4rem,6.6vw,6.2rem)}[dir="rtl"] .hero h1{font-size:3rem}.h-logo{width:min(330px,24vw);height:min(330px,24vw);margin:0}.hero .cta{width:auto;display:inline-flex;min-width:290px}.hero .h-look{text-align:start}.hero .acts{max-width:430px}
+  #info{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.pics,.why,.clinic{grid-column:1/-1}.offer{align-self:start}.card{padding:22px 24px}.card h2,.pics h2{font-size:2.1rem}
+  .why ul{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
+  .pics ul{margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;overflow:visible}.pics li,.pics .n1 li{width:auto}.pics .n1{grid-template-columns:1fr}.pics .n1 img{aspect-ratio:21/9}.pics .n2{grid-template-columns:1fr 1fr}.pics .n3{grid-template-columns:repeat(3,1fr)}.pics .n5 li:first-child{grid-column:span 2;grid-row:span 2}.pics .n5 li:first-child button,.pics .n5 li:first-child img{height:100%}
+  .fb{max-width:720px;margin-inline:auto}#visit{margin:auto;border-radius:22px;width:460px}.join{max-width:720px;margin-inline:auto}
+}
 </style>
 </head>
 <body class="waiting">
 <div class="intro" id="intro" aria-hidden="true"><div><img src="assets/giants-gym-logo.jpg" alt=""><b>GIANTS GYM</b></div></div>
-<header class="hero">
-  <button class="lang" id="lang" type="button">اردو</button>
-  <div class="in">
-    <img class="logo" src="assets/giants-gym-logo.jpg" alt="Giants Gym logo">
-    <div><h1 id="gName"><b>Giants</b> Gym</h1><p id="gAddr" class="skel">&nbsp;</p><span class="now" id="now"></span></div>
-  </div>
-</header>
-<main class="wrap">
-  <div class="tabs" id="tabs" role="tablist" hidden>
-    <button type="button" role="tab" id="tGym" aria-controls="pGym" aria-selected="true" data-t="tabGym">The gym</button>
-    <button type="button" role="tab" id="tGear" aria-controls="pGear" aria-selected="false"><img src="assets/gear-head.svg" alt=""><span data-t="tabGear">Giants Gear</span></button>
-  </div>
-  <div id="pGym" role="tabpanel" aria-labelledby="tGym">
-  <nav class="acts" aria-label="Contact the gym">
-    <a class="act" id="aCall" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-t="call">Call</span></a>
-    <a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a>
-    <a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a>
-    <a class="act mem" id="aMember" href="member.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5a3.8 3.8 0 0 1 7 0"/></svg><span data-t="mlogin">Member login</span></a>
-  </nav>
+<header class="bar"><a class="bn" href="gym.html"><img class="logo" src="assets/giants-gym-logo.jpg" alt="" width="46" height="46"><span id="gName"><b>Giants</b> Gym</span></a>
+  <a class="b-mem" id="aMember" href="member.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="10" r="2.6"/><path d="M8.5 16.5a3.8 3.8 0 0 1 7 0"/></svg><span data-t="mlogin">Member login</span></a><button class="lang" id="lang" type="button">اردو</button></header>
+<div class="tabs" id="tabs" role="tablist" hidden>
+  <button type="button" role="tab" id="tGym" aria-controls="pGym" aria-selected="true" data-t="tabGym">The gym</button>
+  <button type="button" role="tab" id="tGear" aria-controls="pGear" aria-selected="false"><img src="assets/gear-head.svg" alt=""><span data-t="tabGear">Giants Gear</span></button>
+</div>
+<main>
+<div id="pGym" role="tabpanel" aria-labelledby="tGym">
+  <section class="hero" id="hero">
+    <div class="h-pic" id="hPic"><img class="h-logo" src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" width="300" height="300"></div>
+    <div class="h-tx"><h1 id="h1">Get strong, with a doctor on your side</h1><p id="hSub">Personal training and diet plans approved by our medical supervisor. Separate timings for gents and ladies.</p>
+      <button type="button" class="cta" id="book" data-t="book">Book a free visit</button><p class="h-look" id="hLook" data-t="bookSub">Come and look around. Nothing to pay.</p>
+      <span class="now" id="now"></span>
+      <nav class="acts" aria-label="Contact the gym"><a class="act" id="aCall" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-t="call">Call</span></a><a class="act wa" id="aWa" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg><span>WhatsApp</span></a><a class="act" id="aMap" aria-disabled="true" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-t="dir">Directions</span></a></nav></div>
+  </section>
+  <div class="wrap">
+  <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <a class="join" id="join" hidden target="_blank" rel="noopener">
     <span class="ji"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.4-.9-2.9-1.2-4.7-4.1-4.8-4.3-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.5-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg></span>
     <span class="jt"><b data-t="join">Join our WhatsApp community</b><small data-t="joinSub">Announcements, timings changes, offers and tips</small></span><span class="ja" aria-hidden="true">→</span>
   </a>
-  <div id="info"><section class="card"><p class="skel" data-t="loading">Loading…</p></section></div>
   <section class="card fb" id="fbCard" aria-labelledby="fbH">
-    <h2 id="fbH"><i></i><span data-t="fbTitle">Tell us how we're doing</span></h2>
+    <h2 id="fbH"><span data-t="fbTitle">Tell us how we're doing</span></h2>
     <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="fbStep"></div>
   </section>
-  </div>
-  <div id="pGear" role="tabpanel" aria-labelledby="tGear" hidden></div>
+  </div></div>
+  <div id="pGear" class="wrap" role="tabpanel" aria-labelledby="tGear" hidden></div>
   <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
   <canvas id="confetti" aria-hidden="true"></canvas>
   <button class="share" id="share" type="button" data-t="share">Share this page</button>
   <footer id="foot"></footer>
 </main>
+<div class="stick" id="stick" hidden><button type="button" class="cta" data-t="book">Book a free visit</button></div>
+<dialog id="visit" aria-labelledby="vH"></dialog>
+<dialog id="view" class="view" aria-label="Photos"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="js/config.js"></script>
 <script>
@@ -276,7 +332,10 @@ const T = {
     st_in:"Available", st_few:"Only a few left", st_out:"Sold out", st_soon:"Not on sale yet", soon:"Coming soon", expected:"Expected", off:"off", offerEnds:"Offer ends",
     payAt:"Pay and collect at reception.", soonAt:"On its way. You'll be able to buy it at reception.", per:"Sold per", askWa:"Ask on WhatsApp", gearFoot:"Prices and stock can change. Reception has the final word.",
     gearNone:"Nothing for sale right now.", gearNoneSub:"New stock is shown here. Ask at reception.",
-    lang:"اردو", noTime:"Ask at the front desk", mlogin:"Member login", summer:"Summer timings", winter:"Winter timings"},
+    lang:"اردو", noTime:"Ask at the front desk", mlogin:"Member login", h1:"Get strong, with a doctor on your side", h1sub:"Personal training and diet plans approved by our medical supervisor. Separate timings for gents and ladies.", h1b:"Get strong in Rawalpindi", h1bsub:"Strength and cardio training, with separate timings for gents and ladies.",
+    book:"Book a free visit", bookSub:"Come and look around. Nothing to pay.", vWho:"Who is visiting?", vWhen:"When will you come?", vToday:"Today", vTom:"Tomorrow", vWeek:"Later this week", vGo:"Send on WhatsApp", vNote:"WhatsApp opens with your message ready. Tap send there.", close:"Close",
+    why:"Why train here", w1:"A doctor approves your plan", w1t:"Personal training and diet plans are checked by our medical supervisor, including for old injuries, sugar and blood pressure.", w2:"Separate timings for ladies", w2t:"Gents and ladies train at their own times, never together.", w3:"The gym in your phone", w3t:"Members see their days left, visits and receipts in the Giants Gym app, in seconds.",
+    pics:"Inside the gym", pc_gym:"Training floor", pc_machines:"Machines", pc_weights:"Free weights", pc_cardio:"Cardio", pc_ladies:"Ladies’ section", pc_trainer:"Our trainers", pc_outside:"Entrance", findUs:"Find us", openMap:"Open in Google Maps", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
     hours:"اوقات", gents:"مردانہ", ladies:"زنانہ", openNow:"ابھی کھلا ہے", closedNow:"ابھی بند ہے", opensAt:"کھلے گا", closesAt:"بند ہو گا",
     gymOpen:"ابھی کھلا ہے", gymClosed:"ابھی بند ہے", address:"پتہ", about:"ہمارے بارے میں", services:"سہولیات", prices:"فیس",
@@ -300,7 +359,10 @@ const T = {
     st_in:"دستیاب ہے", st_few:"تھوڑے باقی ہیں", st_out:"ختم ہو گیا", st_soon:"ابھی فروخت شروع نہیں ہوئی", soon:"جلد آ رہا ہے", expected:"متوقع", off:"رعایت", offerEnds:"آفر ختم ہو گی",
     payAt:"ادائیگی کریں اور ریسیپشن سے لیں۔", soonAt:"جلد آ رہا ہے۔ ریسیپشن سے خرید سکیں گے۔", per:"فی", askWa:"واٹس ایپ پر پوچھیں", gearFoot:"قیمت اور دستیابی بدل سکتی ہے۔ ریسیپشن سے تصدیق کر لیں۔",
     gearNone:"ابھی کوئی چیز فروخت کے لیے نہیں ہے۔", gearNoneSub:"نیا سامان یہاں دکھایا جائے گا۔ ریسیپشن سے پوچھیں۔",
-    lang:"English", noTime:"ریسیپشن سے معلوم کریں", mlogin:"ممبر لاگ اِن", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
+    lang:"English", noTime:"ریسیپشن سے معلوم کریں", mlogin:"ممبر لاگ اِن", h1:"مضبوط بنیں، ڈاکٹر کی نگرانی میں", h1sub:"پرسنل ٹریننگ اور ڈائٹ پلان ہمارے میڈیکل سپروائزر منظور کرتے ہیں۔ مردوں اور خواتین کے الگ اوقات۔", h1b:"راولپنڈی میں مضبوط بنیں", h1bsub:"ویٹ اور کارڈیو ٹریننگ، مردوں اور خواتین کے الگ اوقات کے ساتھ۔",
+    book:"مفت وزٹ بُک کریں", bookSub:"آ کر جم دیکھیں۔ کوئی فیس نہیں۔", vWho:"کون آ رہا ہے؟", vWhen:"کب آئیں گے؟", vToday:"آج", vTom:"کل", vWeek:"اسی ہفتے", vGo:"واٹس ایپ پر بھیجیں", vNote:"واٹس ایپ آپ کے تیار پیغام کے ساتھ کھلے گا۔ وہاں سینڈ دبائیں۔", close:"بند کریں",
+    why:"یہاں ٹریننگ کیوں؟", w1:"ڈاکٹر آپ کا پلان منظور کرتے ہیں", w1t:"پرسنل ٹریننگ اور ڈائٹ پلان ہمارے میڈیکل سپروائزر دیکھتے ہیں، پرانی چوٹ، شوگر اور بلڈ پریشر کو سامنے رکھ کر۔", w2:"خواتین کے الگ اوقات", w2t:"مرد اور خواتین اپنے اپنے وقت پر ٹریننگ کرتے ہیں، کبھی اکٹھے نہیں۔", w3:"جم آپ کے فون میں", w3t:"ممبرز جائنٹس جم ایپ میں باقی دن، حاضری اور رسیدیں فوراً دیکھ سکتے ہیں۔",
+    pics:"جم کے اندر", pc_gym:"ٹریننگ فلور", pc_machines:"مشینیں", pc_weights:"فری ویٹس", pc_cardio:"کارڈیو", pc_ladies:"زنانہ سیکشن", pc_trainer:"ہمارے ٹرینرز", pc_outside:"داخلی دروازہ", findUs:"ہمارا پتہ", openMap:"گوگل میپس میں کھولیں", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
 const DEFAULT_SERVICES = "Strength & cardio training\nSeparate Ladies section\nPersonal training (medically supervised)\nNutrition & diet plans\nDay pass for visitors";
 let lang = (() => { try { return localStorage.getItem("gg.pub.lang") || "en"; } catch (e) { return "en"; } })();
@@ -333,10 +395,10 @@ function secCard(key) {
 }
 function draw() {
   if (!G) return;
-  const I = G.info || {}, card = (title, body, cls = "") => body ? `<section class="card ${cls}"><h2><i></i>${esc(t(title))}</h2>${body}</section>` : "";
+  const I = G.info || {}, card = (title, body, cls = "") => body ? `<section class="card ${cls}"><h2>${esc(t(title))}</h2>${body}</section>` : "";
   const nm = G.name || "Giants Gym", parts = nm.split(" ");
   $("gName").innerHTML = `<b>${esc(parts[0])}</b> ${esc(parts.slice(1).join(" "))}`;
-  $("gAddr").className = ""; $("gAddr").textContent = G.address || "";
+  const doc = I.show_clinic !== false; $("h1").textContent = t(doc ? "h1" : "h1b"); $("hSub").textContent = t(doc ? "h1sub" : "h1bsub"); drawPics(I.photos);
   const og = openNow("gents"), ol = openNow("ladies");
   const anyOpen = og || ol;
   $("now").className = "now" + (og === null && ol === null ? "" : anyOpen ? "" : " closed");
@@ -346,6 +408,7 @@ function draw() {
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {};
   const comm = I.show_community === false ? "" : ("community" in G ? G.community : cfg.COMMUNITY_URL) || "";
   const j = $("join"); if (/^https:\/\/chat\.whatsapp\.com\//.test(comm)) { j.href = comm; j.hidden = false; } else j.hidden = true;
+  $("book").hidden = $("hLook").hidden = I.show_visit === false || !(wa || tel);
   set("aCall", tel ? "tel:" + tel : ""); set("aWa", wa ? `https://wa.me/${wa}` : ""); set("aMap", mapOf(I.map, G.address));
   const services = String(I.services || DEFAULT_SERVICES).split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const plans = Array.isArray(G.plans) ? G.plans : [];
@@ -360,14 +423,65 @@ function draw() {
   // written again only when something changed, so nothing blinks
   const html =
       card("hours", `${G.season && G.seasons && Object.keys(G.seasons).some(k => k === "summer" || k === "winter") ? `<p class="days" style="margin:0 0 8px">${G.season === "summer" ? "☀️ " + esc(t("summer")) : "❄️ " + esc(t("winter"))}</p>` : ""}<div class="hours">${secCard("gents")}${secCard("ladies")}</div>${I.days ? `<p class="days" dir="auto">${esc(I.days)}</p>` : ""}`)
-    + card("address", G.address ? `<p dir="auto">${esc(G.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
+    + card("findUs", G.address ? `<p dir="auto">${esc(G.address)}</p><div class="two-b"><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button><a class="copy" href="${esc(mapOf(I.map, G.address))}" target="_blank" rel="noopener">${esc(t("openMap"))}</a></div>` : "")
+    + picsCard(I.photos)
+    + `<section class="card why"><h2>${esc(t("why"))}</h2><ul>${[doc && "w1", slotsOf("gents").length && slotsOf("ladies").length && !overlap() && "w2", "w3"].filter(Boolean).map(k => `<li><b>${esc(t(k))}</b><span>${esc(t(k + "t"))}</span></li>`).join("")}</ul></section>`
     + card("about", I.about ? `<p dir="auto">${esc(I.about)}</p>${soc ? `<div class="soc">${soc}</div>` : ""}` : soc ? `<div class="soc">${soc}</div>` : "")
-    + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`)
+    + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`, "offer")
     + card("prices", priceBody)
     + (I.show_clinic === false ? "" : clinicCard());
   if (html !== draw.was) { $("info").innerHTML = draw.was = html;
+  $("info").querySelectorAll("[data-pic]").forEach(b => b.onclick = () => openPics(+b.dataset.pic));
   $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); })); }
   $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="member.html">${esc(t("mlogin"))}</a>`;
+}
+/* ---------- photos the gym added in Settings ---------- */
+const picUrl = p => { const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {}; return /^(data|https?):/.test(p) ? p : `${cfg.SUPABASE_URL}/storage/v1/object/public/shop-photos/${p.split("/").map(encodeURIComponent).join("/")}`; };
+const picsOf = L => Array.isArray(L) ? L.filter(x => x && typeof x.p === "string") : [];
+const capOf = x => x.k && x.k !== "other" && T.en["pc_" + x.k] ? t("pc_" + x.k) : "";
+function drawPics(L) {
+  const x = picsOf(L)[0], k = x ? x.p : ""; if (drawPics.was === k) return; drawPics.was = k; $("hero").classList.toggle("has-pic", !!x);
+  if (x) $("hPic").innerHTML = `<img src="${esc(picUrl(x.p))}" srcset="${esc(picUrl(x.s || x.p))} 760w, ${esc(picUrl(x.p))} ${Number(x.w) || 1920}w" sizes="(min-width: 900px) 55vw, 100vw" alt="${esc(`${capOf(x) || "Inside"}, Giants Gym`)}" fetchpriority="high">`;
+  else $("hPic").innerHTML = '<img class="h-logo" src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" width="300" height="300">';
+}
+function picsCard(L) {
+  const P = picsOf(L).slice(1); if (!P.length) return "";
+  return `<section class="pics"><h2>${esc(t("pics"))}</h2><ul class="n${Math.min(P.length, 5)}">${P.map((x, i) => `<li><button type="button" data-pic="${i + 1}"><img src="${esc(picUrl(x.s || x.p))}" alt="${esc(capOf(x) || "Giants Gym")}" loading="lazy">${capOf(x) ? `<span>${esc(capOf(x))}</span>` : ""}</button></li>`).join("")}</ul></section>`;
+}
+function openPics(i) {
+  const d = $("view"), P = picsOf(G?.info?.photos);
+  d.innerHTML = `<button type="button" class="v-x" aria-label="${esc(t("close"))}">✕</button><div class="v-row" dir="ltr" tabindex="0">${P.map(x => `<figure><img src="${esc(picUrl(x.p))}" alt="${esc(capOf(x) || "Giants Gym")}" loading="lazy">${capOf(x) ? `<figcaption>${esc(capOf(x))}</figcaption>` : ""}</figure>`).join("")}</div><button type="button" class="v-n l" aria-label="←">‹</button><button type="button" class="v-n r" aria-label="→">›</button>`;
+  d.showModal(); const row = d.querySelector(".v-row"), go = n => row.scrollBy({left: n * row.clientWidth, behavior: noMotion() ? "auto" : "smooth"}); row.scrollLeft = i * row.clientWidth;
+  d.querySelector(".v-x").onclick = () => d.close(); d.querySelector(".l").onclick = () => go(-1); d.querySelector(".r").onclick = () => go(1);
+  row.onkeydown = e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); go(e.key === "ArrowLeft" ? -1 : 1); } }; row.onclick = e => { if (e.target.tagName !== "IMG") d.close(); };
+}
+// do the two sections ever train at the same time?
+const spans = k => slotsOf(k).flatMap(([a, b]) => { const x = toMin(a), y = toMin(b); return y > x ? [[x, y]] : [[x, 1440], [0, y]]; });
+const overlap = () => spans("gents").some(([a, b]) => spans("ladies").some(([c, d]) => a < d && c < b));
+
+/* ---------- book a free visit: two taps, then WhatsApp with the message ready ---------- */
+const V = {who: "gents", when: "vToday"};
+function openVisit() {
+  const d = $("visit"), I = G?.info || {}, wa = waNum(I.whatsapp || G?.phone), tel = String(G?.phone || "").replace(/[^\d+]/g, "");
+  if (!wa) { if (tel) location.href = "tel:" + tel; return; }
+  const chips = (k, L) => `<div class="v-ch" role="group">${L.map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${V[k] === v}">${esc(l)}</button>`).join("")}</div>`;
+  const draw = () => {
+    const l = slotsOf(V.who).map(r => `${ampm(r[0])} – ${ampm(r[1])}`).join(", "), when = {vToday: "today", vTom: "tomorrow", vWeek: "later this week"}[V.when];
+    const msg = lang === "ur" ? `السلام علیکم، میں ${G?.name || "Giants Gym"} دیکھنے آنا چاہتا/چاہتی ہوں۔ سیکشن: ${t(V.who)}۔ وقت: ${t(V.when)}۔` : `Assalam-o-Alaikum, I would like to visit ${G?.name || "Giants Gym"} and look around. Section: ${t(V.who)}. When: ${when}.`;
+    d.innerHTML = `<form method="dialog"><button class="v-x" aria-label="${esc(t("close"))}">✕</button></form><h2 id="vH">${esc(t("book"))}</h2><p>${esc(t("bookSub"))}</p>
+      <h3>${esc(t("vWho"))}</h3>${chips("who", [["gents", t("gents")], ["ladies", t("ladies")]])}${l ? `<p class="v-t"><bdi dir="ltr">${esc(l)}</bdi></p>` : ""}
+      <h3>${esc(t("vWhen"))}</h3>${chips("when", ["vToday", "vTom", "vWeek"].map(k => [k, t(k)]))}
+      <a class="cta wa" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${document.querySelector("#aWa svg").outerHTML}${esc(t("vGo"))}</a><p class="v-n2">${esc(t("vNote"))}</p>`;
+    d.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { V[b.dataset.k] = b.dataset.v; draw(); d.querySelector(`[data-v="${b.dataset.v}"]`).focus(); });
+    d.querySelector(".cta").onclick = () => setTimeout(() => d.close(), 300);
+  };
+  draw(); d.showModal();
+}
+// what Google reads about the gym: only what is filled in
+function facts() {
+  if (!G) return; const I = G.info || {}, x = picsOf(I.photos), o = {"@context": "https://schema.org", "@type": "ExerciseGym", name: G.name, url: "https://giantsgymrwp.vercel.app/gym.html", logo: "https://giantsgymrwp.vercel.app/assets/icon-512.png",
+    telephone: G.phone || undefined, address: G.address ? {"@type": "PostalAddress", streetAddress: G.address, addressLocality: "Rawalpindi", addressCountry: "PK"} : undefined, hasMap: I.map || undefined, image: x.length ? x.slice(0, 5).map(p => picUrl(p.p)) : undefined, sameAs: [I.instagram, I.facebook].filter(Boolean)};
+  let e = $("ld"); if (!e) { e = document.createElement("script"); e.type = "application/ld+json"; e.id = "ld"; document.head.appendChild(e); } e.textContent = JSON.stringify(o);
 }
 function clinicCard() {
   const S = G.supervisor || {}, c = C || {};
@@ -402,7 +516,7 @@ async function load() {
     if (error) throw error;
     G = data || {name: "Giants Gym"}; keep();
   } catch (e) { G = G || {name: "Giants Gym", info: {}}; }
-  draw(); showTab(); await Promise.all([loadGear(), loadClinic(cfg)]);
+  draw(); facts(); showTab(); await Promise.all([loadGear(), loadClinic(cfg)]);
 }
 async function loadClinic(cfg) {
   // The clinic's own public details (read live from the clinic app)
@@ -437,12 +551,12 @@ function showTab() {
   $("tabs").hidden = !GR.items; $("pGym").hidden = gear; $("pGear").hidden = !gear;
   $("tGym").setAttribute("aria-selected", !gear); $("tGear").setAttribute("aria-selected", gear);
   $("tGym").tabIndex = gear ? -1 : 0; $("tGear").tabIndex = gear ? 0 : -1;
-  document.title = gear ? "Giants Gear · Giants Gym shop" : `${G?.name || "Giants Gym"} · Timings, WhatsApp & directions`;
+  document.title = gear ? "Giants Gear · Giants Gym shop" : "Giants Gym Rawalpindi: gym for gents and ladies, with a doctor"; stick();
 }
 function goTab(k) {
   if (GR.tab === k) return; GR.tab = k; showTab(); if (k === "gear") loadGear();
   history.pushState(null, "", k === "gear" ? "#gear" : location.pathname + location.search);
-  const y = $("tabs").parentElement.offsetTop - 34; if (scrollY > y) scrollTo(0, y);
+  scrollTo(0, 0);
 }
 function gearCard(i) {
   const off = onOffer(i), soon = i.state === "soon", open = GR.open === i.id, wa = waNum(G?.info?.whatsapp || G?.phone);
@@ -601,6 +715,13 @@ if (["complaint", "suggestion"].includes(pre)) { F.kind = pre; F.step = 2; }
 if (pre && pre !== "gear") setTimeout(() => $("fbCard")?.scrollIntoView({block: "start"}), 1700);
 
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try { localStorage.setItem("gg.pub.lang", lang); } catch (e) {} applyLang(); };
+// on a phone the button stays in reach once the first one has scrolled away, but never over the feedback form
+const seen = {book: true, fb: false};
+function stick() { $("stick").hidden = $("book").hidden || seen.book || seen.fb || GR.tab === "gear" && !!GR.items; }
+if ("IntersectionObserver" in window) new IntersectionObserver(L => { L.forEach(x => { seen[x.target.id === "book" ? "book" : "fb"] = x.isIntersecting; }); stick(); }).observe($("book"));
+if ("IntersectionObserver" in window) new IntersectionObserver(L => { seen.fb = L.at(-1).isIntersecting; stick(); }).observe($("fbCard"));
+document.querySelectorAll("#book, #stick button").forEach(b => b.onclick = openVisit);
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 $("share").onclick = async () => {
   const data = {title: G?.name || document.title, url: location.href.split("#")[0] + (GR.tab === "gear" && GR.items ? "#gear" : "")};
   try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); $("share").textContent = t("copied"); setTimeout(() => $("share").textContent = t("share"), 1500); } } catch (e) {}

@@ -61,6 +61,11 @@
       "permanent": false
     },
     {
+      "source": "/gym",
+      "destination": "/gym.html",
+      "permanent": false
+    },
+    {
       "source": "/gear",
       "destination": "/gym.html#gear",
       "permanent": false

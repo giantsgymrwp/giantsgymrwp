@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /app.html
+Sitemap: https://giantsgymrwp.vercel.app/sitemap.xml
