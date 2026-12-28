@@ -78,20 +78,32 @@ async function msQuestions() {
 }
 
 /* ---------- one chat ---------- */
+// with the members attached to messages (096); until that file is run, the chat works as before without them
+async function msAbout(fn, a) {
+  if (!MS.no096) {
+    const r = await sb.rpc(fn + '_about', a);
+    if (r.error && /_about|schema cache|could not find/i.test(r.error.message || '')) MS.no096 = true;
+    else { if (r.data) r.data.items.forEach(x => { const m = r.data.members[x.id]; if (m) { x.about = m; if ((x.body || '').startsWith('👤 ')) x.body = ''; } }); return r; }
+  }
+  return sb.rpc(fn, a);
+}
 const MS_KIND = {
   coach: { get: id => sb.rpc('coach_thread', { p_member: id }), send: (id, t, p, topic) => sb.rpc('coach_reply', { p_member: id, p_body: t, p_topic: topic, ...(p && { p_photo: p }) }), del: 'chat_delete_photo', no: 'You can message members on personal training with you.' },
   desk: { get: id => sb.rpc('desk_thread', { p_member: id }), send: (id, t, p) => sb.rpc('desk_reply', { p_member: id, p_body: t, ...(p && { p_photo: p }) }), del: 'desk_delete_photo', no: 'This member belongs to the other section’s reception.' },
-  task: { get: id => sb.rpc('task_chat', { p_task: id }), send: (id, t, p) => sb.rpc('task_say', { p_task: id, p_kind: 'note', p_body: t, ...(p && { p_photo: p }) }), del: 'task_delete_photo', no: 'This task was deleted, or it isn’t yours.' },
-  staff: { get: id => sb.rpc('staff_room', { p_room: id }), send: (id, t, p) => sb.rpc('staff_send', { p_room: id, p_body: t, ...(p && { p_photo: p }) }), del: 'staff_delete_photo', no: 'This chat isn’t yours.' },
+  task: { get: id => msAbout('task_chat', { p_task: id }), send: (id, t, p, _, m) => m ? sb.rpc('task_say_about', { p_task: id, p_body: t, p_member: m.id, ...(p && { p_photo: p }) }) : sb.rpc('task_say', { p_task: id, p_kind: 'note', p_body: t, ...(p && { p_photo: p }) }), del: 'task_delete_photo', no: 'This task was deleted, or it isn’t yours.' },
+  staff: { get: id => msAbout('staff_room', { p_room: id }), send: (id, t, p, _, m) => m ? sb.rpc('staff_send_about', { p_room: id, p_body: t, p_member: m.id, ...(p && { p_photo: p }) }) : sb.rpc('staff_send', { p_room: id, p_body: t, ...(p && { p_photo: p }) }), del: 'staff_delete_photo', no: 'This chat isn’t yours.' },
 };
 // on a computer the chat opens beside the list; on a phone, or from a member's card, it fills the screen
 async function msOpen(o) {
   const K = MS_KIND[o.kind], key = `${o.kind}:${o.id}`, team = o.kind === 'staff', task = o.kind === 'task';
   const pane = $('co-pane'), side = pane && !$('modal') && matchMedia('(min-width: 1000px)').matches, wait = '<div class="charging"><span></span></div>', T = `Messages · ${esc(o.name)}`;
   let host;
-  if (side) { host = pane; host.innerHTML = wait; }
+  if (side) { host = pane; host.classList.remove('has-mp'); host.innerHTML = wait; }
   else { host = $('modal') ? setModal(T, wait) : openModal({ title: T, body: wait, onClose: () => { MS.open = null; msRefresh(); } }); $('modal').classList.add('ch-modal'); }
-  let chat = null, state = '';
+  let chat = null, state = '', peek = null, about = '';
+  const full = id => { if (!side) closeModal(); openMember(id); };
+  // the newest attached member's card opens by itself: beside the chat, or folded under the header on a phone. Closed: it stays closed until another is attached.
+  const follow = d => { const x = d.items.slice(-20).reverse().find(i => i.about?.can), m = x?.about || (d.member?.can ? d.member : null), k = x?.id || m?.id || ''; if (!m || k === about) return; about = k; peek.show(m, side); };
   const me = MS.open = { key, load: () => load() }, alive = () => MS.open === me && (chat ? chat.live : host.isConnected);
   if ($('co-list')) msDraw();
   const load = async () => {
@@ -99,23 +111,27 @@ async function msOpen(o) {
     if (!alive()) return;
     if (error) { if (!chat) { host.innerHTML = `<div class="ch-err"><p class="muted">${error.code === '42501' ? K.no : msMissing(error) ? `Run <b>${MS_FILE[o.kind]}</b> in Supabase to turn this on.` : esc(errText(error))}</p>${side ? '' : '<button class="btn btn-ghost" data-close>Close</button>'}</div>`; } return; }
     if (task) d.items = d.items.map(msTaskItem);
-    if (chat && d.status === state) { if (task) msStrip(chat.el, o, d, load); return chat.set(d.items); }      // finished or reopened: drawn again
+    if (chat && d.status === state) { if (task) msStrip(chat.el, o, d, load); chat.set(d.items); return follow(d); }      // finished or reopened: drawn again
     state = d.status;
     const row = msAll().find(t => t.key === key), name = d.name || o.name, group = o.id === 'all';
     chat = chatMount(host, { full: !side && matchMedia('(max-width: 640px)').matches, title: name,
       sub: task ? `${d.mine ? 'Your task' : `For ${d.who}`}${d.from && !d.from_me && !(d.mine && d.from === d.who) ? `, from ${d.from}` : ''}` : group ? d.people : team ? msRole(d.role, d.section) : [d.code, o.kind === 'desk' ? 'Reception chat' : row?.trainer ? `Trainer: ${row.trainer}` : 'Training chat'].filter(Boolean).join(', '),
       avatar: msAvatar({ kind: o.kind, status: d.status, room: o.id, name, section: d.section || o.section || row?.section }), onBack: side ? null : () => closeModal(),
-      strip: task, placeholder: task ? 'Message about this task' : '',
+      people: !!d.members, strip: task, placeholder: task ? 'Message about this task' : '',
       extra: team || (task && !d.member_id) ? '' : `<button type="button" class="ch-card" aria-label="Open member card" title="Member card">${chIc('person')}</button>`,
       intro: task ? `${d.details ? `<b>${esc(d.details)}</b><br>` : ''}Only ${d.mine ? 'you' : esc(d.who)}, the person who gave this task, the managers and the administrator can read this.` : group ? 'Everyone on the team can read this group.' : team ? 'Only the two of you can read this chat.' : '',
       empty: task ? 'Ask a question, send a photo or say how it’s going.' : 'No messages yet. Say hello.', showBy: x => task ? !x.me : team ? group && !x.me : x.me && x.by && x.by !== ME.name,
       hint: task ? (d.status === 'done' ? 'This task is finished. Reopen it to write again.' : '') : team ? (d.active ? '' : 'This person no longer works here.') : d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
       topic: L => o.kind === 'coach' ? [...L].reverse().find(x => !x.me)?.topic || 'general' : undefined,
       folder: d.folder, del: K.del, reload: () => load(), canDel: x => ME.role === 'owner' || (x.mine ?? (x.me && x.by === ME.name)),
-      send: async (t, topic, photo) => { const r = await K.send(o.id, t, photo, topic); if (!r.error) { await load(); msRefresh(); } return r; } });
-    chat.el.querySelector('.ch-card')?.addEventListener('click', () => { if (!side) closeModal(); openMember(task ? d.member_id : o.id); });
+      send: async (t, topic, photo, who) => { const r = await K.send(o.id, t, photo, topic, who); if (!r.error) { await load(); msRefresh(); } return r; } });
+    const from = peek?.id; host.querySelector(':scope > .mp')?.remove(); host.classList.remove('has-mp');
+    peek = memPeek(host, chat.el, side, full); if (from) about = '';
+    chat.el.querySelector('.ch-card')?.addEventListener('click', () => peek.show(d.member || { id: task ? d.member_id : o.id, name: task ? 'Member' : name, code: d.code, section: d.section || o.section }));
+    chat.el.querySelector('.ch-list').addEventListener('click', e => { const b = e.target.closest('[data-mb]'), x = b && d.items.concat(chat.items).find(i => i.about?.id === b.dataset.mb); if (x) peek.show(x.about); });
+    memAttach(chat.el, m => chat.about(m));
     if (task) msStrip(chat.el, o, d, load);
-    chat.set(d.items, true);
+    chat.set(d.items, true); follow(d);
     msRefresh();
   };
   await load();

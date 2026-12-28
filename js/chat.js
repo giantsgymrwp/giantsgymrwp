@@ -1,6 +1,7 @@
 // The chat screen shared by the staff app (Personal -> Messages) and the member app (My trainer):
 // header, wallpaper, bubbles with time and ticks, day separators and the message bar.
 const CH_IC = {
+  attach: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5a7 7 0 0 1 12.2-4.7M18.5 13.5v7M15 17h7"/>',
   mic: '<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/>', play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', pause: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.4"/>', bin: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   back: '<path d="m15 18-6-6 6-6"/>', send: '<path d="M4 12 21 4l-6 17-3.5-7z" fill="currentColor" stroke="none"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
@@ -89,29 +90,31 @@ function chBubbles(items, showBy, canDel) {
     const rtl = /^[^A-Za-z]*[\u0590-\u08ff]/.test(x.body); day = d; who = `${x.me}|${x.by || ''}`; topic = x.topic;
     const vo = CH_VO.test(x.photo || '') || !!x.secs, pic = !vo && (x.photo || x.blob), src = x.blob || chUrl(x.photo);
     const meta = `<span class="ch-meta">${x.wait ? '' : chTime(x.at)}${x.me ? chTick(x) : ''}</span>`;
-    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${vo ? 'vo' : ''} ${x.wait ? 'wait' : ''}">${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${x.tag ? `<em class="ch-tag ${x.cls || ''}">${esc(x.tag)}</em>` : ''}${vo ? chVoHTML(x, canDel?.(x)) : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Message deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}</div>`;
+    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${vo ? 'vo' : ''} ${x.wait ? 'wait' : ''}">${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${x.tag ? `<em class="ch-tag ${x.cls || ''}">${esc(x.tag)}</em>` : ''}${x.about ? `<${x.about.can && !x.wait ? `button type="button" data-mb="${esc(x.about.id)}"` : 'div'} class="ch-mb"><i class="sec-${esc(x.about.section || '')}">${esc(initials(x.about.name))}</i><span><b>${esc(x.about.name)}</b><small>${esc(x.about.code || '')}</small></span></${x.about.can && !x.wait ? 'button' : 'div'}>` : ''}${vo ? chVoHTML(x, canDel?.(x)) : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Message deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}</div>`;
   }).join('');
 }
 // o: { avatar, title, sub, extra (html in the header), onBack, intro, empty, hint (instead of the bar), placeholder, full, showBy, send(text, topic, photo) -> { error },
 //      strip: an empty row under the header for the caller to fill,
 //      quick: ready-made questions, del: the function that deletes a photo, folder: where this chat's photos go (none: no photo button), canDel(x) }
 function chatMount(host, o) {
-  let items = [], unseen = 0, pick = null, last = '';
+  let items = [], unseen = 0, pick = null, about = null, last = '';
   host.innerHTML = `<section class="ch ${o.full ? 'full' : ''}" aria-label="Chat with ${esc(o.title)}">
     <header class="ch-top">${o.onBack ? `<button type="button" class="ch-back" aria-label="Back">${chIc('back')}</button>` : ''}${o.avatar}<div class="ch-who"><strong>${esc(o.title)}</strong>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.quick?.length && !o.hint ? '<button type="button" class="ch-qb" aria-expanded="false">Questions</button>' : ''}${o.extra || ''}</header>
     ${o.strip ? '<div class="ch-strip"></div>' : ''}<div class="ch-scroll" tabindex="0" role="log" aria-live="polite" aria-label="Messages">${o.intro ? `<p class="ch-intro">${o.intro}</p>` : ''}<div class="ch-list"></div></div>
     <button type="button" class="ch-down" hidden aria-label="Newest messages">${chIc('down')}<em hidden></em></button>
     ${o.quick?.length && !o.hint ? `<div class="ch-quick" hidden><header><b>Quick questions</b><button type="button" class="ch-qx" aria-label="Close">${chIc('x')}</button></header><div>${o.quick.map(q => `<button type="button" data-quick dir="auto">${esc(q)}</button>`).join('')}</div></div>` : ''}
-    ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove photo">${chIc('x')}</button><img alt="The photo you are about to send"></div>
-      <form class="ch-bar" novalidate>${o.folder ? `<label class="ch-add" title="Send a photo"><input type="file" accept="image/*" aria-label="Send a photo">${chIc('photo')}</label>` : ''}<textarea name="b" rows="1" maxlength="1000" dir="auto" placeholder="${esc(o.placeholder || 'Message')}" aria-label="Message"></textarea><button class="ch-send" aria-label="Send">${chIc('send')}</button><button type="button" class="ch-mic" aria-label="Record a voice message" title="Voice message">${chIc('mic')}</button></form>
+    ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove photo">${chIc('x')}</button><img alt="The photo you are about to send"></div>${o.people ? '<div class="ch-about" hidden></div>' : ''}
+      <form class="ch-bar" novalidate>${o.folder ? `<label class="ch-add" title="Send a photo"><input type="file" accept="image/*" aria-label="Send a photo">${chIc('photo')}</label>` : ''}${o.people ? `<button type="button" class="ch-add ch-am" aria-label="Attach a member" title="Attach a member" aria-expanded="false">${chIc('attach')}</button>` : ''}<textarea name="b" rows="1" maxlength="1000" dir="auto" placeholder="${esc(o.placeholder || 'Message')}" aria-label="Message"></textarea><button class="ch-send" aria-label="Send">${chIc('send')}</button><button type="button" class="ch-mic" aria-label="Record a voice message" title="Voice message">${chIc('mic')}</button></form>
       <div class="ch-rec" hidden role="group" aria-label="Voice message"><button type="button" class="ch-rx" aria-label="Delete recording">${chIc('bin')}</button><i class="ch-dot"></i><b class="ch-rt" role="timer">0:00</b><span class="ch-lv" aria-hidden="true">${'<i></i>'.repeat(24)}</span><button type="button" class="ch-rs" aria-label="Send voice message">${chIc('send')}</button></div>`}</section>`;
   const el = host.firstElementChild, sc = el.querySelector('.ch-scroll'), list = el.querySelector('.ch-list'), dn = el.querySelector('.ch-down'), f = el.querySelector('.ch-bar'), ta = f?.b;
   const low = () => sc.scrollHeight - sc.scrollTop - sc.clientHeight < 90, end = () => { sc.scrollTop = sc.scrollHeight; };
   const down = () => { const l = low(); if (l) unseen = 0; dn.hidden = l; const n = dn.querySelector('em'); n.hidden = !unseen; n.textContent = unseen; };
   const paint = (wait, jump) => { const l = low(), html = chBubbles(wait && !wait.sent ? [...items, wait] : items, o.showBy, o.canDel) || `<p class="ch-empty">${o.empty || 'No messages yet.'}</p>`; if (html !== last) { list.innerHTML = last = html; chVoSync(); } if (l || jump) end(); down();
     if (items.some(x => x.photo && !chUrl(x.photo))) chUrls(items.map(x => x.photo)).then(ok => { if (ok && el.isConnected) paint(sending); }, () => {}); };
-  const size = () => { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; f.classList.toggle('has', !!ta.value.trim() || !!pick); };
+  const size = () => { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; f.classList.toggle('has', !!ta.value.trim() || !!pick || !!about); };
   const setPick = p => { pick = p; const k = el.querySelector('.ch-pick'); k.hidden = !p; if (p) k.querySelector('img').src = p.src; ta.placeholder = p ? 'Add a caption' : o.placeholder || 'Message'; size(); };
+  // the member this message is about (staff and task chats)
+  const setAbout = m => { about = m || null; const k = el.querySelector('.ch-about'); if (!k) return; k.hidden = !m; k.innerHTML = m ? `<span>About <b>${esc(m.name)}</b></span><button type="button" class="ch-qx" aria-label="Don’t attach">${chIc('x')}</button>` : ''; k.querySelector('button')?.addEventListener('click', () => { setAbout(null); ta.focus(); }); size(); };
   let sending = null;
   sc.addEventListener('scroll', down, { passive: true }); dn.addEventListener('click', () => sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }));
   const wipe = async x => { const { error } = await sb.rpc(o.del || 'chat_delete_photo', { p_id: x.id }); if (error) { toast(errText(error), 'bad'); return false; } await sb.storage.from('chat-photos').remove([x.photo]).catch(() => {}); CH_URL.delete(x.photo); await o.reload?.(); return true; };
@@ -132,9 +135,9 @@ function chatMount(host, o) {
     f.querySelector('.ch-send').addEventListener('pointerdown', e => e.preventDefault());      // keep the phone's keyboard open
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); f.requestSubmit(); } });
     el.querySelector('.ch-unpick').addEventListener('click', () => { setPick(null); ta.focus(); });
-    f.querySelector('.ch-add input')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    f.querySelector('.ch-add input[type=file]')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return;
       try { const blob = await chShrink(file); setPick({ blob, src: URL.createObjectURL(blob) }); ta.focus(); } catch (x) { toast(x.message, 'bad'); } });
-    f.addEventListener('submit', e => { e.preventDefault(); const t = ta.value.trim(), ph = pick; if ((!t && !ph) || sending) return; ta.value = ''; setPick(null); submit(t, ph); });
+    f.addEventListener('submit', e => { e.preventDefault(); const t = ta.value.trim(), ph = pick, ab = about; if ((!t && !ph && !ab) || sending) return; ta.value = ''; setPick(null); setAbout(null); submit(t, ph, ab); });
   }
   /* recording: tap the microphone, then send it or throw it away. Stops by itself after 2 minutes, or when the app is left. */
   const rb = el.querySelector('.ch-rec'); let rec = null, ready = null;
@@ -166,7 +169,7 @@ function chatMount(host, o) {
       ready = { blob, src: URL.createObjectURL(blob), secs, ext: R.type[1] }; if (send) recSend(); else { recTime(secs); recBar(true); } };
     R.mr.onstop = fin; try { if (R.mr.state === 'inactive') fin(); else R.mr.stop(); } catch (_) { fin(); }
   }
-  function recSend() { const v = ready; if (!v || sending) return; ready = null; recBar(false); submit('', v); }
+  function recSend() { const v = ready; if (!v || sending) return; const ab = about; ready = null; recBar(false); setAbout(null); submit('', v, ab); }
   if (rb) {
     f.querySelector('.ch-mic').addEventListener('click', recStart);
     rb.querySelector('.ch-rs').addEventListener('click', () => rec ? recStop(true) : recSend());
@@ -174,13 +177,13 @@ function chatMount(host, o) {
   }
   const away = () => { if (document.hidden && rec) recStop(false); };
   document.addEventListener('visibilitychange', away);
-  async function submit(t, ph) {
-      sending = { me: true, body: t, wait: true, topic: o.topic?.(items), blob: ph?.src, secs: ph?.secs }; paint(sending, true);
+  async function submit(t, ph, ab) {
+      sending = { me: true, body: t, wait: true, topic: o.topic?.(items), blob: ph?.src, secs: ph?.secs, about: ab }; paint(sending, true);
       const go = async () => { let path = ph?.path || null;
         if (ph && !path) { path = `${o.folder}/${chUuid()}${ph.secs ? `_${String(ph.secs).padStart(3, '0')}.${ph.ext}` : '.jpg'}`; const up = await sb.storage.from('chat-photos').upload(path, ph.blob, { contentType: ph.blob.type || 'image/jpeg', cacheControl: '31536000' }); if (up.error) return { error: { message: `The ${ph.secs ? 'voice message' : 'photo'} couldn’t be sent. Check your internet and try again.` } }; ph.path = path; CH_URL.set(path, { url: ph.src, until: Date.now() + 5 * 36e5 }); }
-        return o.send(t, sending.topic, path); };
+        return o.send(t, sending.topic, path, ab); };
       const { error } = await go().then(r => r || {}, x => ({ error: x }));
-      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph?.secs) { ready = ph; recTime(ph.secs); recBar(true); } else if (ph) setPick(ph); size(); paint(null, true); toast(errText(error), 'bad'); }
+      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph?.secs) { ready = ph; recTime(ph.secs); recBar(true); } else if (ph) setPick(ph); if (ab) setAbout(ab); size(); paint(null, true); toast(errText(error), 'bad'); }
   }
   // Keep the message bar and the newest messages above the phone's keyboard. Three ways, because devices differ:
   // 1. ask the browser to make the page shorter when the keyboard opens (only while a chat is open)
@@ -213,5 +216,5 @@ function chatMount(host, o) {
     ta.addEventListener('keydown', e => { if (touch && !hard && e.key && e.key.length === 1 && e.keyCode !== 229 && e.code) { hard = true; if (guess) { guess = 0; fit(); } } }); }
   fit();
   // set(): a message that has reached the list is no longer drawn as "sending", so it never shows twice
-  return { el, get live() { return el.isConnected; }, set(next, first) { const add = next.filter(x => !x.me).length - items.filter(x => !x.me).length; if (!first && add > 0 && !low()) unseen += add; const mine = L => L.filter(x => x.me).length; if (sending && mine(next) > mine(items)) sending.sent = true; items = next; paint(sending, first); if (first && !next.some(x => chDay(x.at) === 'Today')) quick(true); } };
+  return { el, about: m => { setAbout(m); ta?.focus(); }, get live() { return el.isConnected; }, get items() { return items; }, set(next, first) { const add = next.filter(x => !x.me).length - items.filter(x => !x.me).length; if (!first && add > 0 && !low()) unseen += add; const mine = L => L.filter(x => x.me).length; if (sending && mine(next) > mine(items)) sending.sent = true; items = next; paint(sending, first); if (first && !next.some(x => chDay(x.at) === 'Today')) quick(true); } };
 }
