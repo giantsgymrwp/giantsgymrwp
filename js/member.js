@@ -1414,6 +1414,7 @@ ${x}</section>`;
     details: () => card(`      <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
         <div><dt>Member since</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>
       <p class="muted small">Details wrong? Ask at reception.</p>
+      <p class="muted small">To improve the app, the gym counts which pages and buttons are used. Your messages, food and workouts are not part of that.</p>
       <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button></div>`),
   }[p] || (() => '');
   const back = MB.from ? (TABS.find(t => t[0] === MB.from) || [])[1] : 'More';

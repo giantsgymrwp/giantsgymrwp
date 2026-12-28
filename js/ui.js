@@ -114,7 +114,7 @@ function openModal({ title, body, wide = false, onClose = null }) {
   if (!MODAL_HIST.on) { try { if (!history.state?.ggModal) history.pushState({ ggModal: 1 }, ''); MODAL_HIST.on = true; } catch (_) {} }
   document.body.classList.add('modal-open');
   wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
-  setTimeout(() => wrap.querySelector('input:not([type=hidden]):not([disabled]), select, textarea, button:not([data-close])')?.focus(), 60);
+  setTimeout(() => wrap.querySelector('input:not([type=hidden]):not([disabled]):not([readonly]), select, textarea, button:not([data-close])')?.focus(), 60);
   return wrap.querySelector('#modal-body');
 }
 function setModal(title, body) {

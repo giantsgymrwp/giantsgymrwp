@@ -1556,9 +1556,10 @@ button.wk-card:hover { border-color: rgba(255, 230, 0, .45); transform: translat
 .pub-btn { gap: .45rem; }
 .pub-btn svg { width: 18px; height: 18px; color: var(--brand-text); }
 .pub-modal { text-align: center; }
-.pub-qr { width: 200px; height: 200px; background: #fff; padding: 6px; border-radius: 14px; image-rendering: pixelated; }
+.pub-qr { width: 200px; height: 200px; background: #fff; padding: 6px; border-radius: 14px; }
 .pub-link { display: flex; gap: .4rem; margin-bottom: .8rem; }
-.pub-link input { flex: 1; min-width: 0; font-size: .85rem; }
+.pub-link input { flex: 1; min-width: 0; font-size: 16px; text-overflow: ellipsis; }
+@media (max-width: 640px) { .pub-qr { width: 170px; height: 170px; } .pub-acts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .pub-acts .btn { justify-content: center; text-align: center; padding-inline: .5rem; } .pub-acts .btn-primary { grid-column: 1 / -1; order: -1; } .pub-acts .btn:last-of-type:nth-child(odd):not(.btn-primary) { grid-column: 1 / -1; } }
 .pub-btn { display: inline-flex; align-items: center; }
 @media (max-width: 600px) {
   .home-quick .daypass-btn { flex: 1 1 100%; }
@@ -2632,3 +2633,10 @@ html[data-theme="light"] .ch-vo input::-webkit-slider-thumb { background: #7a5c0
 .cl-row { width: 100%; display: flex; align-items: center; gap: .8rem; padding: .75rem .5rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; } .cl-row .wk-av { flex: none; width: 48px; height: 48px; } .cl-row:hover, .cl-row.on { background: var(--surface-2); }
 .cl-row + .cl-row .cl-main { box-shadow: 0 -.75rem 0 -.7rem var(--border); } .cl-main { flex: 1; min-width: 0; display: grid; gap: .12rem; } .cl-a, .cl-b { display: flex; align-items: center; gap: .6rem; min-width: 0; } .cl-a strong, .cl-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cl-last { color: var(--muted); font-size: .9rem; unicode-bidi: plaintext; text-align: left; } .cl-a time { font-size: .76rem; color: var(--muted); } .cl-a time.new { color: var(--brand-text); font-weight: 700; } .cl-main small { font-size: .74rem; }
 @media (min-width: 1000px) { .cl-wrap { grid-template-columns: 350px minmax(0, 1fr); height: calc(100vh - 130px); } .cl-side { overflow-y: auto; padding-right: .3rem; } .cl-pane { display: block; min-height: 0; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; } .cl-none { height: 100%; display: grid; place-content: center; text-align: center; gap: .4rem; padding: 2rem; color: var(--muted); } .cl-none strong { color: var(--text); } .cl-none span { max-width: 24rem; } }
+
+/* ---------- launch offer by section, and how the members app is used (095) ---------- */
+.plus-launch { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .8rem; margin: .6rem 0 1.2rem; } .plus-sec { border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem; display: grid; gap: .8rem; align-content: start; } .plus-sec .plus-free, .plus-sec .plus-until { margin: 0; } .plus-sec .plus-until[hidden] { display: none; }
+.ana-tabs { max-width: 420px; margin-bottom: 1rem; } .ana-tabs button, .use-sec button { justify-content: center; text-align: center; } .ana-tabs button { flex: 1; } .use-sec { max-width: 320px; } .use-sec button { flex: 1; } #ana-body > .use-sec { margin-bottom: 1rem; } .use-say ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .4rem; } .use-say { margin-bottom: 1rem; } .use-grid { margin: 1rem 0; align-items: start; }
+.use-list { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .85rem; } .use-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .8rem; align-items: baseline; font-size: .9rem; } .use-list li[hidden] { display: none; } .u-n { font-weight: 600; overflow-wrap: anywhere; } .u-v { text-align: right; font-size: .84rem; font-variant-numeric: tabular-nums; } .use-list .hb { grid-column: 1 / -1; height: 9px; }
+@media (max-width: 480px) { .u-v .muted { display: block; font-size: .76rem; } }
+.use-low { list-style: none; margin: 0; padding: 0; } .use-low li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-top: 1px solid var(--border); font-size: .9rem; } .use-low li:first-child { border-top: 0; } .use-low b { font-weight: 600; color: var(--muted); }

@@ -114,8 +114,8 @@ footer a{color:var(--soft)}
 .ready .hero .in{animation:rise .5s ease-out both}
 .ready .act{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
 .ready .act:nth-child(2){animation-delay:.08s}.ready .act:nth-child(3){animation-delay:.16s}
-.ready #info .card{animation:rise .45s ease both}
-.ready #info .card:nth-child(2){animation-delay:.08s}.ready #info .card:nth-child(3){animation-delay:.16s}.ready #info .card:nth-child(4){animation-delay:.24s}.ready #info .card:nth-child(5){animation-delay:.32s}
+.ready #info.first .card{animation:rise .45s ease both}
+.ready #info.first .card:nth-child(2){animation-delay:.08s}.ready #info.first .card:nth-child(3){animation-delay:.16s}.ready #info.first .card:nth-child(4){animation-delay:.24s}.ready #info.first .card:nth-child(5){animation-delay:.32s}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.intro{display:none}.waiting .hero .in,.waiting .acts,.waiting #info{opacity:1}}
 @media (max-width:420px){.hero h1{font-size:1.45rem}.logo{width:68px;height:68px}.cacts a{font-size:.8rem}.sec b{font-size:1rem}}
@@ -357,14 +357,16 @@ function draw() {
       ${G.day_pass && Number(G.day_pass.ladies) ? `<div class="pr"><span>${esc(t("dayPass"))}<span class="ptag ladies">${esc(t("ladies"))}</span></span><b>${money(G.day_pass.ladies)}</b></div>` : ""}
     </div>` : "";
   const soc = [I.instagram ? `<a href="${esc(I.instagram)}" target="_blank" rel="noopener">Instagram</a>` : "", I.facebook ? `<a href="${esc(I.facebook)}" target="_blank" rel="noopener">Facebook</a>` : ""].filter(Boolean).join("");
-  $("info").innerHTML =
+  // written again only when something changed, so nothing blinks
+  const html =
       card("hours", `${G.season && G.seasons && Object.keys(G.seasons).some(k => k === "summer" || k === "winter") ? `<p class="days" style="margin:0 0 8px">${G.season === "summer" ? "☀️ " + esc(t("summer")) : "❄️ " + esc(t("winter"))}</p>` : ""}<div class="hours">${secCard("gents")}${secCard("ladies")}</div>${I.days ? `<p class="days" dir="auto">${esc(I.days)}</p>` : ""}`)
     + card("address", G.address ? `<p dir="auto">${esc(G.address)}</p><button type="button" class="copy" id="copyAddr">${esc(t("copy"))}</button>` : "")
     + card("about", I.about ? `<p dir="auto">${esc(I.about)}</p>${soc ? `<div class="soc">${soc}</div>` : ""}` : soc ? `<div class="soc">${soc}</div>` : "")
     + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`)
     + card("prices", priceBody)
     + (I.show_clinic === false ? "" : clinicCard());
-  $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); }));
+  if (html !== draw.was) { $("info").innerHTML = draw.was = html;
+  $("copyAddr") && ($("copyAddr").onclick = e => navigator.clipboard?.writeText(G.address).then(() => { e.target.textContent = t("copied"); setTimeout(() => e.target.textContent = t("copy"), 1500); })); }
   $("foot").innerHTML = `© ${new Date().getFullYear()} ${esc(nm)} · <a href="index.html">${esc(t("staff"))}</a>`;
 }
 function clinicCard() {
@@ -389,21 +391,26 @@ function clinicCard() {
     </div>
   </section>`;
 }
+// what was shown last time is drawn at once, then brought up to date quietly
+const keep = () => { try { localStorage.setItem("gg.pub.last", JSON.stringify({G, C, S: GR.items})); } catch (e) {} };
+function last() { try { const x = JSON.parse(localStorage.getItem("gg.pub.last")); if (!x?.G) return false; G = x.G; C = x.C; GR.items = x.S; draw(); drawGear(); showTab(); return true; } catch (e) { return false; } }
 async function load() {
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || window.GG_CONFIG || {};
   try {
     const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {auth: {persistSession: false}}); SB = sb;
     const {data, error} = await sb.rpc("public_gym_info");
     if (error) throw error;
-    G = data || {name: "Giants Gym"};
+    G = data || {name: "Giants Gym"}; keep();
   } catch (e) { G = G || {name: "Giants Gym", info: {}}; }
-  draw(); showTab(); loadGear();
+  draw(); showTab(); await Promise.all([loadGear(), loadClinic(cfg)]);
+}
+async function loadClinic(cfg) {
   // The clinic's own public details (read live from the clinic app)
   if (cfg.CLINIC_URL && G.info?.show_clinic !== false) {
     try {
       const cl = window.supabase.createClient(cfg.CLINIC_URL, cfg.CLINIC_KEY, {auth: {persistSession: false, storageKey: "gg-pub-clinic"}});
       const {data} = await cl.rpc("public_clinic_info");
-      if (data && data[0]) { C = data[0]; draw(); }
+      if (data && data[0]) { C = data[0]; keep(); draw(); }
     } catch (e) {}
   }
 }
@@ -422,7 +429,7 @@ const onOffer = i => Number(i.now) < Number(i.price);
 const gearDay = d => new Date(d + "T12:00").toLocaleDateString(lang === "ur" ? "ur-PK" : "en-GB", {day: "numeric", month: "long"});
 async function loadGear() {
   if (!SB || (GR.items && Date.now() - GR.at < 120000)) return;
-  try { const {data, error} = await SB.rpc("public_shop"); if (error) throw error; GR.items = Array.isArray(data) ? data : null; GR.at = Date.now(); } catch (e) {}
+  try { const {data, error} = await SB.rpc("public_shop"); if (error) throw error; GR.items = Array.isArray(data) ? data : null; GR.at = Date.now(); keep(); } catch (e) {}
   drawGear(); showTab();
 }
 function showTab() {
@@ -457,17 +464,19 @@ function gearCard(i) {
 function drawGear() {
   const box = $("pGear"); if (!GR.items) return;
   const rank = i => i.state === "out" ? 2 : i.state === "soon" ? 1 : 0, L = [...GR.items].sort((a, b) => onOffer(b) - onOffer(a) || rank(a) - rank(b) || a.name.localeCompare(b.name));
-  if (!L.length) { box.innerHTML = `<section class="card g-none"><img src="assets/gear-logo.svg" alt="Giants Gear"><p><b>${esc(t("gearNone"))}</b></p><p class="days">${esc(t("gearNoneSub"))}</p></section>`; return; }
+  if (!L.length) { drawGear.was = ""; box.innerHTML = `<section class="card g-none"><img src="assets/gear-logo.svg" alt="Giants Gear"><p><b>${esc(t("gearNone"))}</b></p><p class="days">${esc(t("gearNoneSub"))}</p></section>`; return; }
   const cats = [...new Set(L.map(i => i.category))], n = f => L.filter(f).length, soon = n(i => i.state === "soon"), have = n(i => i.state === "in" || i.state === "few"), offers = n(onOffer);
   if (!cats.includes(GR.cat)) GR.cat = "";
-  box.innerHTML = `<div class="g-hero"><div><img class="w" src="assets/gear-words.svg" alt="Giants Gear" width="716" height="330"><p>${esc(t("gearSub"))}</p></div><img class="m" src="assets/gear-bust.svg" alt="" width="585" height="424">
+  const html = `<div class="g-hero"><div><img class="w" src="assets/gear-words.svg" alt="Giants Gear" width="716" height="330"><p>${esc(t("gearSub"))}</p></div><img class="m" src="assets/gear-bust.svg" alt="" width="585" height="424">
       <div class="g-bar">${have ? `<span>${have} ${esc(t("inStock"))}</span>` : ""}${soon ? `<span>${soon} ${esc(t("soonN"))}</span>` : ""}${offers ? `<span>${offers} ${esc(t("offersN"))}</span>` : ""}</div></div>
     ${cats.length > 1 ? `<div class="g-chips" role="group" aria-label="${esc(t("tabGear"))}">${["", ...cats].map(c => `<button type="button" data-gc="${esc(c)}" aria-pressed="${GR.cat === c}">${esc(t(c ? "c_" + c : "all"))}</button>`).join("")}</div>` : ""}
     <ul class="g-grid">${L.map(gearCard).join("")}</ul><p class="g-foot">${esc(t("gearFoot"))}</p>`;
+  if (html === drawGear.was) return; box.innerHTML = drawGear.was = html;
   box.querySelectorAll("[data-gc]").forEach(b => b.onclick = () => { GR.cat = b.dataset.gc; box.querySelectorAll("[data-gc]").forEach(x => x.setAttribute("aria-pressed", x === b)); box.querySelectorAll(".g-grid li").forEach(li => { li.hidden = !!GR.cat && li.dataset.c !== GR.cat; }); });
   box.querySelectorAll(".g-hit").forEach(b => b.onclick = () => {
     const li = b.closest("li"), on = !li.classList.contains("open"); GR.open = on ? li.dataset.id : null;
     box.querySelectorAll(".g-grid li").forEach(x => { const o = on && x === li; x.classList.toggle("open", o); x.querySelector(".g-hit").setAttribute("aria-expanded", o); });
+    drawGear.was = "";
     if (on) li.scrollIntoView({block: "nearest", behavior: noMotion() ? "auto" : "smooth"});
   });
 }
@@ -597,13 +606,17 @@ $("share").onclick = async () => {
   try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(data.url); $("share").textContent = t("copied"); setTimeout(() => $("share").textContent = t("share"), 1500); } } catch (e) {}
 };
 setInterval(() => G && draw(), 60000);   // keep "open now" right
-applyLang(); load();
-(function intro() {
-  const el = $("intro"); let done = false;
-  const finish = () => { if (done) return; done = true; el.classList.add("out"); document.body.classList.replace("waiting", "ready"); setTimeout(() => el.remove(), 500); };
-  let seen = false; try { seen = sessionStorage.getItem("gg.pub.intro") === "1"; sessionStorage.setItem("gg.pub.intro", "1"); } catch (e) {}
-  if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { el.remove(); document.body.classList.replace("waiting", "ready"); return; }
-  el.addEventListener("click", finish); setTimeout(finish, 1500);
+applyLang();
+// the page appears once, complete: when everything has arrived, or after a short wait on a slow connection
+(function start() {
+  const el = $("intro"), had = last(), all = load().catch(() => {}); let seen = false, done = false;
+  try { seen = sessionStorage.getItem("gg.pub.intro") === "1"; sessionStorage.setItem("gg.pub.intro", "1"); } catch (e) {}
+  const calm = seen || noMotion(); if (calm) el.remove();
+  const finish = () => { if (done) return; done = true; $("info").classList.add("first"); document.body.classList.replace("waiting", "ready"); setTimeout(() => $("info").classList.remove("first"), 1000); if (!calm) { el.classList.add("out"); setTimeout(() => el.remove(), 500); } };
+  if (had && calm) return finish();
+  el.addEventListener("click", finish);
+  const pause = ms => new Promise(z => setTimeout(z, ms));
+  Promise.all([had ? null : Promise.race([all, pause(calm ? 1500 : 3200)]), pause(calm ? 0 : 1000)]).then(finish);
 })();
 </script>
 </body>

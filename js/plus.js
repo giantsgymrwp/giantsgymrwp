@@ -10,6 +10,9 @@ const PLUS_BENEFITS = [
   ['desk', 'Messages with reception', 'Members write to Gym Reception (gents to the gents’ desk, ladies to the ladies’) and get the answer in the app'],
   ['lifts', 'Workout log & best lifts', 'Members log their sets (kilos, or the plate number on machines) and see their best lifts grow'],
 ];
+// the launch offer, section by section (095); older settings count for both
+const PLUS_SECS = [['gents', 'Gents'], ['ladies', 'Ladies']];
+const plusFree = (c, k) => (c['free_' + k] ?? c.free) !== false, plusUntil = (c, k) => ('free_until_' + k in c ? c['free_until_' + k] : c.free_until) || '';
 const PLUS_MONTHS = [1, 3, 6, 12];
 const plusName = g => (g?.plus?.name || 'Giants Plus');
 
@@ -22,11 +25,11 @@ async function drawPlusPanel(box) {
   box.innerHTML = `<form class="panel plus-set" id="plus-form" novalidate>
     <h2>${esc(plusName(g))} <span class="muted small">extras in the member app</span></h2>
     <p class="muted small">One package members can pay for monthly. Choose what's in it, set the price, and keep it free while you're launching.</p>
-    <label class="switch plus-free"><input type="checkbox" name="free" ${c.free !== false ? 'checked' : ''}><span class="track"></span>
-      <span><strong>Free for everyone</strong> <span class="pill pill-green">launch offer</span><br>
-      <span class="muted small">Every member with the app gets the extras below for free. Turn this off to start charging.</span></span></label>
-    <label class="plus-until">Free offer ends on <span class="muted small">(optional; after this date it's paid automatically)</span>
-      <input type="date" name="free_until" value="${esc(c.free_until || '')}" min="${todayISO()}"></label>
+    <h3 class="sub-h">Launch offer</h3>
+    <p class="muted small">Members with the app get the extras below for free. Turn it on or off for each section.</p>
+    <div class="plus-launch">${PLUS_SECS.map(([k, l]) => `<div class="plus-sec"><label class="switch plus-free"><input type="checkbox" name="free_${k}" ${plusFree(c, k) ? 'checked' : ''}><span class="track"></span>
+      <span><strong>Free for ${l}</strong><br><span class="muted small" data-pl="${k}"></span></span></label>
+      <label class="plus-until">Ends on <span class="muted small">(optional; paid after this date)</span><input type="date" name="until_${k}" value="${esc(plusUntil(c, k))}" min="${todayISO()}"></label></div>`).join('')}</div>
     <h3 class="sub-h">What's in the package</h3>
     <div class="plus-benefits">${PLUS_BENEFITS.map(([k, l, d]) => `<label class="check plus-b"><input type="checkbox" name="b_${k}" ${c[k] !== false ? 'checked' : ''}>
       <span><b>${l}</b><br><span class="muted small">${d}</span></span></label>`).join('')}</div>
@@ -47,17 +50,21 @@ async function drawPlusPanel(box) {
   const prices = () => {
     const p = Number(f.price.value || 0);
     f.querySelector('.plus-prices').textContent = p ? `Members pay ${PLUS_MONTHS.map(m => `${m} month${m === 1 ? '' : 's'} Rs ${(p * m).toLocaleString('en-PK')}`).join(' · ')} (reception can change the amount, e.g. for a discount).` : 'Set a price for when the free offer ends.';
-    f.querySelector('.plus-until').hidden = !f.free.checked;
+    PLUS_SECS.forEach(([k]) => { const on = f['free_' + k].checked, d = f['until_' + k].value; f['until_' + k].closest('label').hidden = !on; f.querySelector(`[data-pl="${k}"]`).textContent = !on ? 'Off: they pay for it' : d && d < todayISO() ? `Ended ${fmtDay(d)}: they pay for it` : d ? `On until ${fmtDay(d)}` : 'On'; });
   };
-  f.price.addEventListener('input', prices); f.free.addEventListener('change', prices); prices();
+  f.price.addEventListener('input', prices); PLUS_SECS.forEach(([k]) => { f['free_' + k].addEventListener('change', prices); f['until_' + k].addEventListener('change', prices); }); prices();
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    const v = { name: f.name.value.trim(), free: f.free.checked, free_until: f.free.checked ? (f.free_until.value || null) : null, price: Number(f.price.value || 0) };
+    const v = { name: f.name.value.trim(), price: Number(f.price.value || 0) };
+    PLUS_SECS.forEach(([k]) => { v['free_' + k] = f['free_' + k].checked; v['free_until_' + k] = v['free_' + k] ? f['until_' + k].value || null : null; });
+    const same = v.free_gents === v.free_ladies && v.free_until_gents === v.free_until_ladies;
+    Object.assign(v, { free: v.free_gents && v.free_ladies, free_until: same ? v.free_until_gents : null });
     PLUS_BENEFITS.forEach(([k]) => { v[k] = f['b_' + k].checked; });
     await busy($('plus-save'), 'Saving…', async () => {
+      if (!same && (await sb.rpc('plus_by_section').then(x => x.error, x => x))) return toast('Run 095_launch_and_app_usage.sql in Supabase first, to set Gents and Ladies separately.', 'bad');
       const { error: e2 } = await sb.rpc('plus_settings', { p: v });
       if (e2) return toast(errText(e2), 'bad');
-      toast(v.free ? `${v.name || 'Giants Plus'} is free for everyone${v.free_until ? ' until ' + fmtDay(v.free_until) : ''}` : `${v.name || 'Giants Plus'} is now a paid extra`, 'good');
+      const on = PLUS_SECS.filter(([k]) => v['free_' + k]).map(x => x[1]); toast(on.length ? `Launch offer on for ${on.join(' and ')}` : 'Launch offer off. It’s now a paid extra', 'good');
       drawPlusPanel(box);
     });
   });
@@ -156,7 +163,7 @@ function plusSellForm(mem, s, opts = {}) {
   const price = Number(s.price || 0), m0 = opts.months || 1;
   const body = openModal({ title: `${esc(s.name)} · ${esc(mem.full_name)}`, body: `
     <form id="plus-sell-form" class="form" novalidate>
-      ${s.free ? `<p class="hint small">${esc(s.name)} is free for everyone right now${s.free_until ? ' until ' + fmtDay(s.free_until) : ''}. A paid period you add now starts today and carries on after the free offer ends.</p>` : ''}
+      ${s.free ? `<p class="hint small">${esc(s.name)} is free for ${mem.section ? SECTION_LABEL[mem.section] : 'everyone'} right now${s.free_until ? ' until ' + fmtDay(s.free_until) : ''}. A paid period you add now starts today and carries on after the free offer ends.</p>` : ''}
       <div><span class="lbl">How long</span><div class="seg">${PLUS_MONTHS.map(m => `<label><input type="radio" name="months" value="${m}" ${m === m0 ? 'checked' : ''}><span>${m} month${m === 1 ? '' : 's'}</span></label>`).join('')}</div></div>
       <div class="grid2">
         <label>Amount (Rs)<input name="amount" type="number" inputmode="numeric" min="0" step="50" value="${opts.amount ?? price * m0}"></label>

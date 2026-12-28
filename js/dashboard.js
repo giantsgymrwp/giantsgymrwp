@@ -588,7 +588,7 @@ function openPublicPage(kind = 'public') {
         ? 'Members sign in here with their mobile number and PIN to see days left, receipts, visits and their plans. Members can install it on their phone as an app from this page (Install button). Give a member a login from their member card (Member app → Give login).'
         : 'Timings, WhatsApp, directions, services and your clinic. Members get this QR on every receipt.'}</p>
       <div class="pub-link"><input readonly value="${esc(url)}" aria-label="Link"><button class="btn btn-ghost sm" id="pm-copy">Copy</button></div>
-      <div class="btn-row wrap end">
+      <div class="btn-row wrap end pub-acts">
         ${ME.role === 'owner' && !mem ? '<a class="btn btn-ghost" href="#settings" id="pm-edit">Edit details</a>' : ''}
         ${mem ? '<a class="btn btn-ghost" href="#requests">Member requests</a>' : ''}
         <a class="btn btn-ghost wa" href="https://wa.me/?text=${encodeURIComponent(mem ? `${ME.gym?.name || 'Giants Gym'} member app: see your days left, receipts and plans.\n${url}\nAsk at reception for your PIN.` : `${ME.gym?.name || 'Giants Gym'}: timings, WhatsApp and directions\n${url}`)}" target="_blank" rel="noopener">Share on WhatsApp</a>

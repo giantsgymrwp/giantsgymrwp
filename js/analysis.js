@@ -3,7 +3,7 @@
    before, and says what is going well, what needs attention and what to do next.
    Everything is worked out in the browser from the gym's own data. */
 
-const ANA = { per: '30', cache: new Map() };
+const ANA = { tab: 'gym', per: '30', cache: new Map() };
 const ANA_PERIODS = [['30', 'Last 30 days'], ['m', 'This month'], ['lm', 'Last month'], ['90', 'Last 90 days'], ['365', 'Last 12 months']];
 const anaPct = (a, b) => b ? Math.round((a - b) / b * 100) : 0;
 const localDay = ts => new Date(ts).toLocaleDateString('en-CA');          // yyyy-mm-dd in the device's (gym's) time zone
@@ -237,11 +237,15 @@ function anaVerdict(a) {
 VIEWS.analysis = {
   title: 'Analysis',
   async render(el) {
+    const tabs = ME.role === 'owner'; if (!tabs) ANA.tab = 'gym';      // how members use their app (usage.js): administrator only
     el.innerHTML = `<div class="ana">
+      ${tabs ? `<div class="seg ana-tabs" role="tablist" aria-label="Analysis of">${[['gym', 'The gym'], ['app', 'Members app']].map(([k, l]) => `<button role="tab" data-atab="${k}" aria-selected="${ANA.tab === k}">${l}</button>`).join('')}</div>` : ''}
       <div class="ana-head"><p class="muted" id="ana-note">Working it out…</p>
         <div class="seg seg-scroll ana-per" role="tablist" aria-label="Period">${ANA_PERIODS.map(([k, l]) => `<button data-per="${k}" aria-selected="${ANA.per === k}">${l}</button>`).join('')}</div></div>
-      <div id="ana-body"><div class="charging"><span></span><p class="muted">Loading payments, memberships and members…</p></div></div></div>`;
+      <div id="ana-body"><div class="charging"><span></span><p class="muted">${ANA.tab === 'app' ? 'Loading…' : 'Loading payments, memberships and members…'}</p></div></div></div>`;
     el.querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', () => { ANA.per = b.dataset.per; route(true); }));
+    el.querySelectorAll('[data-atab]').forEach(b => b.addEventListener('click', () => { ANA.tab = b.dataset.atab; route(true); }));
+    if (ANA.tab === 'app') return drawAppUsage($('ana-body'));
     let a;
     try { a = await loadAnalysis(ANA.per); }
     catch (err) { $('ana-body').innerHTML = `<div class="panel"><p class="error">Couldn’t load the analysis: ${esc(errText(err))}</p></div>`; return; }
