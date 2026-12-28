@@ -176,7 +176,8 @@ async function load() {
   goLive(data);
   const hello = MB.greet;
   if (MB.greet) { MB.greet = false; greet(data); }
-  if (!SELF && !welcomeSeen()) setTimeout(() => { if (MB.data && !$('modal')) welcome(); }, hello ? 2300 : 500);
+  const intro = () => { if (!welcomeSeen()) welcome(); };
+  if (!SELF && !(privacySeen() && welcomeSeen())) setTimeout(() => { if (MB.data && !$('modal')) privacySeen() ? intro() : privacyNotice(intro); }, hello ? 2300 : 500);
 }
 
 /* ---------------- greeting after logging in ---------------- */
@@ -1414,7 +1415,7 @@ ${x}</section>`;
     details: () => card(`      <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
         <div><dt>Member since</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>
       <p class="muted small">Details wrong? Ask at reception.</p>
-      <p class="muted small">To improve the app, the gym counts which pages and buttons are used. Your messages, food and workouts are not part of that.</p>
+      <button type="button" class="btn btn-ghost sm" id="mb-priv">How your information is used</button>
       <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button></div>`),
   }[p] || (() => '');
   const back = MB.from ? (TABS.find(t => t[0] === MB.from) || [])[1] : 'More';
@@ -1427,6 +1428,7 @@ function wireMore(D) {
   $('mb-back')?.addEventListener('click', () => { if (history.state?.ggPage) history.back(); else closePage(); });
   root().querySelector('[data-more="pt"]')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? toast('Your request is already sent. The trainer will contact you.') : ptSheet());
   root().querySelector('[data-more="tour"]')?.addEventListener('click', () => welcome());
+  $('mb-priv')?.addEventListener('click', () => privacyNotice());
   clinicLogoWatch();
   if (MB.page === 'receipts') wireReceipts(D);
   if (CHATS[MB.page]) fillChat();
@@ -1494,6 +1496,45 @@ function wireMore(D) {
   }, { passive: true });
 })();
 
+/* ---------------- privacy notice: before anything else at the first login, once per member on each phone; again from My details ---------------- */
+// Keep this true: if who can see something changes (database policies), change the words and raise the number in PRIVACY.
+const PRIVACY = () => `gg-m-privacy1-${MB.data?.member?.id}`;
+const privacySeen = () => { try { return localStorage.getItem(PRIVACY()) === '1'; } catch (_) { return true; } };
+const PRIV_TXT = {
+  en: ['Your information is private', 'Giants Gym keeps a record of your personal information to run your membership and look after your training.', [
+    ['Never made public', 'Your information stays with the gym. It is not given to the public, or to anyone outside the gym except as written below.'],
+    ['Health and progress', 'Your health form, weight, food and training records are for the gym’s doctor, the manager and the trainers.'],
+    ['Contact and fees', 'Your phone number, fees and visits are used by the gym’s staff for your membership.'],
+    ['Asking the clinic', 'If you send a question to the clinic, its doctor also receives your name, number, age, weight, membership and health notes.']],
+    'To improve the app, the gym also counts which pages and buttons are used. To see or correct your information, ask at reception.', 'I understand', 'Close'],
+  ur: ['آپ کی معلومات نجی رکھی جاتی ہیں', 'جائنٹس جم آپ کی ممبرشپ اور ٹریننگ کے لیے آپ کی ذاتی معلومات کا ریکارڈ رکھتا ہے۔', [
+    ['عوام کو نہیں دی جاتیں', 'آپ کی معلومات جم کے پاس رہتی ہیں۔ یہ عوام کو نہیں دی جاتیں، اور نیچے لکھی صورت کے علاوہ جم سے باہر کسی کو نہیں دی جاتیں۔'],
+    ['صحت اور پیش رفت', 'آپ کا ہیلتھ فارم، وزن، خوراک اور ٹریننگ کا ریکارڈ جم کے ڈاکٹر، مینیجر اور ٹرینرز کے لیے ہے۔'],
+    ['فون نمبر اور فیس', 'آپ کا فون نمبر، فیس اور حاضری جم کا عملہ آپ کی ممبرشپ کے لیے استعمال کرتا ہے۔'],
+    ['کلینک سے سوال', 'اگر آپ کلینک کو سوال بھیجیں تو کلینک کے ڈاکٹر کو آپ کا نام، نمبر، عمر، وزن، ممبرشپ اور صحت کی معلومات بھی ملتی ہیں۔']],
+    'ایپ کو بہتر بنانے کے لیے جم یہ بھی گنتا ہے کہ کون سے صفحے اور بٹن استعمال ہوتے ہیں۔ اپنی معلومات دیکھنے یا درست کروانے کے لیے ریسیپشن سے کہیں۔', 'میں سمجھ گیا / گئی', 'بند کریں'],
+};
+const PRIV_IC = ['<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', '<path d="M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.6 12 20 12 20Z"/>', '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>', '<path d="M4 5h16v11H9l-5 4Z"/>'];
+function privacyNotice(next) {
+  if ($('mb-privacy')) return;
+  const first = !privacySeen(), rest = [root(), $('mb-tabs')], id = PRIVACY(); let lang = 'en';
+  const el = document.createElement('div'); el.id = 'mb-privacy'; el.className = 'mb-welcome mb-privacy';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pv-h');
+  const end = () => { try { localStorage.setItem(id, '1'); } catch (_) {} rest.forEach(x => { x.inert = false; }); removeEventListener('keydown', key); el.remove(); next?.(); };
+  const key = e => { if (e.key === 'Escape' && !first) end(); };      // the first time it has to be answered
+  const show = () => {
+    const [h, t, L, foot, ok, close] = PRIV_TXT[lang], ur = lang === 'ur';
+    el.innerHTML = `<div class="pv-lang"><div class="seg" role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" data-pv="${k}" lang="${k}" aria-selected="${lang === k}">${l}</button>`).join('')}</div></div>
+      <div class="pv-in ${ur ? 'my-ur' : ''}" lang="${lang}" dir="${ur ? 'rtl' : 'ltr'}"><h2 id="pv-h">${h}</h2><p>${t}</p>
+        <ul>${L.map(([b, s], i) => `<li><i>${ic(PRIV_IC[i])}</i><div><b>${b}</b><span>${s}</span></div></li>`).join('')}</ul><p class="pv-foot">${foot}</p></div>
+      <div class="wl-foot ${ur ? 'my-ur' : ''}" lang="${lang}"><button type="button" class="btn btn-primary btn-block" id="pv-ok">${first ? ok : close}</button></div>`;
+    el.querySelectorAll('[data-pv]').forEach(b => b.addEventListener('click', () => { lang = b.dataset.pv; show(); el.querySelector(`[data-pv="${lang}"]`).focus({ preventScroll: true }); }));
+    el.querySelector('#pv-ok').onclick = end; el.scrollTop = 0;
+  };
+  rest.forEach(x => { x.inert = true; }); addEventListener('keydown', key);
+  document.body.appendChild(el); show(); el.querySelector('#pv-ok').focus({ preventScroll: true });
+}
+
 /* ---------------- first-time welcome: three short screens, once per phone ---------------- */
 const WELCOME = 'gg-m-welcome';
 const welcomeSeen = () => { try { return localStorage.getItem(WELCOME) === '1'; } catch (_) { return true; } };
@@ -1528,5 +1569,5 @@ function welcome() {
 }
 
 /* ---------------- start ---------------- */
-sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && MB.data) { MB.data = null; drawLogin(); } });
+sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && MB.data) { MB.data = null; ['mb-privacy', 'mb-welcome'].forEach(k => $(k)?.remove()); [root(), $('mb-tabs')].forEach(x => { if (x) x.inert = false; }); drawLogin(); } });
 load();
