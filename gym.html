@@ -262,7 +262,11 @@ dialog{border:0;color:var(--text);background:var(--card)}dialog::backdrop{backgr
   #info{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}.pics,.why,.clinic{grid-column:1/-1}.offer{align-self:start}.card{padding:22px 24px}.card h2,.pics h2{font-size:2.1rem}
   .why ul{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
   .pics ul{margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;overflow:visible}.pics li,.pics .n1 li{width:auto}.pics .n1{grid-template-columns:1fr}.pics .n1 img{aspect-ratio:21/9}.pics .n2{grid-template-columns:1fr 1fr}.pics .n3{grid-template-columns:repeat(3,1fr)}.pics .n5 li:first-child{grid-column:span 2;grid-row:span 2}.pics .n5 li:first-child button,.pics .n5 li:first-child img{height:100%}
-  .h-pause{inset-inline:auto 18px;top:18px}
+  /* the video on a computer: the whole picture in its own shape, half and half with the words */
+  .hero.has-vid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0;align-items:center;background:repeating-linear-gradient(45deg,rgba(0,0,0,.05) 0 2px,transparent 2px 13px),repeating-linear-gradient(-45deg,rgba(0,0,0,.05) 0 2px,transparent 2px 13px),var(--y)}
+  .hero.has-vid .h-pic{aspect-ratio:960/532;min-height:0;clip-path:none;margin-block:48px;margin-inline:10px max(24px,calc((100vw - 1112px)/2));border-radius:20px;overflow:hidden;background:var(--ink);box-shadow:0 0 0 8px var(--ink),0 24px 50px rgba(0,0,0,.3)}
+  .hero.has-vid h1{font-size:clamp(3.4rem,5.6vw,5.4rem)}
+  .h-pause{inset-inline:auto 14px;top:14px}
   .fb{max-width:720px;margin-inline:auto}#visit{margin:auto;border-radius:22px;width:460px}.join{max-width:720px;margin-inline:auto}
 }
 </style>
@@ -445,7 +449,7 @@ const capOf = x => x.k && x.k !== "other" && T.en["pc_" + x.k] ? t("pc_" + x.k) 
 const wide = matchMedia("(min-width: 900px)");
 const topVideo = () => G?.info?.show_video !== false && !(wide.matches && picsOf(G?.info?.photos).length);
 function drawPics(L) {
-  const vid = topVideo(), x = vid ? null : picsOf(L)[0], k = vid ? "video" : x ? x.p : "logo"; if (drawPics.was === k) return; drawPics.was = k; $("hero").classList.toggle("has-pic", vid || !!x);
+  const vid = topVideo(), x = vid ? null : picsOf(L)[0], k = vid ? "video" : x ? x.p : "logo"; if (drawPics.was === k) return; drawPics.was = k; $("hero").classList.toggle("has-pic", vid || !!x); $("hero").classList.toggle("has-vid", vid);
   if (vid) return heroVideo();
   if (x) $("hPic").innerHTML = `<img src="${esc(picUrl(x.p))}" srcset="${esc(picUrl(x.s || x.p))} 760w, ${esc(picUrl(x.p))} ${Number(x.w) || 1920}w" sizes="(min-width: 900px) 55vw, 100vw" alt="${esc(`${capOf(x) || "Inside"}, Giants Gym`)}" fetchpriority="high">`;
   else $("hPic").innerHTML = '<img class="h-logo" src="assets/giants-gym-logo.jpg" alt="Giants Gym logo" width="300" height="300">';
