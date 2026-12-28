@@ -114,7 +114,7 @@ function drawLogin(msg) {
         <button type="button" class="btn btn-ghost btn-block" id="mb-req">Request my login</button>
         <p class="muted small">Reception will send your PIN on WhatsApp.</p></div>
       <div data-install-slot="card"></div>
-      <p class="small"><a href="gym.html">Gym timings, WhatsApp and directions →</a></p>
+      <p class="small"><a href="gym.html">Visit our website: timings, WhatsApp and directions</a></p>
     </section>`;
   refreshInstall();
   $('mb-req').addEventListener('click', () => {
@@ -1355,6 +1355,7 @@ const MORE_IC = {
   gym: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   feedback: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/>',
   pt: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3z"/>',
   tour: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7"/><path d="M12 17v.01"/>',
   community: '<path d="M17 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="10" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.8M16 4.2a3.5 3.5 0 0 1 0 6.6"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
@@ -1378,6 +1379,7 @@ function moreHTML(D) {
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
       row('gym', 'Timings and contact'),
+      `<li><a href="gym.html" target="_blank" rel="noopener"><span class="mm-ic web">${ic(MORE_IC.web)}</span><span class="mm-t"><b>Visit our website</b><small>Services, directions, feedback and more</small></span><span class="mm-go" aria-hidden="true">›</span></a></li>`,
       g.community && `<li><a href="${esc(g.community)}" target="_blank" rel="noopener"><span class="mm-ic wa">${ic(MORE_IC.community)}</span><span class="mm-t"><b>WhatsApp community</b></span><span class="mm-go" aria-hidden="true">›</span></a></li>`,
       row('feedback', 'Feedback or complaint'),
       row('tour', 'How to use the app', '', 'data-more="tour"')])}
