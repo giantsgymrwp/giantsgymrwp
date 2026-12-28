@@ -152,7 +152,7 @@ function taskRow(k, names, ups = []) {
   const who = id => { if (id === ME.user.id) return 'You'; const w = (names[id] || 'Staff').split(' '); return /^(dr|mr|mrs|ms|miss)\.?$/i.test(w[0]) ? w.slice(0, 2).join(' ') : w[0]; };
   const updHTML = u => `<li class="tu ${u.kind}"><span class="tu-who">${esc(who(u.by_staff))}</span>${TASK_UPD_LABEL[u.kind] ? `<span class="tu-k ${TASK_STAGE[u.kind]?.[1] || 'ts-' + u.kind}">${TASK_UPD_LABEL[u.kind]}</span>` : ''}${u.body ? `<span class="tu-b">${esc(u.body)}</span>` : ''}<span class="tu-t">${taskWhen(u.at)}</span></li>`;
   const chat = !!TASK_CHAT && (mine || boss || k.created_by === ME.user.id), fresh = chat && TASK_CHAT[k.id]?.new || 0, lastUp = ups[ups.length - 1];
-  const words = u => u.body || (u.photo_path ? '📷 Photo' : u.gone ? 'Photo deleted' : '');
+  const words = u => u.body || (CH_VO.test(u.photo_path || '') ? '🎤 Voice message' : u.photo_path ? '📷 Photo' : u.gone ? 'Message deleted' : '');
   const canPost = !chat && TASK_UPD_OK && open && (mine || boss || k.created_by === ME.user.id);
   const canAsk = TASK_UPD_OK && open && !mine && (boss || k.created_by === ME.user.id);
   const lastMine = ups.filter(u => u.by_staff === k.assigned_to).map(u => u.at).pop() || '';

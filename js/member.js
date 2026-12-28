@@ -778,7 +778,7 @@ async function fillChat(quiet) {
       quick: c.questions?.length ? c.questions : DESK_QUESTIONS, empty: 'Ask about your fee, the timings, a locker or anything else at the gym.',
       intro: `Reception replies while the desk is open. ${help}<br>Only reception, the managers and the administrator can see this chat.` }
     : { ...common, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', avatar: trainerAv(c.trainer),
-      intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can see this chat and its photos.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
+      intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can open this chat, its photos and voice messages.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
       placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
       showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general' });
   CHAT.set(c.items, true);
@@ -786,7 +786,7 @@ async function fillChat(quiet) {
 // Messages: the member's chats, with the last line of each
 function inboxHTML(D) {
   const W = MB.inbox || {}, lock = !D.plus?.on, row = (k, av, name, about, x, locked) => `<button type="button" class="cl-row" data-chat="${k}">${av}<span class="cl-main"><span class="cl-a"><strong>${esc(name)}</strong>${x?.at ? `<time class="${x.new ? 'new' : ''}">${chWhen(x.at)}</time>` : ''}</span>
-    <span class="cl-b"><span class="cl-last" dir="auto">${x?.at ? `${x.me ? 'You: ' : ''}${esc(x.last)}` : locked ? `With ${esc(plusName(D))}` : about}</span>${x?.new ? `<b class="cl-n">${x.new}</b>` : ''}</span></span></button>`;
+    <span class="cl-b"><span class="cl-last" dir="auto">${x?.at ? `${x.me ? 'You: ' : ''}${esc(chLast(x.last))}` : locked ? `With ${esc(plusName(D))}` : about}</span>${x?.new ? `<b class="cl-n">${x.new}</b>` : ''}</span></span></button>`;
   const L = myChats(D);
   return `<section class="mb-card cl-list mb-inbox">${L.includes('chat') ? row('chat', trainerAv(W.trainer), W.trainer || 'My trainer', 'Ask about your workout or diet plan', W.coach, lock && D.plus.coach) : ''}
     ${L.includes('desk') ? row('desk', gymLogo, 'Gym Reception', 'Ask about fees, timings and lockers', W.desk, lock && D.plus.desk) : ''}</section>`;
