@@ -2655,3 +2655,5 @@ html[data-theme="light"] .ch-vo input::-webkit-slider-thumb { background: #7a5c0
 @media (min-width: 1000px) { .cl-pane.has-mp { display: grid; grid-template-columns: minmax(0, 1fr) 310px; grid-template-rows: minmax(0, 1fr); } .cl-pane.has-mp > .mp { border-left: 1px solid var(--border); } }
 @media (min-width: 1240px) and (max-width: 1560px) { .cl-wrap:has(.has-mp) { grid-template-columns: 270px minmax(0, 1fr); } }
 @media (min-width: 1000px) and (max-width: 1239px) { .cl-wrap:has(.has-mp) { grid-template-columns: minmax(0, 1fr); } .cl-wrap:has(.has-mp) .cl-side { display: none; } }
+
+.pd-plan { display: grid; gap: .5rem; } .pd-plan .check { border: 1px solid var(--border); border-radius: 12px; padding: .7rem .8rem; margin: 0; } .pd-plan .check:has(:checked) { border-color: var(--brand); }

@@ -690,7 +690,7 @@ async function openMember(id) {
     ${pays.error ? '' : (pays.data || []).length ? `<ul class="hist">${pays.data.map(p => { const ps = (subs.data || []).find(x => x.id === p.subscription_id); return `
       <li><span><strong>${money(p.amount)}</strong> <span class="muted">${METHOD_LABEL[p.method] || p.method}</span>${ps ? ` <span class="muted small">· ${esc(ps.plans?.name || 'Plan')}</span>` : (subs.data || []).length && !p.subscription_id ? ` <span class="pay-unlinked small">Not counted towards a plan${canEditFee() ? ': tap Edit' : ''}</span>` : ''}<br>
           <span class="muted small">${new Date(p.paid_at).toLocaleString('en-GB', p.time_unknown ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${p.note ? ' · ' + esc(p.note) : ''}</span></span>
-          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span><button class="btn btn-ghost sm" data-payrc="${p.id}" title="See or print this receipt as it is now">Receipt</button>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${canEditFee() ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button>` : ''}</span></li>`; }).join('')}</ul>`
+          <span class="hist-right"><span class="muted small">No. ${esc(p.receipt_no)}</span><button class="btn btn-ghost sm" data-payrc="${p.id}" title="See or print this receipt as it is now">Receipt</button>${canWrite() && mem.phone && waTo(mem.phone, 'x') ? `<button class="btn btn-ghost sm wa" data-paysend="${p.id}" title="Send this receipt on WhatsApp">Send</button>` : ''}${canEditFee() ? `<button class="btn btn-ghost sm" data-payedit="${p.id}">Edit</button><button class="btn btn-ghost sm danger" data-paydel="${p.id}">Delete</button>` : ''}</span></li>`; }).join('')}</ul>`
       : '<p class="muted">No payments yet.</p>'}
   `);
 
@@ -702,6 +702,7 @@ async function openMember(id) {
       plan_name: sub?.plans?.name, start_date: sub?.start_date, end_date: sub?.end_date }, mem.phone);
   }));
   body.querySelectorAll('[data-payedit]').forEach(b => b.addEventListener('click', () => editPayment(mem, (pays.data || []).find(x => x.id === b.dataset.payedit), subs.data || [])));
+  body.querySelectorAll('[data-paydel]').forEach(b => b.addEventListener('click', () => deletePayment(mem, (pays.data || []).find(x => x.id === b.dataset.paydel), subs.data || [], pays.data || [])));
   body.querySelector('#m-test')?.addEventListener('change', async e => {
     const on = e.target.checked; e.target.disabled = true;
     const { error } = await sb.rpc('set_member_test', { p_member: mem.id, p_test: on });
@@ -856,6 +857,42 @@ function editPayment(mem, p, subs = [], back) {
       if (error) { err.textContent = isSetupErr(error) ? 'Run 077_desk_fee_edits.sql in Supabase first.' : errText(error); err.hidden = false; return; }
       toast(`Payment updated: ${what}`, 'good');
       paymentReceipt(mem, Object.assign({}, p, upd), subs, null);   // show the corrected receipt straight away
+    });
+  });
+}
+
+// Delete a payment that never happened. The administrator's delete is immediate; anyone else asks (015).
+// It leaves every total but stays under Payments -> Cancelled, with who deleted it and why.
+async function deletePayment(mem, p, subs, pays) {
+  if (!p) return;
+  const owner = ME.role === 'owner', sub = subs.find(x => x.id === p.subscription_id), other = sub && pays.some(x => x.id !== p.id && x.subscription_id === sub.id);
+  const plan = sub ? `${esc(sub.plans?.name || 'Plan')}, ${fmtDay(sub.start_date)} to ${fmtDay(sub.end_date)}` : '';
+  const body = setModal(owner ? 'Delete payment' : 'Ask to delete a payment', `
+    <form id="pd-form" class="form" novalidate>
+      <p style="margin-top:0"><b>${money(p.amount)}</b> by ${METHOD_LABEL[p.method] || p.method}, ${fmtDay(p.paid_at)}<br><span class="muted">${esc(mem.full_name)}, receipt ${esc(String(p.receipt_no))}</span></p>
+      ${owner && sub && !other ? `<div class="pd-plan" role="radiogroup" aria-label="What about the plan?"><span class="lbl">And the plan? <span class="muted small">${plan}</span></span>
+        <label class="check"><input type="radio" name="plan" value="keep" checked><span><b>Keep the plan</b><br><span class="muted small">They still have to pay: ${money(p.amount)} shows as owed.</span></span></label>
+        <label class="check"><input type="radio" name="plan" value="drop"><span><b>Remove the plan too</b><br><span class="muted small">They didn’t join or renew: nothing is owed, and their earlier plan counts again.</span></span></label></div>`
+        : `<p class="muted small">${owner ? '' : 'The administrator is asked to approve. Until then the payment stays. '}${sub ? `Once deleted, ${money(p.amount)} shows as owed on ${plan}.` : 'It isn’t counted towards any plan.'}</p>`}
+      <label>Why is it wrong? *<input name="why" maxlength="170" required placeholder="e.g. Member did not pay, entered by mistake"></label>
+      <p class="muted small">It is taken out of Payments, statements and Analysis, and kept under Payments, Cancelled. A day already closed keeps its counted cash.</p>
+      <p class="error" id="pd-err" hidden></p>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" id="pd-back">Back</button><button class="btn btn-primary danger-fill" id="pd-go">${owner ? 'Delete payment' : 'Ask to delete'}</button></div>
+    </form>`);
+  const f = body.querySelector('#pd-form'), bad = t => { const e = body.querySelector('#pd-err'); e.textContent = t; e.hidden = false; };
+  f.why.addEventListener('input', () => { body.querySelector('#pd-err').hidden = true; });
+  body.querySelector('#pd-back').addEventListener('click', () => openMember(mem.id));
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); const why = f.why.value.trim(), drop = f.querySelector('[name=plan]:checked')?.value === 'drop';
+    if (!why) { f.why.focus(); return bad('Write why this payment is wrong.'); }
+    await busy(body.querySelector('#pd-go'), 'Deleting…', async () => {
+      const { data, error } = await sb.rpc('request_cancel', { p_payment: p.id, p_reason: why + (drop ? ' (plan removed too)' : '') });
+      if (error) return bad(isSetupErr(error) ? 'Run 015_payments.sql in Supabase first.' : errText(error));
+      if (data?.status !== 'approved') { toast('Sent to the administrator to approve', 'good'); return openMember(mem.id); }
+      const r = drop ? await sb.from('subscriptions').update({ cancelled: true }).eq('id', sub.id).select('id') : null;
+      if (r && (r.error || !r.data?.length)) toast(`The payment is deleted, but the plan couldn’t be removed: ${r.error ? errText(r.error) : 'please try again'}`, 'bad');
+      else toast(drop ? 'Payment and plan removed' : 'Payment deleted', 'good');
+      openMember(mem.id);
     });
   });
 }

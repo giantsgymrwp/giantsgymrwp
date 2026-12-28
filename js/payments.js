@@ -358,7 +358,7 @@ async function openReceipt(r) {
         <div class="btn-row"><button class="btn btn-ghost sm" id="rc-save-ref">Save details</button>${isBossRole(ME.role) && !r.verified ? '<button class="btn btn-primary sm" id="rc-verify">Mark verified</button>' : ''}</div>` : ''}
     </div>` : ''}
     <div class="btn-row end no-print">
-      ${r.t === 'fee' && !pend ? '<button class="btn btn-ghost danger" id="rc-cancel">Cancel this receipt…</button>' : ''}
+      ${r.t === 'fee' && !pend ? '<button class="btn btn-ghost danger" id="rc-cancel">Delete this payment…</button>' : ''}
       ${r.t === 'fee' && typeof canEditFee === 'function' && canEditFee() ? '<button class="btn btn-ghost" id="rc-edit">Edit receipt</button>' : ''}
       ${r.t === 'sale' && (ME.role === 'owner' || (r.by === ME.user.id && Date.now() - new Date(r.at) < 12 * 36e5)) ? '<button class="btn btn-ghost danger" id="rc-del">Delete</button>' : ''}
       ${num ? `<a class="btn wa" href="${esc(waHref(num, text))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
