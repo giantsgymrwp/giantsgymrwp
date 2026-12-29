@@ -224,6 +224,7 @@ const NOTIF_KINDS = {
   coach_message:    ['Message from a member', 'A member with Giants Plus asks about their plan', 'Their trainer, or the administrator if they have none'],
   plan_reviewed:    ['Workout plan approved or sent back', 'The medical supervisor approves a plan or sends it back', 'The trainer who made it'],
   member_expired_in: ['Expired member checked in', 'A member whose membership has ended (or who has no plan) punches in on the fingerprint machine (receptionists hear about their own section only)'],
+  bio_down:         ['Fingerprint machine not syncing', 'The gym laptop or the fingerprint machine stops sending for about 15 minutes in gym timings, and when it works again (receptionists hear in their own section’s timings only)'],
   name_fixed:       ['Member name corrected', 'A receptionist or the manager corrects a member’s name (shows the old and new name)'],
   fee_edited:       ['Fee or receipt edited', 'A receptionist or manager changes a fee, plan dates or a receipt (amount, mode, date)'],
   discount_other:   ['Other discount given', 'A receptionist gives a discount other than Rs 100, 200 or 300 (on a registration or renewal)'],
@@ -234,7 +235,7 @@ const NOTIF_KINDS = {
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], fee_edited: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], bio_down: ['owner', 'front_desk'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -379,6 +380,11 @@ async function goNotif(n) {
   else if (link === 'members:due') { MEM.filter = 'expiring'; location.hash === '#members' ? route(true) : (location.hash = '#members'); }
   else if (link.startsWith('payments:')) { PAY.tab = { cancels: 'cancels', closings: 'today', expenses: 'expenses', online: 'online' }[link.slice(9)] || 'today'; if (PAY.tab === 'online') PAY.onlineShow = 'todo'; location.hash === '#payments' ? route(true) : (location.hash = '#payments'); }
   else if (link === 'shop') { SHOP.tab = 'items'; SHOP.cat = 'low'; location.hash === '#shop' ? route(true) : (location.hash = '#shop'); }
+  else if (link === 'biometric') {   // bosses: the machine's page; reception: check-in by hand
+    const to = isBossRole(ME.role) ? 'settings' : 'attendance';
+    if (to === 'settings') SETTINGS_TAB = 'bio';
+    location.hash === '#' + to ? route(true) : (location.hash = '#' + to);
+  }
   else if (link === 'scans') { if (typeof openScanQueue === 'function') openScanQueue(); }
   else if (link === 'leave') { TEAM.tab = 'leave'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
   else if (link === 'staff') { TEAM.tab = 'today'; location.hash === '#staff' ? route(true) : (location.hash = '#staff'); }
@@ -388,7 +394,7 @@ async function goNotif(n) {
 function startNotifs() {
   loadNotifs();
   pushSetup();
-  const due = () => sb.rpc('notify_due').then(() => {}, () => {});
+  const due = () => { sb.rpc('notify_due').then(() => {}, () => {}); sb.rpc('bio_watch_mine').then(() => {}, () => {}); };
   due();
   clearInterval(NOTIF.timer);
   NOTIF.timer = setInterval(() => { due(); loadNotifs(); checkMyAccess(); }, 120000);   // also a safety net if live updates drop
