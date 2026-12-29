@@ -36,10 +36,13 @@ VIEWS.plans = {
         <div class="panel">
           <h2>Admission fee</h2>
           <p class="muted small">Charged once, when a new member registers. Not charged on renewals. Use 0 for none.</p>
-          <form id="adm-form" class="inline-form">
-            <input name="fee" type="number" min="0" step="1" value="${Number(gym?.admission_fee || 0)}" aria-label="Admission fee">
+          <form id="adm-form" class="${'admission_fee_ladies' in (gym || {}) ? 'dp-prices' : 'inline-form'}">
+            ${'admission_fee_ladies' in (gym || {}) ? `<label><span class="dp-lbl"><span class="sec-dot sec-gents"></span> Gents</span><input name="fee" type="number" min="0" step="1" value="${Number(gym.admission_fee || 0)}" aria-label="Gents admission fee"></label>
+            <label><span class="dp-lbl"><span class="sec-dot sec-ladies"></span> Ladies</span><input name="fee_l" type="number" min="0" step="1" value="${Number(gym.admission_fee_ladies ?? gym.admission_fee ?? 0)}" aria-label="Ladies admission fee"></label>`
+              : `<input name="fee" type="number" min="0" step="1" value="${Number(gym?.admission_fee || 0)}" aria-label="Admission fee">`}
             <button class="btn btn-primary sm" id="adm-save">Save</button>
           </form>
+          ${'admission_fee_ladies' in (gym || {}) ? '' : '<p class="hint small">Run <b>098_admission_by_section.sql</b> in Supabase to set a separate Ladies fee.</p>'}
         </div>
         <div class="panel">
           <h2>Day pass</h2>
@@ -70,10 +73,11 @@ VIEWS.plans = {
     el.querySelector('#adm-form').addEventListener('submit', async e => {
       e.preventDefault();
       await busy(el.querySelector('#adm-save'), 'Saving…', async () => {
-        const { error } = await sb.from('gyms').update({ admission_fee: Number(e.target.fee.value || 0) }).eq('id', ME.gym.id);
+        const upd = { admission_fee: Number(e.target.fee.value || 0) }; if (e.target.fee_l) upd.admission_fee_ladies = Number(e.target.fee_l.value || 0);
+        const { error } = await sb.from('gyms').update(upd).eq('id', ME.gym.id);
         if (error) return toast(errText(error), 'bad');
-        ME.gymRow.admission_fee = Number(e.target.fee.value || 0);
-        toast('Admission fee saved', 'good');
+        Object.assign(ME.gymRow, upd);
+        toast(e.target.fee_l ? 'Admission fees saved' : 'Admission fee saved', 'good');
       });
     });
     el.querySelector('#dp-price-form')?.addEventListener('submit', async e => {

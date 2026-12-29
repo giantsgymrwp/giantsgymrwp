@@ -431,9 +431,12 @@ function draw() {
   const services = String(I.services || DEFAULT_SERVICES).split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
   const plans = Array.isArray(G.plans) ? G.plans : [];
   const len = p => p.months ? `${p.months} ${t(p.months === 1 ? "month" : "months")}` : `${p.days} ${t("days")}`;
+  // one line when both sections pay the same, else one each (098)
+  const ad = G.admission || {gents: G.admission_fee, ladies: G.admission_fee}, admRow = (n, k) => Number(n) ? `<div class="pr"><span>${esc(t("admission"))}${k ? `<span class="ptag ${k}">${esc(t(k))}</span>` : ""}</span><b>${money(n)}</b></div>` : "";
+  const admRows = Number(ad.gents || 0) === Number(ad.ladies || 0) ? admRow(ad.gents) : admRow(ad.gents, "gents") + admRow(ad.ladies, "ladies");
   const priceBody = (plans.length || G.admission_fee != null || G.day_pass) ? `<div class="prices">
       ${plans.map(p => `<div class="pr"><span>${esc(p.name)}${p.section ? `<span class="ptag ${p.section}">${esc(t(p.section))}</span>` : ""}<small>${esc(len(p))}${p.pt ? " · " + esc(t("withPT")) : ""}</small></span><b>${money(p.price)}</b></div>`).join("")}
-      ${Number(G.admission_fee) ? `<div class="pr"><span>${esc(t("admission"))}</span><b>${money(G.admission_fee)}</b></div>` : ""}
+      ${admRows}
       ${G.day_pass && Number(G.day_pass.gents) ? `<div class="pr"><span>${esc(t("dayPass"))}<span class="ptag">${esc(t("gents"))}</span></span><b>${money(G.day_pass.gents)}</b></div>` : ""}
       ${G.day_pass && Number(G.day_pass.ladies) ? `<div class="pr"><span>${esc(t("dayPass"))}<span class="ptag ladies">${esc(t("ladies"))}</span></span><b>${money(G.day_pass.ladies)}</b></div>` : ""}
     </div>` : "";

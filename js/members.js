@@ -1059,7 +1059,8 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     const d = form.querySelector('.due-by'); if (d) d.hidden = !part;
     update();
   });
-  get('waive_adm')?.addEventListener('change', e => {
+  form.addEventListener('change', e => {      // on the form: the switch is drawn again when the section changes
+    if (e.target.name !== 'waive_adm') return;
     const more = form.querySelector('.waive-more'); if (more) { more.hidden = !e.target.checked; if (e.target.checked) form.elements.waive_reason?.focus(); }
     const a = get('admission'); if (a && owner && ME.role === 'owner') { a.disabled = e.target.checked; }
     update();
@@ -1078,7 +1079,7 @@ function wireFees(form, { admission = 0, startFixed = null } = {}) {
     else if (get('price') && (!get('price').dataset.touched)) get('price').value = plan.price;
     const price = Number(get('price')?.value || plan.price);
     const disc = Math.min(formDiscount(form), price);
-    const admFull = Number(get('admission')?.value ?? admission) || 0;
+    const admFull = Number(get('admission')?.value ?? (typeof admission === 'function' ? admission() : admission)) || 0;
     const waive = waiveOn(form), admin = ME.role === 'owner';
     const adm = waive && admin ? 0 : admFull;              // administrator: off straight away
     const pendingAdm = waive && !admin ? admFull : 0;      // others: stays owed until approved
@@ -1215,6 +1216,18 @@ async function savePaperNo(memberId, no, notes, date, appReceipt) {
   }
 }
 
+// The admission fee of a section (098); before that file is run there is one fee for both
+const admissionFor = sec => Number((sec === 'ladies' ? ME.gymRow?.admission_fee_ladies : null) ?? ME.gymRow?.admission_fee ?? 0);
+const formSection = form => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value;
+// Changing the section on a registration form brings that section's fee, unless another one was typed
+function wireAdmission(form, update) {
+  form.querySelectorAll('[name=section][type=radio]').forEach(r => r.addEventListener('change', () => {
+    const fee = admissionFor(formSection(form)), a = form.elements.admission, slot = form.querySelector('.adm-slot'), on = waiveOn(form), why = form.elements.waive_reason?.value || '';
+    if (a && !a.dataset.touched) a.value = fee;
+    if (slot) { slot.innerHTML = waiveAdmHTML(fee); const w = form.elements.waive_adm; if (on && w) { w.checked = true; if (form.elements.waive_reason) { form.elements.waive_reason.value = why; slot.querySelector('.waive-more').hidden = false; } } else if (a) a.disabled = false; }
+    update();
+  }));
+}
 // "No admission fee" switch for the registration forms
 function waiveAdmHTML(admission) {
   if (!admission) return '';
@@ -1264,7 +1277,7 @@ async function openRegistration() {
   openModal({ title: 'New registration', body: '<div class="charging"><span></span></div>', wide: true, onClose: loadMembers });
   let plans = [];
   try { plans = await loadPlans(true); } catch (e) { setModal(null, `<p class="error">${esc(errText(e))}</p>`); return; }
-  const admission = Number(ME.gymRow?.admission_fee || 0);
+  const admission = admissionFor(sec);
   const owner = isOwner();
 
   const body = setModal('New registration', `
@@ -1318,7 +1331,7 @@ async function openRegistration() {
           ${owner ? `<div class="grid2 tight">
             <label>Plan fee<input name="price" type="number" min="0" step="1"></label>
             <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${admission}"></label></div>` : ''}
-          ${waiveAdmHTML(admission)}
+          <div class="adm-slot">${waiveAdmHTML(admission)}</div>
         </div>
         <div class="fees" id="fees"></div>
       </div>
@@ -1336,7 +1349,7 @@ async function openRegistration() {
     </form>`);
 
   const form = body.querySelector('#reg-form');
-  if (plans.length) wireFees(form, { admission });
+  if (plans.length) wireAdmission(form, wireFees(form, { admission: () => admissionFor(formSection(form)) }));
   const fullNameOk = wireFullName(form, form.full_name);
   const nameOnly = () => !!form.elements.name_only?.checked;
   form.elements.name_only?.addEventListener('change', () => {
@@ -1347,7 +1360,7 @@ async function openRegistration() {
   const regTotal = () => {
     const pl = (MEM.plans || []).find(p => p.id === form.querySelector('[name=plan]:checked')?.value); if (!pl) return 0;
     const price = Number(form.elements.price?.value || pl.price);
-    return price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(form.elements.admission?.value ?? admission) || 0));
+    return price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(form.elements.admission?.value ?? admissionFor(formSection(form))) || 0));
   };
   wirePlanSection(form, () => form.querySelector('[name=section]:checked, [name=section][type=hidden]').value);
   wireMdMirror(form);

@@ -245,8 +245,8 @@ async function showScanForm({ img, parsed, scan = null }) {
         ${plans.length ? `<div class="grid2 fee-grid">
           <div>
             ${boss ? `<div class="grid2 tight"><label>Plan fee<input name="price" type="number" min="0" step="1"></label>
-              <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${Number(ME.gymRow?.admission_fee || 0)}"></label></div>` : ''}
-            ${waiveAdmHTML(Number(ME.gymRow?.admission_fee || 0))}
+              <label>Admission fee<input name="admission" type="number" min="0" step="1" value="${admissionFor(sec)}"></label></div>` : ''}
+            <div class="adm-slot">${waiveAdmHTML(admissionFor(sec))}</div>
           </div>
           <div class="fees" id="fees"></div>
         </div>
@@ -271,7 +271,7 @@ async function showScanForm({ img, parsed, scan = null }) {
   const fullNameOk = wireFullName(form, form.full_name);
   makeZoomable(body.querySelector('#sc-frame'));
   if (plans.length) {
-    wireFees(form, { admission: Number(ME.gymRow?.admission_fee || 0) });
+    wireAdmission(form, wireFees(form, { admission: () => admissionFor(formSection(form)) }));
     if (v('total') && form.amount) { form.amount.value = Number(v('total')); form.amount.dispatchEvent(new Event('input')); }
   }
   // Edited fields stop being "check"
@@ -330,7 +330,7 @@ async function showScanForm({ img, parsed, scan = null }) {
     const em = f.emergency.value.trim(), emNum = /\d{7}/.test(em);
     await busy(body.querySelector('#sc-save'), 'Saving…', async () => {
       const pl = (MEM.plans || []).find(p => p.id === plan), price = Number(f.price?.value || pl?.price || 0);
-      const total = price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(f.admission?.value ?? ME.gymRow?.admission_fee) || 0));
+      const total = price - Math.min(formDiscount(form), price) + (waiveOn(form) && ME.role === 'owner' ? 0 : (Number(f.admission?.value ?? admissionFor(formSection(form))) || 0));
       const { data, error } = await rpcFees('register_member', {
         ...(plan ? feeArgs(form, total) : {}),
         p_full_name: titleCase(f.full_name.value.trim()), p_phone: f.phone.value.trim(),
