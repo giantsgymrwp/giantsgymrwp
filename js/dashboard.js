@@ -323,7 +323,7 @@ function renderMessage(title, body) {
 const SPLASH_MIN_MS = REDUCED ? 0 : 1500;
 const splashStart = performance.now();
 $('splash').querySelector('.splash-name').innerHTML = [...'GIANTS GYM']
-  .map((c, i) => `<span class="ch" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  .map((c, i) => `<span class="gg-l" style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
 
 // Arriving straight from login? Skip the splash and open the portal at once.
 const FROM_LOGIN = document.documentElement.classList.contains('from-login');
