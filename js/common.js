@@ -29,6 +29,11 @@ async function loadIdentity() {
     .select('id, full_name, role, active, gym_id').eq('id', user.id).maybeSingle();
   // a failed lookup must never open the app as a member
   if (error) return { user, staff: null, member: null, gym: null, error };
+  // a training account works in its own practice gym (099)
+  if (staff && staff.active && staff.role === 'front_desk') {
+    const pr = await sb.rpc('my_practice_gym').then(r => r, () => ({}));
+    if (pr.data) { staff.gym_id = pr.data; staff.practice = true; }
+  }
   if (staff && staff.active) return { user, staff, member: null, gym: await gymOf(staff.gym_id) };
 
   const { data: member } = await sb.from('members')

@@ -65,7 +65,7 @@ async function soLogout() {
 }
 
 async function soTick() {
-  if (!isSharedLaptop() || ME.role !== 'front_desk') { soBar(''); return; }
+  if (ME.practice || !isSharedLaptop() || ME.role !== 'front_desk') { soBar(''); return; }
   if ((!SO.end || Date.now() > SO.refresh) && !(SO.end && SO.end <= new Date())) {   // never move an end that has passed
     const r = await soFindEnd().catch(() => null);
     SO.refresh = Date.now() + 5 * 60e3;

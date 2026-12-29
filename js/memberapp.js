@@ -7,6 +7,11 @@ const newPin = () => { let p; do { p = String(100000 + crypto.getRandomValues(ne
 const METHOD_TXT = { cash: 'Cash at desk', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 
 async function memberAdmin(payload) {
+  if (ME.practice) {   // training account: no real login is made
+    const { error } = await sb.rpc('practice_login', { p_member: payload.member_id });
+    if (error) throw new Error(errText(error));
+    return {};
+  }
   const { data: { session } } = await sb.auth.getSession();
   const { data, error } = await sb.functions.invoke('gym-member-admin', { body: payload, headers: { Authorization: `Bearer ${session?.access_token}` } });
   if (error) {

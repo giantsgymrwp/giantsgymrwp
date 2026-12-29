@@ -394,6 +394,7 @@ VIEWS.settings = {
       <form id="set-form" class="settings">
         <section class="set-pane" data-pane="desk">
           ${owner ? '' : '<p class="hint small">As manager you can change the timings. Only the administrator can change these switches and the gym details.</p>'}
+          <div class="panel" id="practice-box"><h2>Training accounts</h2><p class="muted">Loading…</p></div>
           ${'desk_sees_all_plans' in g ? `<div class="panel">
             <h2>Plans for receptionists</h2>
             <label class="switch"><input type="checkbox" name="desk_sees_all_plans" ${g.desk_sees_all_plans ? 'checked' : ''} ${owner ? '' : 'disabled'}>
@@ -451,6 +452,7 @@ VIEWS.settings = {
     };
     el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => show(b.dataset.stab)));
     show(SETTINGS_TAB);
+    drawPracticePanel($('practice-box'));
     wireTimings(g); wireSupervisor(g); wirePublic(g); wireWebPhotos();
     if ($('notif-settings')) drawNotifSettings($('notif-settings'));
     const form = el.querySelector('#set-form');

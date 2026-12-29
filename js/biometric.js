@@ -291,9 +291,11 @@ async function memberBioBlock(mem, body) {
   box.className = 'mapp-box bio-mem';
   box.innerHTML = `<span><strong>Fingerprint</strong>${mem.bio_id != null ? ` <span class="pill">ID ${mem.bio_id}</span>` : ''}<br>${state}
       ${fp === 0 ? '<br><span class="muted small">On the machine: M/OK → User Mgt. → All Users → their name → Edit → Fingerprint → same finger 3 times.</span>' : ''}</span>
+    ${ME.practice && fp === 0 ? '<span class="btn-row"><button class="btn btn-primary sm" id="mbio-prac">Practise on the machine</button></span>' : ''}
     ${isBossRole(ME.role) ? `<span class="btn-row"><button class="btn btn-ghost sm" id="mbio-set">${mem.bio_id == null ? 'Give ID' : 'Change'}</button></span>` : ''}`;
   const facts = body.querySelector('dl.facts');
   facts ? facts.before(box) : body.append(box);
+  box.querySelector('#mbio-prac')?.addEventListener('click', () => practiceMachine(mem));
   box.querySelector('#mbio-set')?.addEventListener('click', async () => {
     if (mem.bio_id == null) {
       const { data, error } = await sb.rpc('bio_member_autonumber');

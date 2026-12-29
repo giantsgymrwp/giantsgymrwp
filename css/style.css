@@ -2669,3 +2669,38 @@ html[data-theme="light"] .ch-vo input::-webkit-slider-thumb { background: #7a5c0
 .wp-row { display: flex; flex-wrap: wrap; gap: .4rem; padding: .6rem .6rem 0; } .wp-row select { width: 100%; } .wp-tips summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; } .wp-tips ul { margin: 0 0 .6rem; padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .9rem; }
 .wp-chk { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: .8rem; } .wp-chk > li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: .8rem; padding: .7rem; border: 1px solid var(--border); border-radius: 14px; } .wp-chk img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; } .wp-chk ul { margin: .2rem 0 .3rem; padding-left: 1rem; font-size: .84rem; color: var(--muted); } .wp-chk p { margin: .2rem 0; } .wp-v::before { content: "●"; margin-right: .4rem; } .good > div > .wp-v { color: #3ddc84; } .ok > div > .wp-v { color: #ffb020; } .bad > div > .wp-v { color: #ff6b6d; } html[data-theme="light"] .good > div > .wp-v { color: #166534; } html[data-theme="light"] .ok > div > .wp-v { color: #92400e; } html[data-theme="light"] .bad > div > .wp-v { color: #b91c1c; }
 .wp-on { display: flex !important; align-items: center; gap: .5rem; min-height: 38px; margin: 0; font-weight: 700; } .wp-on input { width: 20px; height: 20px; }
+
+/* ---------- Training accounts (099): steps bar, task list, pretend machine ---------- */
+.pr-dock { position: fixed; inset: 0 0 auto 0; z-index: 400; background: var(--brand); color: var(--brand-ink); box-shadow: 0 2px 14px rgba(0, 0, 0, .35); padding-top: env(safe-area-inset-top); }
+.pr-line { display: flex; align-items: center; gap: .6rem; height: 44px; padding: 0 1rem; font-size: .9rem; font-weight: 600; }
+.pr-tag { font-weight: 800; flex: none; }
+.pr-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-line button { flex: none; font: inherit; font-size: .82rem; min-height: 32px; padding: 0 .7rem; border-radius: 8px; border: 1px solid rgba(0, 0, 0, .45); background: transparent; color: inherit; cursor: pointer; }
+.pr-line button:hover { background: rgba(0, 0, 0, .1); }
+.pr-line button:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.pr-how { margin: 0; padding: .7rem 1rem .8rem 2.3rem; background: var(--surface); color: var(--text); border-bottom: 2px solid var(--brand); max-height: 34vh; overflow-y: auto; font-size: .92rem; }
+.pr-how li { padding: .12rem 0; max-width: 75ch; }
+body.pr-on { padding-top: var(--pr-h, 44px); }
+body.pr-on .modal-wrap { top: var(--pr-h, 44px); }
+body.pr-on .modal { max-height: calc(100dvh - var(--pr-h, 44px) - 1.5rem); }
+.pr-top p { max-width: 65ch; }
+.pr-bar { height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: .8rem 0; max-width: 520px; }
+.pr-bar i { display: block; height: 100%; background: var(--brand); }
+.pr-list { list-style: none; margin: .6rem 0 0; padding: 0; }
+.pr-list li { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-top: 1px solid var(--border); }
+.pr-list li:first-child { border-top: 0; }
+.pr-no { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); font-weight: 700; font-size: .85rem; }
+.pr-list .done .pr-no { background: var(--green); border-color: var(--green); color: #06250f; }
+.pr-name { flex: 1; min-width: 0; font-weight: 600; }
+.pr-list .done .pr-name { color: var(--muted); }
+.pr-mach { max-width: 340px; margin: 1rem auto; padding: 1rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface-2); }
+.pr-lcd { background: #10263a; color: #e6f3ff; border-radius: 8px; padding: .9rem; min-height: 76px; display: grid; align-content: center; gap: .2rem; text-align: center; }
+.pr-lcd span { font-size: .88rem; }
+.pr-keys { display: grid; gap: .5rem; margin-top: .8rem; max-height: 260px; overflow-y: auto; }
+.pr-msg { color: var(--red); margin: .8rem 0 0; font-size: .9rem; font-weight: 600; }
+.pr-staff { border-top: 1px solid var(--border); padding: .4rem 0 .8rem; }
+.pr-staff details { margin: .5rem 0 0 3.8rem; font-size: .9rem; }
+.pr-staff summary { cursor: pointer; color: var(--brand-text); }
+.pr-sum { list-style: none; padding: 0; margin: .5rem 0; }
+.pr-sum .done { color: var(--green); }
+@media (max-width: 600px) { .pr-line { padding: 0 .6rem; gap: .45rem; } .pr-tag { display: none; } .pr-staff details { margin-left: 0; } }

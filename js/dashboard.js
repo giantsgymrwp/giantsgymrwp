@@ -1,6 +1,7 @@
 // App shell + dashboard (Phase 1)
 
 const NAV = [
+  { id: 'practice',   label: 'Training tasks', roles: ['front_desk'], ready: true, practice: true },   // only in a training account (099)
   { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true, logo: true },   // opened by the logo
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
@@ -51,11 +52,13 @@ const NAV_ICON = {
   feedback: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-2 2-2 2-4M12 7c0-2 2-2 2-4M17 7c0-2 2-2 2-4"/>',
   mvideos: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/><path d="M7 9.5v5l4-2.5z"/>',
+  practice: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   training: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3z"/><path d="M8 21h8"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
 };
 const NAV_GROUPS = [
   ['Personal', ['messages', 'myworkout']],
+  ['Training', ['practice']],
   ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
@@ -64,7 +67,7 @@ const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" strok
 
 function renderNav(role) {
   let i = 0;
-  const mine = NAV.filter(n => n.roles.includes(role) && !n.logo);
+  const mine = NAV.filter(n => n.roles.includes(role) && !n.logo && (ME.practice ? PR_VIEWS.includes(n.id) : !n.practice));
   $('nav').innerHTML = NAV_GROUPS.map(([title, ids]) => {
     const items = ids.map(id => mine.find(n => n.id === id)).filter(Boolean)
       .sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0));
@@ -113,6 +116,7 @@ async function route(force = false) {
   if (ME.closed && [...document.querySelectorAll('#nav .nav-item')].some(a => !CLOSED_OK.includes(a.dataset.view))) closedNav();
   const nav = NAV.find(n => n.id === view);
   if (!nav || !nav.ready || !nav.roles.includes(ME.role) || !VIEWS[view]) view = 'dashboard';
+  if (ME.practice ? !PR_VIEWS.includes(view) : nav?.practice) view = ME.practice ? 'practice' : 'dashboard';
   if (view === currentView && !force) return;
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.view === view));
@@ -501,7 +505,7 @@ const testPill = id => isTestId(id) ? '<span class="pill pill-test" title="Test 
 async function fillME(me) {
   ME.user = me.user; ME.staff = me.staff; ME.member = me.member; ME.gym = me.gym;
   ME.role = me.staff?.role || null; ME.name = me.staff?.full_name || me.member?.full_name || '';
-  ME.section = null; ME.closed = false;
+  ME.section = null; ME.closed = false; ME.practice = !!me.staff?.practice;
   // Trainers know the administrator as their medical supervisor
   if (ME.role === 'trainer') { ROLE_LABELS.owner = 'Medical supervisor'; if (typeof ROLE_NAMES !== 'undefined') ROLE_NAMES.owner = 'Medical supervisor'; }
   if (!me.staff) return;
@@ -523,6 +527,8 @@ function deskWatch() {
     const { data, error } = await sb.rpc('desk_status').then(r => r, () => ({ error: true }));
     if (error || !data) return;
     const wasClosed = ME.closed, wasTraining = !!ME.desk?.training;
+    // switched to or from a training account: load the right gym at once
+    if ('practice' in data && (data.practice || null) !== (ME.practice ? ME.staff.gym_id : null)) return location.reload();
     ME.desk = data; ME.closed = data.open === false;
     trainingBadge();
     if (wasClosed !== ME.closed) {
@@ -558,7 +564,8 @@ function trainingBadge() {
   if (!instant || me.staff?.role !== CACHED.staff?.role) setupShell(me);
 
   if (me.staff) {
-    if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
+    if (ME.practice) practiceStart();
+    else if (ME.section) $('me-role').textContent = `${ROLE_LABELS[ME.role]} · ${SECTION_LABEL[ME.section]}`;
     // Opened by scanning the attendance QR with the phone camera (…/app.html#att-CODE)
     const att = attFromScan(location.hash);
     // Opened by tapping a phone notification while the app was closed (…/app.html#go/task:ID)
