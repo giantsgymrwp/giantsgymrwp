@@ -40,6 +40,25 @@
     <div class="mb-loading"><img src="assets/giants-gym-logo.jpg" alt="Giants Gym" class="mb-logo-big"></div>
   </main>
   <nav id="mb-tabs" class="mb-tabs" hidden aria-label="Member app"></nav>
+  <script>
+    // Never stay on the logo: after 12 seconds say what is wrong and offer to try again.
+    (function () {
+      var bad = '';
+      addEventListener('error', function (e) {
+        var t = e.target; if (bad) return;
+        if (t && t.tagName === 'SCRIPT') bad = 'part of the app could not be downloaded (' + t.src.split('?')[0].split('/').slice(2).join('/') + ')';
+        else if (e.message) bad = e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')';
+      }, true);
+      addEventListener('unhandledrejection', function (e) { bad = bad || String((e.reason && e.reason.message) || e.reason || ''); });
+      setTimeout(function () {
+        var root = document.getElementById('mb-root'); if (!root || !root.querySelector('.mb-loading')) return;
+        var why = !navigator.onLine ? 'this phone is not connected to the internet' : bad || "the gym's server is not answering";
+        root.innerHTML = '<section class="mb-login"><p class="mb-alert">The app could not open. Check your internet, then try again.</p><p class="muted small"></p><button class="btn btn-primary btn-block" type="button">Try again</button></section>';
+        root.querySelector('.small').textContent = 'Reason: ' + why;
+        root.querySelector('button').onclick = function () { location.reload(); };
+      }, 12000);
+    })();
+  </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
