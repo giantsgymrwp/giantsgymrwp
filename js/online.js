@@ -6,13 +6,13 @@ const onlSetupErr = e => /online_(list|packages|state)|schema cache/i.test(e?.me
 const ONL_MONTHS = [1, 3, 6, 12];
 const onlDays = r => r.state?.last_until ? Math.round((new Date(r.state.last_until + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 864e5) : null;
 const onlStatus = r => !r.active ? 'removed' : r.state?.on ? (onlDays(r) <= 7 ? 'ending' : 'active') : r.state?.last_until ? (onlDays(r) >= 0 ? 'active' : 'ended') : 'new';
-const ONL_PILL = { active: ['Active', 'pill-green'], ending: ['Ending soon', 'pill-amber'], ended: ['Ended', 'pill-red'], new: ['Not paid yet', 'pill-yellow'], removed: ['Removed', ''] };
-function onlPill(r) { const k = onlStatus(r), [l, c] = ONL_PILL[k], d = onlDays(r); return `<span class="pill ${c}">${k === 'active' || k === 'ending' ? `${d} day${d === 1 ? '' : 's'} left` : l}</span>`; }
+const ONL_PILL = { active: ['Active', 'pill-green'], ending: ['Ending soon', 'pill-amber'], ended: ['Ended', 'pill-red'], new: ['Not paid yet', 'pill-yellow'], none: ['No package', ''], removed: ['Removed', ''] };
+function onlPill(r) { const k = r.test && onlStatus(r) === 'new' ? 'none' : onlStatus(r), [l, c] = ONL_PILL[k], d = onlDays(r); return `<span class="pill ${c}">${k === 'active' || k === 'ending' ? `${d} day${d === 1 ? '' : 's'} left` : l}</span>`; }
 const onlHasCoach = r => !(r.state?.no || []).includes('coach');
 // what still has to happen before the client can train
 function onlTodo(r) {
   if (!r.active) return [];
-  return [!r.health && 'health form', onlStatus(r) === 'new' && 'payment', !r.login && 'app login', onlHasCoach(r) && !r.trainer_id && 'trainer', !r.plan ? 'workout plan' : r.plan !== 'approved' && { submitted: 'plan approval', changes: 'plan changes', draft: 'plan to be finished' }[r.plan]].filter(Boolean);
+  return [!r.health && 'health form', !r.test && onlStatus(r) === 'new' && 'payment', !r.login && 'app login', onlHasCoach(r) && !r.trainer_id && 'trainer', !r.plan ? 'workout plan' : r.plan !== 'approved' && { submitted: 'plan approval', changes: 'plan changes', draft: 'plan to be finished' }[r.plan]].filter(Boolean);
 }
 async function onlLoad(id) {
   const [l, p] = await Promise.all([sb.rpc('online_list', id ? { p_member: id } : {}), sb.from('online_packages').select('*').order('sort')]);
@@ -71,21 +71,24 @@ async function openOnline(id) {
     if (m.error) throw m.error; r = l[0]; mem = m.data; subs = s.data || []; H = h?.data; if (!r) throw new Error('Client not found');
   } catch (e) { setModal('Online client', `<p class="error">${esc(errText(e))}</p>`); return; }
   const owner = ME.role === 'owner', boss = isBossRole(ME.role), todo = onlTodo(r), st = r.state, pk = Object.fromEntries(ONL.packs.map(p => [p.key, p.name]));
+  const play = mem.is_test && !subs.some(s => Number(s.amount) > 0);   // a pretend client: packages switch freely. Someone who has paid keeps the normal card
   const wa = mem.phone && !/^0399/.test(mem.phone) && waTo(mem.phone, `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'}. `);
   const body = setModal(esc(mem.full_name), `
     <div class="mem-head"><span class="avatar big sec-${mem.section}">${esc(initials(mem.full_name))}</span>
       <div><div class="muted">${esc(mem.member_code || '')} · Online client · ${SECTION_LABEL[mem.section]}</div><div class="mem-status">${onlPill(r)}</div></div></div>
     <div class="mem-ids">
       <div class="mem-id-tile rc ${{ active: 'ok', ending: 'warn', ended: 'bad' }[onlStatus(r)] || ''}"><span class="mem-id-l">Package</span><b class="onl-t">${esc(st.name)}</b>
-        <span class="mem-id-st">${st.on || onlStatus(r) === 'active' ? `Paid until ${fmtDay(st.last_until)}` : st.last_until ? `Ended ${fmtDay(st.last_until)}` : 'Not paid yet'}</span></div>
+        <span class="mem-id-st">${st.on || onlStatus(r) === 'active' ? `${play ? 'Free' : 'Paid'} until ${fmtDay(st.last_until)}` : st.last_until ? `Ended ${fmtDay(st.last_until)}` : play ? 'No package' : 'Not paid yet'}</span></div>
       <div class="mem-id-tile pt"><span class="mem-id-l">Trainer</span><b class="onl-t">${r.trainer ? esc(r.trainer) : onlHasCoach(r) ? 'Not chosen' : 'None'}</b>
         <span class="mem-id-s">${onlHasCoach(r) ? 'Makes the plan and answers messages' : 'This package has no trainer'}</span></div></div>
     ${mem.is_test || boss ? `<div class="test-bar ${mem.is_test ? 'on' : ''}"><span><strong>Test client</strong><br><span class="muted small">${mem.is_test
         ? 'Everything works as usual, but their payments are left out of all totals and they are not counted.' : 'For trying things out: switch on to leave this client’s payments out of all totals.'}</span></span>
         ${boss ? `<label class="switch"><input type="checkbox" id="on-test" aria-label="Test client" ${mem.is_test ? 'checked' : ''}><span class="track"></span></label>` : ''}</div>` : ''}
+    ${play && mem.active && boss ? `<div class="onl-try"><span class="lbl">See the app with</span><div class="onl-tryg" role="group" aria-label="Package to see">${[...ONL.packs.filter(p => p.active).map(p => [p.key, p.name]), ...(owner ? [['', 'No package (locked)']] : [])]
+        .map(([k, l]) => `<button type="button" data-try="${k}" aria-pressed="${st.on ? st.package === k : !k}">${esc(l)}</button>`).join('')}</div><p class="muted small">Free, with no payment or receipt. After switching, close the member app and open it again.</p></div>` : ''}
     ${mem.active && todo.length ? `<div class="approve-bar details-bar"><span><strong>Still needed</strong><br><span class="muted small">${todo.join(', ').replace(/^./, c => c.toUpperCase())}</span></span></div>` : ''}
     ${mem.active ? `<div class="btn-row wrap">
-      ${canWrite() ? `<button class="btn btn-primary" id="on-sell">${st.last_until ? 'Renew / change package' : 'Take payment'}</button>` : ''}
+      ${canWrite() && !play ? `<button class="btn btn-primary" id="on-sell">${st.last_until ? 'Renew / change package' : 'Take payment'}</button>` : ''}
       ${owner ? `<button class="btn btn-ghost" id="on-tr">${r.trainer ? 'Change trainer' : 'Choose trainer'}</button>` : ''}
       ${owner && r.plan !== 'approved' ? `<button class="btn btn-ghost" id="on-plan">${r.plan ? 'Open plans' : 'Make workout plan'}</button>` : ''}
       ${wa ? `<a class="btn btn-ghost wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
@@ -98,9 +101,9 @@ async function openOnline(id) {
       ${mem.notes ? `<div class="full"><dt>Goal / notes</dt><dd>${esc(mem.notes)}</dd></div>` : ''}
       ${H ? `<div class="full"><dt>Health</dt><dd>${[['', H.conditions], ['Injuries: ', H.injuries], ['Medicines: ', H.medications], ['Blood pressure: ', H.blood_pressure]].filter(x => x[1]).map(x => x[0] + esc(x[1])).join('<br>') || '—'}</dd></div>` : ''}
     </dl>
-    <h3 class="sub-h">Packages</h3>
+    ${play ? '' : `<h3 class="sub-h">Packages</h3>
     ${subs.length ? `<ul class="hist">${subs.map(s => `<li><span><strong>${esc(pk[s.package] || s.package)}</strong><br><span class="muted small">${fmtDay(s.start_date)} – ${fmtDay(s.end_date)}</span></span>
-      <span class="hist-right"><span class="num">${Number(s.amount) ? money(s.amount) : 'Free'}</span>${owner ? `<button class="btn btn-ghost sm danger" data-subdel="${s.id}">Remove</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
+      <span class="hist-right"><span class="num">${Number(s.amount) ? money(s.amount) : 'Free'}</span>${owner ? `<button class="btn btn-ghost sm danger" data-subdel="${s.id}">Remove</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}`}
     ${boss ? `<div class="btn-row wrap mem-danger">${mem.active ? '<button class="btn btn-ghost danger" id="on-off">Remove client</button>' : '<button class="btn btn-primary" id="on-back">Restore client</button>'}</div>` : ''}`);
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
   if (typeof memberLiftsBlock === 'function') memberLiftsBlock(mem, body).catch(() => {});
@@ -115,6 +118,14 @@ async function openOnline(id) {
     const { error } = await sb.rpc('online_remove', { p_id: b.dataset.subdel });
     if (error) return toast(errText(error), 'bad'); toast('Package removed', 'good'); openOnline(id);
   }));
+  // test client: change the package at once, free; "No package" takes them all out
+  body.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => { if (b.getAttribute('aria-pressed') === 'true') return; busy(b, 'Switching…', async () => {
+    const k = b.dataset.try; let error = null;
+    if (k) ({ error } = await sb.rpc('online_sell', { p_member: id, p_package: k, p_months: 3, p_amount: 0, p_method: 'other', p_now: true }));
+    else for (const s of subs) { ({ error } = await sb.rpc('online_remove', { p_id: s.id })); if (error) break; }
+    if (error) return toast(errText(error), 'bad');
+    toast(k ? `Now on ${pk[k]}. Reopen the member app to see it.` : 'No package now. Reopen the member app to see it locked.', 'good'); openOnline(id);
+  }); }));
   body.querySelector('#on-test')?.addEventListener('change', async e => {
     const on = e.target.checked; e.target.disabled = true;
     const { error } = await sb.rpc('set_member_test', { p_member: id, p_test: on });
@@ -173,7 +184,7 @@ async function onlineAdd() {
 function onlineTest() {
   const have = ONL.list.filter(r => r.test && r.active);
   const body = openModal({ title: 'Test client', onClose: onlRefresh, body: `<form id="ont2-form" class="form" novalidate>
-    <p class="muted small" style="margin-top:0">A pretend client for seeing the app the way an online client does. It gets a free package for 3 months and a login, and is left out of all totals.</p>
+    <p class="muted small" style="margin-top:0">A pretend client for seeing the app the way an online client does. It gets a login and a free package, which you can switch on its card at any time. No payments, and it is left out of all totals.</p>
     ${have.length ? `<div class="hint small">You already have: ${have.map(r => `<button type="button" class="linkish" data-tc="${r.id}">${esc(r.name)}</button> (${SECTION_LABEL[r.section]}, ${esc(r.state?.name || '')})`).join(', ')}</div>` : ''}
     <div><span class="lbl">Section</span><div class="seg">${['gents', 'ladies'].map((s, i) => `<label><input type="radio" name="section" value="${s}" ${i ? '' : 'checked'}><span>${SECTION_LABEL[s]}</span></label>`).join('')}</div></div>
     <span class="lbl">Package</span>${onlPackPicker((ONL.packs.find(p => p.active && p.key === 'doctor') || ONL.packs.find(p => p.active) || {}).key)}
