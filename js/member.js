@@ -304,34 +304,35 @@ const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (
 function passHTML(D) {
   const M = D.membership, m = D.member, left = Number(M.days_left ?? 0), total = Number(M.total_days || 0);
   const tone = !M.plan ? 'none' : M.status === 'expired' ? 'bad' : M.status === 'expiring_soon' ? 'warn' : 'good';
-  const chip = { expiring_soon: 'Ending soon', expired: 'Ended', no_plan: 'No plan', pending: 'Awaiting approval' }[M.status];
+  const chip = { expiring_soon: 'Ending soon', expired: 'Ended', no_plan: isOnl(D) ? '' : 'No plan', pending: 'Awaiting approval' }[M.status];
   const n = total ? Math.min(total, 31) : 0, per = n ? total / n : 1;
   const usedTicks = total ? Math.round(Math.min(total, Math.max(0, total - Math.max(0, left))) / per) : 0;
   const days = Math.abs(left), label = left < 0 ? `day${days === 1 ? '' : 's'} since it ended` : left === 0 ? 'Last day today' : `day${left === 1 ? '' : 's'} left`;
   const name = String(m.name || '').trim(), word = Math.max(...name.split(/\s+/).map(w => w.length), 0), size = word > 11 || name.length > 22 ? 'xs' : word > 8 || name.length > 16 ? 's' : '';
   const since = m.joined ? new Date(m.joined + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '';
   const qr = window.GymQR ? GymQR.svg(`GIANTSGYM:${m.code || m.phone || ''}`, 'M') : '';
-  const waiting = (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new'), hot = tone !== 'good' && !waiting && M.status !== 'pending';
-  const month = Number(D.visits?.month || 0), wk = MB.weeks || 0;
-  return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}">
+  const waiting = (D.requests || []).some(r => ['renewal', 'online'].includes(r.kind) && r.status === 'new'), hot = tone !== 'good' && !waiting && M.status !== 'pending';
+  const month = isOnl(D) ? 0 : Number(D.visits?.month || 0), wk = isOnl(D) ? 0 : MB.weeks || 0;
+  return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" ${isOnl(D) ? `aria-label="Your package"` : `role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}"`}>
     <div class="pass-card">
       <div class="pass-face pass-front">
         <img class="pass-fig" src="assets/gear-bust.svg" alt="">
-        <div class="pass-chips">${D.plus?.on && !plusBlocked(D) ? '<span class="pass-plus">PLUS+</span>' : '<img src="assets/giants-gym-logo.jpg" alt="">'}${chip ? `<span class="pass-status">${chip}</span>` : ''}</div>
+        <div class="pass-chips">${isOnl(D) ? '<span class="pass-plus">ONLINE</span>' : D.plus?.on && !plusBlocked(D) ? '<span class="pass-plus">PLUS+</span>' : '<img src="assets/giants-gym-logo.jpg" alt="">'}${chip ? `<span class="pass-status">${chip}</span>` : ''}</div>
         <div class="pass-name ${size}">${esc(name)}</div>
-        <p class="pass-sub"><span>${[m.code, M.plan || SECTION_LABEL[m.section]].filter(Boolean).map(esc).join(', ')}</span>${since ? `<span>Member since ${since}</span>` : ''}</p>
-        <div class="pass-big">${M.plan ? `<b data-count="${days}">${days}</b><span>${label}<small>${left < 0 ? 'Ended' : 'Ends'} ${dayFmt(M.end)}</small></span>` : '<span>No plan yet<small>Choose one below or ask at reception</small></span>'}</div>
+        <p class="pass-sub"><span>${[m.code, M.plan || SECTION_LABEL[m.section]].filter(Boolean).map(esc).join(', ')}</span>${since ? `<span>${isOnl(D) ? 'With us' : 'Member'} since ${since}</span>` : ''}</p>
+        <div class="pass-big">${M.plan ? `<b data-count="${days}">${days}</b><span>${label}<small>${left < 0 ? 'Ended' : 'Ends'} ${dayFmt(M.end)}</small></span>` : `<span>${isOnl(D) ? 'Not started<small>Tap Get started to choose a package</small>' : 'No plan yet<small>Choose one below or ask at reception</small>'}</span>`}</div>
         ${n ? `<div class="pass-ticks" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < usedTicks ? 'used' : ''}" style="--i:${i}"></i>`).join('')}</div>` : ''}
       </div>
-      <div class="pass-face pass-back">
+      ${isOnl(D) ? '' : `<div class="pass-face pass-back">
         <div class="pass-qr">${qr}</div>
         <div class="pass-back-txt"><b>${esc(m.code || '')}</b><span>Show this at reception</span><small>Tap to turn back</small></div>
-      </div>
+      </div>`}
     </div>
   </section>
   <div class="pass-acts">
-    <button type="button" id="pass-qr-btn">${ic('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>')}My QR</button>
-    <button type="button" id="mb-renew" class="${hot ? 'hot' : ''}">${ic('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>')}${M.plan ? 'Renew' : 'Get a plan'}</button>
+    ${isOnl(D) ? '' : `<button type="button" id="pass-qr-btn">${ic('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>')}My QR</button>`}
+    <button type="button" id="mb-renew" class="${hot ? 'hot' : ''}">${ic('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>')}${M.plan ? 'Renew' : isOnl(D) ? 'Get started' : 'Get a plan'}</button>
+    ${isOnl(D) ? `<button type="button" data-page="plus">${ic(MORE_IC.plus)}My package</button>` : ''}
     <button type="button" data-page="receipts">${ic(MORE_IC.receipts)}Receipts</button>
     <button type="button" id="pass-invite">${ic('<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>')}Invite</button>
   </div>
@@ -342,7 +343,7 @@ const FIRE = '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3
 const passStreak = (month, wk) => [month ? `${month} visit${month === 1 ? '' : 's'} this month` : '', wk > 1 ? `${wk} weeks in a row` : ''].filter(Boolean).join(', ');
 // weeks in a row with a visit (088); without it the line shows this month's visits only
 async function loadStreak(D) {
-  if (MB.weeks !== undefined) return;
+  if (MB.weeks !== undefined || isOnl(D)) return;
   MB.weeks = 0;
   const { data, error } = await sb.rpc('member_visit_weeks').then(r => r, e => ({ error: e }));
   if (error || !Number(data)) return;
@@ -405,6 +406,7 @@ function todayHTML(D) {
       <span class="mb-today-go">${all ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : got ? 'Continue' : 'Start'}</span>
       ${got && !all ? `<i class="mb-today-bar" style="width:${(got / total * 100).toFixed(0)}%"></i>` : ''}</button>`;
   }
+  if (isOnl(D) && !D.plus.on) return `<section class="mb-card mb-getpt"><div><h2>${D.workout_locked && D.plus.last_until ? 'Your plan is waiting for you' : 'Start with a package'}</h2><p class="muted small">${D.plus.last_until ? 'Renew to open your plan, food diary and videos again.' : 'Choose one, pay online, and your plan is made for you.'}</p></div><button class="btn btn-primary sm" data-plus-get>${D.plus.last_until ? 'Renew' : 'See packages'}</button></section>`;
   if (m.pt) return `<section class="mb-card"><h2>Your workout plan</h2><p class="muted" style="margin:0">${m.trainer ? `<b>${esc(m.trainer)}</b>` : 'Your trainer'} is preparing it. It appears here once our medical supervisor has approved it.</p></section>`;
   if ((D.requests || []).some(r => r.kind === 'pt' && r.status === 'new')) return '<p class="mb-note">✓ Personal training request sent. The trainer will contact you.</p>';
   return `<section class="mb-card mb-getpt"><div><h2>Want a plan made for you?</h2><p class="muted small">A trainer designs it for your goal and our medical supervisor checks it.</p></div><button class="btn btn-ghost sm" id="mb-pt">Ask</button></section>`;
@@ -412,7 +414,7 @@ function todayHTML(D) {
 // Giants Plus and Giants Gear (the gym's shop). Members who have paid for Plus see the two side by side;
 // everyone else sees Plus as a full-width card that sells it, with Gear in a slim row under it.
 function brandsHTML(D) {
-  const p = D.plus, has = p && !plusBlocked(D) && plusKeys(p).length, paid = has && p.on && p.paid_until;
+  const p = D.plus, has = p && !isOnl(D) && !plusBlocked(D) && plusKeys(p).length, paid = has && p.on && p.paid_until;
   const gear = slim => `<button type="button" class="mb-brand gear ${slim ? 'slim' : ''}" data-page="shop" aria-label="Open Giants Gear, the gym shop"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><small>Gym gear and supplements</small></button>`;
   if (paid) return `<div class="mb-brands">
     <button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: active until ${dayFmt(p.paid_until)}">${plusWordmark(D)}<small>Active until ${dayFmt(p.paid_until)}</small></button>${gear()}</div>`;
@@ -438,20 +440,22 @@ function plusPromoHTML(D) {
 function homeHTML(D) {
   const m = D.member;
   const waitingRenew = (D.requests || []).find(r => r.kind === 'renewal' && r.status === 'new');
+  const askedPack = isOnl(D) && plusWaiting(D);
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
   return `
     <div data-install-slot="banner"></div>
-    <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${openNow(D)}</div>
+    <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${isOnl(D) ? '' : openNow(D)}</div>
     ${passHTML(D)}
     ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
-    ${brandsHTML(D)}
+    ${askedPack ? '<p class="mb-note">✓ Package request sent. We will confirm your payment and tell you here.</p>' : ''}
+    ${isOnl(D) ? '' : brandsHTML(D)}
     ${noteAskHTML()}
     ${lastReply ? (lastReply.kind === 'consult'
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
-      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D) }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
+      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
     ${todayHTML(D)}
     ${actionsHTML(D)}
-    ${weekHTML(D)}`;
+    ${isOnl(D) ? brandsHTML(D) : weekHTML(D)}`;
 }
 function wireHome(D) {
   wirePlus(D);
@@ -460,7 +464,7 @@ function wireHome(D) {
   $('mb-note-later')?.addEventListener('click', () => { try { localStorage.setItem('gg-mnote-ask', String(Date.now())); } catch (_) {} $('mb-note-ask')?.remove(); });
   const pass = $('mb-pass');
   if (pass) {
-    const flip = () => { MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
+    const flip = () => { if (isOnl(D)) return; MB.flip = !MB.flip; pass.classList.toggle('flipped', MB.flip); pass.setAttribute('aria-pressed', MB.flip); buzz(8); };
     pass.addEventListener('click', flip); $('pass-qr-btn')?.addEventListener('click', flip);
     pass.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
     // the one entrance moment: count the days up and fill the ticks, first time per visit only
@@ -482,7 +486,7 @@ function wireHome(D) {
     if (k === 'videos') MB.sub = 'videos';
     go({ workout: 'training', videos: 'training', weight: 'progress', receipts: 'receipts', food: 'food' }[k], k === 'weight' ? 'mb-weight' : null);
   }));
-  $('mb-renew')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new') ? toast('Your renewal request is already sent. Reception will confirm it.') : renewSheet(D));
+  $('mb-renew')?.addEventListener('click', () => isOnl(D) ? packSheet(D) : (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new') ? toast('Your renewal request is already sent. Reception will confirm it.') : renewSheet(D));
   $('pass-invite')?.addEventListener('click', () => inviteFriend(D));
   loadStreak(D).catch(() => {});
   $('mb-pt')?.addEventListener('click', () => ptSheet());
@@ -514,10 +518,12 @@ const PLUS_IC = {
   lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
 };
 const plusName = D => D?.plus?.name || 'Giants Plus';
-const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && !D.plus.on);
+const isOnl = D => !!D?.online;                 // an online client (101): no gym membership, a package instead
+const notInPack = (D, k) => (D?.plus?.no || []).includes(k);
+const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && (!D.plus.on || notInPack(D, k)));
 const plusBlocked = D => !!D?.plus?.blocked;   // the administrator blocked it (084): nothing to buy, nothing to show
-const plusWaiting = D => (D.requests || []).some(r => r.kind === 'plus' && r.status === 'new');
-const plusKeys = p => Object.keys(PLUS_ITEMS).filter(k => p?.[k]);
+const plusWaiting = D => (D.requests || []).some(r => (r.kind === 'plus' || r.kind === 'online') && r.status === 'new');
+const plusKeys = p => Object.keys(PLUS_ITEMS).filter(k => p?.[k] && !(p.no || []).includes(k));
 // "Giants Plus" as a wordmark: the first word small, the last word big, with a yellow plus sign
 function plusWordmark(D) {
   const words = esc(plusName(D)).split(' '), big = words.pop(), small = words.join(' ');
@@ -527,6 +533,7 @@ const plusTile = (k, on) => `<${on ? 'button type="button"' : 'div'} class="px-t
     <span class="px-ic">${ic(PLUS_IC[k])}</span><b>${PLUS_ITEMS[k][1]}</b><small>${PLUS_ITEMS[k][2]}</small>
   </${on ? 'button' : 'div'}>`;
 function plusCardHTML(D) {
+  if (isOnl(D)) return packCardHTML(D);
   const p = D.plus; if (!p) return '';
   const items = plusKeys(p); if (!items.length) return '';
   const waiting = plusWaiting(D);
@@ -543,6 +550,7 @@ function plusCardHTML(D) {
   </section>`;
 }
 function lockedHTML(D, k) {
+  if (isOnl(D)) return packLockedHTML(D, k);
   if (plusBlocked(D)) return `<section class="mb-card mb-blocked"><h2>${PLUS_ITEMS[k][1]}</h2><p class="muted" style="margin:0">This isn’t available on your account. Please ask at reception.</p></section>`;
   const p = D.plus || {}, waiting = plusWaiting(D);
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
@@ -557,7 +565,7 @@ function lockedHTML(D, k) {
   </section>`;
 }
 function wirePlus(D) {
-  root().querySelectorAll('[data-plus-get]').forEach(b => b.addEventListener('click', () => plusSheet(D)));
+  root().querySelectorAll('[data-plus-get]').forEach(b => b.addEventListener('click', () => plusSheet(D, b.dataset.plusGet)));
   root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.plusGo;
     if (k === 'consult') return consultSheet(D);
@@ -569,7 +577,8 @@ function wirePlus(D) {
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
-function plusSheet(D) {
+function plusSheet(D, want) {
+  if (isOnl(D)) return packSheet(D, want);
   if (plusBlocked(D)) return toast('This isn’t available on your account. Please ask at reception.');
   const p = D.plus || {}, price = Number(p.price || 0);
   const body = openModal({ title: `Get ${esc(plusName(D))}`, body: `
@@ -602,6 +611,58 @@ function plusSheet(D) {
     });
   });
 }
+/* ---------------- online clients (101): their package ---------------- */
+const packOf = (D, k) => (D.plus.packages || []).find(p => p.key === k);
+const packList = p => p.has.filter(k => PLUS_ITEMS[k]).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('');
+const packBtn = (D, want, words) => plusWaiting(D) ? '<p class="px-wait">✓ Request sent. We will confirm your payment.</p>' : `<button class="btn px-btn" data-plus-get${want ? `="${want}"` : ''}>${words}</button>`;
+function packCardHTML(D) {
+  const p = D.plus, more = (p.packages || []).filter(x => x.key !== p.package);
+  return `<section class="px-card ${p.on ? 'on' : ''}"><div class="px-top"><h2 class="pk-name">${esc(p.name)}</h2><span class="px-chip ${p.on ? 'ok' : 'off'}">${p.on ? `Active · until ${dayFmt(p.last_until)}` : p.last_until ? `Ended ${dayFmt(p.last_until)}` : 'Not started'}</span></div>
+    <div class="px-grid">${plusKeys(p).map(k => plusTile(k, p.on)).join('')}</div>
+    <div class="px-buy">${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}${packBtn(D, p.package, p.last_until ? 'Renew' : 'Get started')}</div></section>
+    ${more.length ? `<h2 class="pk-more">Other packages</h2>${more.map(x => `<section class="mb-card pk-card"><h2>${esc(x.name)}</h2><p class="muted small">${esc(x.about || '')}</p>
+      <div class="px-buy">${Number(x.price) ? `<span class="px-price"><b>${money(x.price)}</b><small>a month</small></span>` : ''}${plusWaiting(D) ? '' : `<button class="btn btn-ghost sm" data-plus-get="${x.key}">Choose this</button>`}</div></section>`).join('')}` : ''}`;
+}
+function packLockedHTML(D, k) {
+  const p = D.plus, not = notInPack(D, k), best = not ? (p.packages || []).find(x => x.has.includes(k)) : packOf(D, p.package);
+  return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked"><span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
+    <h2>${not ? `${PLUS_ITEMS[k][1]}: part of ${esc(best?.name || 'another package')}` : p.last_until ? 'Your package has ended' : 'Start with a package'}</h2>
+    <p class="px-lead">${not ? esc(best?.about || '') : p.last_until ? 'Renew it to open this again. Everything you saved is still here.' : 'Choose a package to open this.'}</p>
+    <div class="px-buy">${Number(best?.price) ? `<span class="px-price"><b>${money(best.price)}</b><small>a month</small></span>` : ''}${packBtn(D, best?.key, not ? 'See this package' : p.last_until ? 'Renew' : 'See packages')}</div></section>`;
+}
+function packSheet(D, want) {
+  if (plusWaiting(D)) return toast('Your request is already sent. We will confirm your payment.');
+  const P = D.plus.packages || [], sel = packOf(D, want) ? want : packOf(D, D.plus.package) ? D.plus.package : P[0]?.key;
+  const body = openModal({ title: D.plus.last_until ? 'Renew or change package' : 'Choose a package', body: `
+    <form id="mb-pkf" class="form px-form" novalidate>
+      <div class="mb-plans">${P.map(p => `<label class="plan-card"><input type="radio" name="pack" value="${p.key}" ${p.key === sel ? 'checked' : ''}>
+        <span><b>${esc(p.name)}</b><span class="muted small">${esc(p.about || '')}</span></span>${Number(p.price) ? `<b class="num">${money(p.price)}</b>` : ''}</label>`).join('')}</div>
+      <span class="lbl">How long?</span>
+      <div class="px-months">${[1, 3, 6, 12].map((m, i) => `<label class="px-month"><input type="radio" name="months" value="${m}" ${i ? '' : 'checked'}><span><b>${m}</b><small>month${m === 1 ? '' : 's'}</small><em data-pm="${m}"></em></span></label>`).join('')}</div>
+      <p class="hint small" id="mb-pk-ask" hidden>We will tell you the price by message before you pay.</p>
+      <div id="mb-pk-pay"><span class="lbl">How will you pay?</span>
+        <div class="seg mb-seg">${[['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank'], ['cash', 'Cash at the gym']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i ? '' : 'checked'}><span>${l}</span></label>`).join('')}</div>
+        <div id="mb-pk-online"><label>Transaction ID <span class="muted small">(optional)</span><input name="txn" maxlength="60"></label>
+          <label>Payment screenshot<input type="file" name="proof" accept="image/*,application/pdf"></label>
+          <p class="muted small">${D.gym?.phone ? `Ask for the gym's account number before you send money: <a href="tel:${esc(D.gym.phone)}">${esc(D.gym.phone)}</a>.` : 'Ask the gym for its account number before you send money.'}</p></div></div>
+      <label>Message <span class="muted small">(optional)</span><textarea name="note" rows="2" maxlength="500" dir="auto"></textarea></label>
+      <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn px-btn" id="mb-pk-go">Send request</button></div>
+    </form>` });
+  const f = body.querySelector('#mb-pkf');
+  const sync = () => { const pr = Number(packOf(D, f.pack.value)?.price || 0); f.querySelectorAll('[data-pm]').forEach(x => { x.textContent = pr ? money(pr * x.dataset.pm) : ''; });
+    $('mb-pk-ask').hidden = !!pr; $('mb-pk-pay').hidden = !pr; $('mb-pk-online').hidden = f.method.value === 'cash'; };
+  f.addEventListener('change', sync); sync();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    await busy($('mb-pk-go'), 'Sending…', async () => {
+      const paid = Number(packOf(D, f.pack.value)?.price) && f.method.value !== 'cash', file = paid ? f.proof.files[0] : null; let proof = null;
+      if (file) { try { proof = await uploadProof(file); } catch (err) { return toast('Couldn\'t upload the screenshot: ' + err.message, 'bad'); } }
+      const { error } = await sb.rpc('online_request', { p_package: f.pack.value, p_months: Number(f.months.value), p_method: f.method.value, p_txn: paid ? f.txn.value || null : null, p_proof: proof, p_note: f.note.value || null });
+      if (error) return toast(errText(error), 'bad');
+      closeModal(); toast('Sent. We will confirm it soon.', 'good'); load();
+    });
+  });
+}
 /* ---------------- Clinic consultation: in Dr Rasheed Wellness Clinic's own look ---------------- */
 const CLINIC = {
   name: 'Dr Rasheed Wellness Clinic', doctor: 'Dr Muhammad Hammad Rasheed',
@@ -625,14 +686,14 @@ function clinicLogoWatch() {
 // 'icon' is the exact app icon for big places; the default is a slightly bolder one for small places
 const clinicMark = (f = 'd') => `<img class="cl-mark" src="assets/clinic-${f}.svg" alt="" width="24" height="24">`;
 function consultSheet(D) {
-  if (plusLocked(D, 'consult')) return plusSheet(D);
+  if (plusLocked(D, 'consult')) return plusSheet(D, isOnl(D) ? (D.plus.packages.find(x => x.has.includes('consult')) || {}).key : undefined);
   if ((D.requests || []).some(r => r.kind === 'consult' && r.status === 'new')) return toast('Your consultation request is already with the clinic. They will contact you soon.');
   const body = openModal({ title: 'Clinic consultation', body: `
     <div class="cl-hero">
       ${clinicLogoAnim()}
       <p class="cl-doc"><b>${CLINIC.doctor}</b></p>
       <p class="cl-creds">${CLINIC.creds.map(c => `<span>${c}</span>`).join('')}</p>
-      <p class="cl-sub">Advice from our clinic, for members of ${esc(D.gym?.name || 'Giants Gym')}. The clinic will call or WhatsApp you to arrange it.</p>
+      <p class="cl-sub">Advice from our clinic, for ${isOnl(D) ? 'clients' : 'members'} of ${esc(D.gym?.name || 'Giants Gym')}. The clinic will call or WhatsApp you to arrange it.</p>
     </div>
     <form id="mb-cf" class="form cl-form" novalidate>
       <span class="lbl" id="cl-about">What is it about?</span>
@@ -660,9 +721,9 @@ function clinicCardHTML(D) {
   const waiting = (D.requests || []).some(r => r.kind === 'consult' && r.status === 'new');
   return `<section class="mb-card cl-card">
     ${clinicLogoAnim('in-view')}
-    <p class="cl-sub">Nutrition, training and pain advice from ${CLINIC.doctor}.${plusLocked(D, 'consult') ? ` Part of ${esc(plusName(D))}.` : ''}</p>
+    <p class="cl-sub">Nutrition, training and pain advice from ${CLINIC.doctor}.${plusLocked(D, 'consult') ? ` Part of ${esc(isOnl(D) ? (D.plus.packages.find(x => x.has.includes('consult')) || {}).name || 'another package' : plusName(D))}.` : ''}</p>
     ${waiting ? '<p class="cl-sent">✓ Request sent. The clinic will contact you.</p>'
-      : plusLocked(D, 'consult') ? `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>` : '<button class="btn cl-btn btn-block" data-consult>Ask for a consultation</button>'}
+      : plusLocked(D, 'consult') ? (isOnl(D) ? packBtn(D, (D.plus.packages.find(x => x.has.includes('consult')) || {}).key, 'See this package').replace('btn px-btn', 'btn btn-primary btn-block') : `<button class="btn btn-primary btn-block" data-plus-get>Get ${esc(plusName(D))}</button>`) : '<button class="btn cl-btn btn-block" data-consult>Ask for a consultation</button>'}
   </section>`;
 }
 
@@ -738,7 +799,7 @@ function ptSheet() {
 }
 
 /* ---------------- messages with the trainer (087, Giants Plus) ---------------- */
-const coachOn = D => !SELF && !!D.plus?.coach && !plusBlocked(D);
+const coachOn = D => !SELF && !!D.plus?.coach && !plusBlocked(D) && !notInPack(D, 'coach');
 const hasAnyPlan = D => D.member.pt || (D.workout || []).length || D.workout_locked || (D.diet || []).length || FD.diet?.has;
 const deskOn = D => !SELF && !!D.plus?.desk && !plusBlocked(D);
 // the chats this member has: their trainer (with a trainer or a plan) and reception (Giants Plus)
@@ -747,7 +808,7 @@ const CHAT_NOTE = { coach_message: 'chat', desk_message: 'desk' };       // whic
 const coachBtnHTML = (D, topic) => coachOn(D) && !plusLocked(D, 'coach') ? `<button class="btn btn-ghost btn-block co-ask" data-coach="${topic}">${ic(PLUS_IC.coach)} Ask my trainer about this plan</button>` : '';
 // on a plan the member can read: what Giants Plus adds (log it, talk to the trainer)
 function planPlusHTML(D, kind) {
-  const p = D.plus; if (!p || p.on || SELF || plusBlocked(D)) return '';
+  const p = D.plus; if (!p || p.on || SELF || plusBlocked(D) || isOnl(D)) return '';
   const log = kind === 'diet' ? p.nutrition || p.diet : p.lifts; if (!log && !p.coach) return '';
   const what = [log && (kind === 'diet' ? 'Tick off each meal and see your calories and protein add up' : 'Log your weights and see your best lifts grow'), p.coach && 'Ask your trainer about this plan by message'].filter(Boolean);
   return `<section class="px-card px-plan" aria-label="${esc(plusName(D))}"><div class="px-top">${plusWordmark(D)}</div><h2 class="px-ph">Get more from this ${kind === 'diet' ? 'diet plan' : 'workout plan'}</h2>
@@ -1366,17 +1427,17 @@ function moreHTML(D) {
   const row = (k, l, sub = '', attr = `data-page="${k}"`, icon = ic(MORE_IC[k]), extra = '') => `<li><button type="button" ${attr}><span class="mm-ic ${k}">${icon}</span><span class="mm-t"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra}<span class="mm-go" aria-hidden="true">›</span></button></li>`;
   const group = (t, rows) => { const r = rows.filter(Boolean); return r.length ? `<section class="mm-group"><h2>${t}</h2><ul class="mm-list">${r.join('')}</ul></section>` : ''; };
   return `<h1 class="mb-h">More</h1>
-    ${group('My membership', [
+    ${group(isOnl(D) ? 'My account' : 'My membership', [
       row('receipts', 'Receipts', P.length ? `Last: ${money(P[0].amount)}, ${dayFmt(P[0].paid_at)}` : 'No payments yet'),
-      row('visits', 'My visits', `${D.visits?.last30 ?? 0} in the last 30 days`),
+      !isOnl(D) && row('visits', 'My visits', `${D.visits?.last30 ?? 0} in the last 30 days`),
       row('details', 'My details and PIN', esc(m.code || '')),
       row('notes', 'Notifications', '', undefined, undefined, `<em class="mm-n" id="mb-new-n" ${n ? '' : 'hidden'}>${n}</em>`)])}
     ${group('Extras', [
-      D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', esc(plusName(D)), D.plus.diet && D.plus.coach ? 'Diet plan, trainer messages and more' : 'Everything it includes'),
+      D.plus && !plusBlocked(D) && plusKeys(D.plus).length && row('plus', isOnl(D) ? 'My package' : esc(plusName(D)), isOnl(D) ? esc(plusName(D)) : D.plus.diet && D.plus.coach ? 'Diet plan, trainer messages and more' : 'Everything it includes'),
       row('shop', 'Giants Gear', 'The gym shop: gear, supplements, drinks', undefined, '<img src="assets/gear-head.svg" alt="" width="30" height="30">'),
       D.plus?.consult && !plusBlocked(D) && row('clinic', 'Ask the clinic', 'Nutrition, training and pain advice', undefined, clinicMark()),
       coachOn(D) && hasAnyPlan(D) && row('chat', 'My trainer', plusLocked(D, 'coach') ? `Message your trainer with ${esc(plusName(D))}` : 'Ask about your workout or diet plan'),
-      deskOn(D) && row('desk', 'Gym Reception', plusLocked(D, 'desk') ? `Message reception with ${esc(plusName(D))}` : 'Ask about fees, timings and lockers'),
+      deskOn(D) && row('desk', 'Gym Reception', plusLocked(D, 'desk') ? `Message reception with ${esc(plusName(D))}` : isOnl(D) ? 'Ask about your package or payment' : 'Ask about fees, timings and lockers'),
       !m.pt && row('pt', 'Personal training', 'Ask for a trainer', 'data-more="pt"')])}
     ${group('Giants Gym', [
       row('gym', 'Timings and contact'),
@@ -1412,15 +1473,15 @@ ${x}</section>`;
     gym: () => card(`      ${slots.length ? `<p class="small">Today: ${slots.map(([a, b]) => `${t12(a)} – ${t12(b)}`).join(' · ')}</p>` : ''}
       <div class="btn-row wrap">${g.phone ? `<a class="btn btn-ghost sm" href="tel:${esc(g.phone)}">Call the gym</a>` : ''}<a class="btn btn-ghost sm" href="gym.html">Timings & directions</a>
         ${g.community ? `<a class="btn btn-ghost sm wa" href="${esc(g.community)}" target="_blank" rel="noopener">WhatsApp community</a>` : ''}</div>`),
-    details: () => card(`      <dl class="mb-facts"><div><dt>Member no.</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
-        <div><dt>Member since</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>
+    details: () => card(`      <dl class="mb-facts"><div><dt>${isOnl(D) ? 'Client no.' : 'Member no.'}</dt><dd>${esc(m.code || '—')}</dd></div><div><dt>Mobile</dt><dd>${esc(m.phone || '—')}</dd></div>
+        <div><dt>${isOnl(D) ? 'With us since' : 'Member since'}</dt><dd>${dayFmt(m.joined)}</dd></div><div><dt>Section</dt><dd>${SECTION_LABEL[m.section] || '—'}</dd></div></dl>
       <p class="muted small">Details wrong? Ask at reception.</p>
       <button type="button" class="btn btn-ghost sm" id="mb-priv">How your information is used</button>
       <div class="btn-row wrap"><button class="btn btn-ghost sm" id="mb-pin">Change PIN</button></div>`),
   }[p] || (() => '');
   const back = MB.from ? (TABS.find(t => t[0] === MB.from) || [])[1] : 'More';
   return `<div class="mb-sub-top"><button type="button" class="mb-back" id="mb-back" aria-label="Back to ${back}">${ic('<path d="m15 18-6-6 6-6"/>')}<span>${back}</span></button></div>
-    <h1 class="mb-h ${p === 'plus' || p === 'shop' ? 'sr-only' : ''}">${p === 'plus' ? esc(plusName(D)) : PAGES[p]}</h1>${body()}`;
+    <h1 class="mb-h ${p === 'plus' || p === 'shop' ? 'sr-only' : ''}">${p === 'plus' ? isOnl(D) ? 'My package' : esc(plusName(D)) : PAGES[p]}</h1>${body()}`;
 }
 function wirePages() { root().querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.page))); }
 function wireMore(D) {
@@ -1540,10 +1601,10 @@ const WELCOME = 'gg-m-welcome';
 const welcomeSeen = () => { try { return localStorage.getItem(WELCOME) === '1'; } catch (_) { return true; } };
 function welcome() {
   if ($('mb-welcome')) return;
-  const D = MB.data, clinic = !!D?.plus?.consult && !plusBlocked(D);
+  const D = MB.data, clinic = !!D?.plus?.consult && !plusBlocked(D) && !notInPack(D, 'consult');
   const slides = [
     [`<div class="wl-pass"><b>24</b><span>days left</span><i>${Array.from({ length: 20 }, (_, i) => `<u class="${i < 5 ? 'used' : ''}"></u>`).join('')}</i></div>`,
-      'See your days left', 'Your membership card is on Home. Tap it to show your QR code at reception.'],
+      'See your days left', isOnl(D) ? 'Your package is on Home. Renew it there before the days run out.' : 'Your membership card is on Home. Tap it to show your QR code at reception.'],
     [`<div class="wl-sets"><span>Bench press</span><div><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b>3</b></div></div>`,
       'Log your workout', 'Open Training and tap each set as you finish it. The rest timer starts by itself.'],
     clinic ? [`<div class="wl-doc">${clinicMark('icon')}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']

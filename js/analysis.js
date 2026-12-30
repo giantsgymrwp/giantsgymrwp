@@ -66,6 +66,7 @@ async function loadAnalysis(per) {
     [pays, subs, status, sales].forEach(list => { for (let i = list.length - 1; i >= 0; i--) if (!keep(list[i])) list.splice(i, 1); });
     for (let i = mems.length - 1; i >= 0; i--) if (isTestId(mems[i].id)) mems.splice(i, 1);
   }
+  for (let i = mems.length - 1; i >= 0; i--) if (isOnlineId(mems[i].id)) mems.splice(i, 1);   // online clients (101) are not gym members
   anaBackDate(pays, subs, mems);
   const a = anaCompute(r, { pays, subs: subs.filter(s => !s.cancelled), mems, plans, status, pay });
   const inRange = (day, f, t) => day >= f && day <= t;

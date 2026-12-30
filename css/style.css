@@ -2704,3 +2704,13 @@ body.pr-on .modal { max-height: calc(100dvh - var(--pr-h, 44px) - 1.5rem); }
 .pr-sum { list-style: none; padding: 0; margin: .5rem 0; }
 .pr-sum .done { color: var(--green); }
 @media (max-width: 600px) { .pr-line { padding: 0 .6rem; gap: .45rem; } .pr-tag { display: none; } .pr-staff details { margin-left: 0; } }
+
+/* ---------- Online clients (101) ---------- */
+.onl-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; } .onl-head p { margin: 0; max-width: 62ch; } .onl-head .btn { flex: none; }
+.onl-todo { color: #ff8a3d; white-space: normal; } .onl-ask { color: var(--brand-text); font-weight: 700; }
+.onl-packs { margin-top: 1.4rem; } .onl-pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .7rem; }
+.onl-pack { display: grid; gap: .25rem; align-content: start; justify-items: start; border: 1px solid var(--border); border-radius: 12px; padding: .8rem .9rem; } .onl-pack.off { opacity: .6; } .onl-pack .btn { margin-top: .35rem; }
+.onl-price { font-weight: 800; } .onl-price small { font-weight: 500; color: var(--muted); }
+.onl-pick { display: grid; gap: .5rem; } .mem-id-tile b.onl-t { font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
+#onl-health[hidden], #ons-now[hidden], #mb-pk-pay[hidden], #mb-pk-online[hidden] { display: none; }
+@media (max-width: 640px) { .onl-head { flex-direction: column; align-items: stretch; } }

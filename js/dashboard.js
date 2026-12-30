@@ -4,6 +4,7 @@ const NAV = [
   { id: 'practice',   label: 'Training tasks', roles: ['front_desk'], ready: true, practice: true },   // only in a training account (099)
   { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true, logo: true },   // opened by the logo
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
+  { id: 'online',     label: 'Online clients', roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'whatsapp',   label: 'WhatsApp',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'payments',   label: 'Payments',      roles: ['owner', 'manager', 'front_desk'], ready: true },
   { id: 'attendance', label: 'Check-in',      roles: ['owner', 'manager', 'front_desk'], ready: true },
@@ -33,6 +34,7 @@ function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDat
 // Menu icons (simple line icons) and groups
 const NAV_ICON = {
   members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  online: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M9.5 11v2M14.5 11v2M9.5 12h5M11 19h2"/>',
   requests: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/>',
   fees: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3"/>',
   payments: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
@@ -59,7 +61,7 @@ const NAV_ICON = {
 const NAV_GROUPS = [
   ['Personal', ['messages', 'myworkout']],
   ['Training', ['practice']],
-  ['Front desk', ['members', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
+  ['Front desk', ['members', 'online', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
@@ -493,11 +495,15 @@ let TEST_IDS = new Set(), TEST_SEC = {};
 const isTestId = id => !!id && TEST_IDS.has(id);
 let SELF_IDS = new Set();
 const isSelfId = id => !!id && SELF_IDS.has(id);
+let ONLINE_IDS = new Set();                                   // online clients (101): not gym members
+const isOnlineId = id => !!id && ONLINE_IDS.has(id);
 async function loadTestIds() {
   const r = await sb.from('members').select('id, section').eq('is_test', true).then(x => x, () => ({ error: true }));
   TEST_IDS = new Set(r.error ? [] : (r.data || []).map(x => x.id));
   const sf = await sb.from('members').select('id').eq('is_self', true).then(x => x, () => ({ error: true }));   // 076: my workout profile
   SELF_IDS = new Set(sf.error ? [] : (sf.data || []).map(x => x.id));
+  const on = await sb.from('members').select('id').eq('is_online', true).then(x => x, () => ({ error: true }));
+  ONLINE_IDS = new Set(on.error ? [] : (on.data || []).map(x => x.id));
   TEST_SEC = {}; (r.error ? [] : r.data || []).forEach(x => { TEST_SEC[x.section] = (TEST_SEC[x.section] || 0) + 1; });
 }
 const testPill = id => isTestId(id) ? '<span class="pill pill-test" title="Test member: left out of all totals">Test</span>' : '';

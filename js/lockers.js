@@ -247,7 +247,7 @@ async function lockAssign({ locker = null, member = null, after = null } = {}) {
       let r = sb.from('members').select('id, full_name, member_code, section, phone').eq('active', true).or(`full_name.ilike.%${q}%,member_code.ilike.%${q}%`).order('full_name').limit(6);
       const s2 = lockDesk() ? ME.section : cur()?.section; if (s2) r = r.eq('section', s2);
       const { data } = await r;
-      mbox.innerHTML = (data || []).map(m => `<button type="button" data-m="${m.id}"><span class="sec-dot sec-${m.section}"></span>${esc(m.full_name)} <span class="muted small">${esc(m.member_code || '')}</span>${LOCK.uses.some(u => u.member_id === m.id) ? ' <span class="pill">has a locker</span>' : ''}</button>`).join('') || '<span class="muted small">No member found</span>';
+      mbox.innerHTML = (data || []).filter(m => !isOnlineId(m.id)).map(m => `<button type="button" data-m="${m.id}"><span class="sec-dot sec-${m.section}"></span>${esc(m.full_name)} <span class="muted small">${esc(m.member_code || '')}</span>${LOCK.uses.some(u => u.member_id === m.id) ? ' <span class="pill">has a locker</span>' : ''}</button>`).join('') || '<span class="muted small">No member found</span>';
       mbox.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { mem = data.find(x => x.id === b.dataset.m); $('lk-who').value = mem.full_name; mbox.innerHTML = ''; pill(); }));
     }, 250));
   }

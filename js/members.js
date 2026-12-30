@@ -190,7 +190,7 @@ async function loadMembers() {
   }
   if (isOwner()) {   // removed members (hidden from the normal lists) so they can be restored or deleted
     const { data: gone } = await sb.from('members').select('id, full_name, member_code, phone, section').eq('section', MEM.section).eq('active', false).order('full_name');
-    MEM.rows.push(...(gone || []).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
+    MEM.rows.push(...(gone || []).filter(g => !isOnlineId(g.id)).map(g => ({ member_id: g.id, full_name: g.full_name, member_code: g.member_code, phone: g.phone, section: g.section, status: 'removed', balance: 0 })));
   }
   mySections().forEach((s, i) => { const n = $(`n-${s}`); if (n) n.textContent = counts[i].count == null ? '' : Math.max(0, counts[i].count - (TEST_SEC[s] || 0)); });
   const ps = $('mf-plan');
@@ -580,6 +580,7 @@ async function openMember(id) {
   const lockAll = lk.error ? [] : (lk.data || []).sort((x, y) => (x.paid_until || '0').localeCompare(y.paid_until || '0')), lockU = lockAll[0];
   const invitedAt = inv?.data?.[0]?.sent_at;
   if (m.error) { setModal('Member', `<p class="error">${esc(errText(m.error))}</p>`); return; }
+  if (m.data.is_online && ME.role !== 'trainer' && typeof openOnline === 'function') return openOnline(id);   // 101
   const mem = m.data, s = st.data || {}, owner = isOwner();
   const age = mem.date_of_birth ? Math.floor((Date.now() - new Date(mem.date_of_birth)) / 3.15576e10) : null;
   // the two numbers the desk asks for most: fingerprint machine ID and the last receipt (red once the plan has ended)
@@ -659,6 +660,7 @@ async function openMember(id) {
       ${communityInviteHref(mem) ? `<a class="btn btn-ghost wa" id="m-invite" href="${esc(communityInviteHref(mem))}" target="_blank" rel="noopener">${invitedAt ? 'Invite again' : 'Community invite'}</a>` : ''}
       ${ME.role === 'owner' ? '<button class="btn btn-ghost" id="m-edit">Edit details</button>' : canFix(mem) ? '<button class="btn btn-ghost" id="m-edit">Fix name / details</button>' : ''}
       ${ME.role === 'owner' && 'pt_active' in mem ? `<button class="btn btn-ghost ${mem.pt_active ? 'pt-on' : ''}" id="m-pt">${mem.pt_active ? '✓ Personal training' : 'Personal training'}</button>` : ''}
+      ${mem.is_online === false && mem.active && !mem.is_test && !mem.is_self && mem.registration_status === 'approved' && ['expired', 'no_plan'].includes(s.status) ? '<button class="btn btn-ghost" id="m-online">Move to online coaching</button>' : ''}
     </div>` : ''}
     ${ME.role === 'trainer' && mem.pt_active ? '<div class="btn-row"><button class="btn btn-primary" id="m-wk">Workout plan</button></div>' : ''}
     ${owner ? `<div class="btn-row wrap mem-danger">
@@ -695,6 +697,7 @@ async function openMember(id) {
   `);
 
   body.querySelector('#m-renew')?.addEventListener('click', () => openRenewal(mem, s));
+  body.querySelector('#m-online')?.addEventListener('click', () => onlineFromMember(mem));
   body.querySelectorAll('[data-dates]').forEach(b => b.addEventListener('click', () => changeDates(mem, (subs.data || []).find(x => x.id === b.dataset.dates))));
   body.querySelectorAll('[data-paysend]').forEach(b => b.addEventListener('click', () => {
     const p = (pays.data || []).find(x => x.id === b.dataset.paysend), sub = (subs.data || []).find(x => x.id === p.subscription_id);
@@ -1527,23 +1530,25 @@ async function openRenewal(mem, s) {
   if (!$('modal')) openModal({ title: 'Renew', body: '', wide: true, onClose: loadMembers });
   let plans = [];
   try { plans = await loadPlans(true); } catch (e) { setModal(null, `<p class="error">${esc(errText(e))}</p>`); return; }
-  const owner = isOwner();
+  const owner = isOwner(), join = !!mem.is_online, adm = join ? admissionFor(mem.section) : 0;   // join: an online client (101) becomes a gym member
   const running = s.end_date && s.days_left >= 0;
   const start = running ? addDaysISO(s.end_date, 1) : todayISO();
   const offered = plansFor(mem.section, plans);
   const current = offered.find(p => p.name === s.plan_name)?.id || offered[0]?.id;
 
-  const body = setModal(`Renew · ${esc(mem.full_name)}`, `
+  const body = setModal(`${join ? 'Move to gym membership' : 'Renew'} · ${esc(mem.full_name)}`, `
     <form id="ren-form" class="form" novalidate>
       <div class="mem-mini"><span class="avatar sec-${mem.section}">${esc(initials(mem.full_name))}</span>
         <span><strong>${esc(mem.full_name)}</strong> <span class="muted">${memCode(mem.member_code, mem.id)}</span><br>
         <span class="small">${s.plan_name ? `Last plan: ${esc(s.plan_name)}, ${running ? 'ends' : 'ended'} ${fmtDay(s.end_date)}` : 'No plan yet'}</span>
         ${owedOf(s) > 0 ? `<br><span class="small due">Still owed from before: ${money(owedOf(s))} (collect it separately)</span>` : ''}</span></div>
+      ${join ? '<p class="hint small">They get a gym member number and a fingerprint ID. Their plans, progress and app login stay. Days left on the online package carry on as Giants Plus.</p>' : ''}
       <div class="plan-box">${planPickerHTML(offered, current)}</div>
       ${plans.length ? `
       <div class="grid2 fee-grid">
         <div>
           <label>Start date<input name="start" type="date" value="${start}"></label>
+          ${join && owner ? `<label>Admission fee<input name="admission" type="number" min="0" step="1" value="${adm}"></label>` : ''}
           ${running ? `<p class="muted small">Starts the day after the current plan ends, so no days are lost.</p>` : ''}
           ${owner ? `<label>Plan fee<input name="price" type="number" min="0" step="1"></label>` : ''}
         </div>
@@ -1567,11 +1572,11 @@ async function openRenewal(mem, s) {
       <p class="error" id="ren-err" role="alert" hidden></p>
       <div class="btn-row end">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary" id="ren-save" ${plans.length ? '' : 'disabled'}>Renew membership</button>
+        <button type="submit" class="btn btn-primary" id="ren-save" ${plans.length ? '' : 'disabled'}>${join ? 'Make them a gym member' : 'Renew membership'}</button>
       </div>
     </form>`);
   const form = body.querySelector('#ren-form');
-  if (plans.length) wireFees(form, { admission: 0 });
+  if (plans.length) wireFees(form, { admission: adm });
   // paper receipt photo: preview, change or remove
   let paperFile = null;
   const prev = body.querySelector('.ren-photo-prev'), pbtn = body.querySelector('.ren-photo-btn span');
@@ -1588,14 +1593,15 @@ async function openRenewal(mem, s) {
     const plan = form.querySelector('[name=plan]:checked')?.value;
     if (!plan) { err.textContent = 'Choose a plan.'; err.hidden = false; return; }
     const pl = (MEM.plans || []).find(p => p.id === plan);
-    const price = Number(form.price?.value || pl?.price || 0), total = price - Math.min(formDiscount(form), price);
+    const price = Number(form.price?.value || pl?.price || 0), total = price - Math.min(formDiscount(form), price) + (join ? Number(form.elements.admission?.value ?? adm) || 0 : 0);
     if (Number(form.amount.value || 0) > total) { err.textContent = 'The amount received is more than the fee.'; err.hidden = false; return; }
     if (paperMust() && form.paper_no && !form.paper_no.value.trim()) {
       err.textContent = 'Enter the gym receipt no. from the paper receipt.'; err.hidden = false;
       form.paper_no.focus(); form.paper_no.classList.add('invalid'); return;
     }
     await busy(body.querySelector('#ren-save'), 'Saving…', async () => {
-      const { data, error } = await rpcFees('renew_member', {
+      const { data, error } = await rpcFees(join ? 'online_join_gym' : 'renew_member', {
+        ...(join && owner && { p_admission: Number(form.elements.admission?.value) || 0 }),
         p_member: mem.id, p_plan: plan, p_start: form.start.value || null,
         p_price: owner && form.price ? Number(form.price.value) : null,
         p_amount: Number(form.amount.value || 0), p_method: form.querySelector('[name=method]:checked')?.value || 'cash',
@@ -1608,7 +1614,8 @@ async function openRenewal(mem, s) {
       if (paperFile) await keepPaperReceipt(mem, paperFile, { paperNo, appNo: data.receipt_no, plan: pl?.name, start: data.start_date || form.start.value, end: data.end_date })
         .catch(e2 => toast(`Renewed, but the receipt photo wasn’t saved: ${errText(e2)}`, 'bad'));
       await maybeComplete(mem.id);
-      showReceipt({ ...data, kind: 'renew', paper_no: paperNo || null, received_by_name: recvName(form) }, 'Membership renewed', mem.phone);
+      if (join) loadTestIds();
+      showReceipt({ ...data, kind: join ? 'register' : 'renew', paper_no: paperNo || null, received_by_name: recvName(form) }, join ? 'Now a gym member' : 'Membership renewed', mem.phone);
     });
   });
 }
