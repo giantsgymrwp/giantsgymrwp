@@ -99,6 +99,8 @@ async function openOnline(id) {
       <span class="hist-right"><span class="num">${Number(s.amount) ? money(s.amount) : 'Free'}</span>${owner ? `<button class="btn btn-ghost sm danger" data-subdel="${s.id}">Remove</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
     ${boss ? `<div class="btn-row wrap mem-danger">${mem.active ? '<button class="btn btn-ghost danger" id="on-off">Remove client</button>' : '<button class="btn btn-primary" id="on-back">Restore client</button>'}</div>` : ''}`);
   if (typeof memberAppBlock === 'function') memberAppBlock(mem, body).catch(() => {});
+  if (typeof memberLiftsBlock === 'function') memberLiftsBlock(mem, body).catch(() => {});
+  if (typeof memberHomeBlock === 'function') memberHomeBlock(mem, body).catch(() => {});
   body.querySelector('#on-sell')?.addEventListener('click', () => onlineSell(mem, st));
   body.querySelector('#on-tr')?.addEventListener('click', () => onlTrainerForm(mem));
   body.querySelector('#on-plan')?.addEventListener('click', () => { if (!r.plan) return templatePicker(mem); closeModal(); WK.tab = 'plans'; WK.status = 'all'; WK.q = mem.full_name.toLowerCase(); WK.editing = null; location.hash = '#workouts'; });

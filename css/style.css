@@ -2714,3 +2714,10 @@ body.pr-on .modal { max-height: calc(100dvh - var(--pr-h, 44px) - 1.5rem); }
 .onl-pick { display: grid; gap: .5rem; } .mem-id-tile b.onl-t { font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
 #onl-health[hidden], #ons-now[hidden], #mb-pk-pay[hidden], #mb-pk-online[hidden] { display: none; }
 @media (max-width: 640px) { .onl-head { flex-direction: column; align-items: stretch; } }
+
+/* ---------- Home programs (102) ---------- */
+.hp-h { margin: 1.3rem 0 .6rem; } .hp-day { border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; margin: 0 0 .8rem; min-width: 0; } .hp-day h3 { margin: 0 0 .4rem; } .hp-day legend { font-weight: 800; padding: 0 .4rem; } .hp-day ol { margin: 0 0 .6rem; padding-left: 1.2rem; } .hp-day li { padding: .3rem 0; } .hp-day > ol > li p { margin: .2rem 0; }
+.hp-day summary { cursor: pointer; } .hp-day summary span { color: var(--muted); margin-left: .5rem; font-size: .88rem; } .hp-cues { margin: .3rem 0; padding-left: 1.1rem; font-size: .9rem; }
+.hp-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px 36px; gap: .3rem .5rem; align-items: end; padding: .5rem 0; border-bottom: 1px solid var(--border); } .hp-row label { margin: 0; } .hp-row input, .hp-row select { min-width: 0; width: 100%; } .hp-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1rem; } .hp-more .check input { width: auto; }
+.hp-day > .btn { margin-top: .6rem; }
+@media (max-width: 560px) { .hp-row { grid-template-columns: 1fr 1fr 36px; } .hp-x { grid-column: 1 / -1; } }

@@ -722,6 +722,7 @@ async function openMember(id) {
   if (typeof memberPlusBlock === 'function') memberPlusBlock(mem, body).catch(() => {});
   if (typeof memberNutriBlock === 'function') memberNutriBlock(mem, body).catch(() => {});
   if (typeof memberLiftsBlock === 'function') memberLiftsBlock(mem, body).catch(() => {});
+  if (typeof memberHomeBlock === 'function') memberHomeBlock(mem, body).catch(() => {});
   memberScansHTML(mem.id).then(html => { if (html && $('modal') && body.isConnected) body.insertAdjacentHTML('beforeend', html); }).catch(() => {});
   body.querySelector('#m-pay')?.addEventListener('click', () => openCollect(mem, s));
   body.querySelector('#m-edit')?.addEventListener('click', () => openEdit(mem));

@@ -69,6 +69,11 @@
       "source": "/gear",
       "destination": "/gym.html#gear",
       "permanent": false
+    },
+    {
+      "source": "/ladies",
+      "destination": "/gym.html#ladies",
+      "permanent": false
     }
   ]
 }

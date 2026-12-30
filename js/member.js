@@ -164,7 +164,7 @@ async function load() {
     root().innerHTML = `<section class="mb-login"><p class="mb-alert">Couldn't load your details: ${esc(errText(error))}</p><button class="btn btn-primary" onclick="load()">Try again</button></section>`;
     return;
   }
-  MB.data = data; MB.weeks = undefined; FD.diet = undefined;   // look again: Giants Plus or the plan may have changed
+  MB.data = data; MB.weeks = undefined; FD.diet = undefined; HW.data = null; HW.tried = false;   // look again: Giants Plus or the plan may have changed
   ME.gym = { name: data.gym?.name };
   const want = (location.hash || '').slice(1);
   if (isPlace(want)) { if (PAGES[want]) { MB.tab = 'more'; MB.page = want; MB.from = 'home'; } else MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
@@ -454,6 +454,7 @@ function homeHTML(D) {
       ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
       : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
     ${todayHTML(D)}
+    ${hwTeaserHTML(D)}
     ${actionsHTML(D)}
     ${isOnl(D) ? brandsHTML(D) : weekHTML(D)}`;
 }
@@ -488,6 +489,7 @@ function wireHome(D) {
   }));
   $('mb-renew')?.addEventListener('click', () => isOnl(D) ? packSheet(D) : (D.requests || []).some(r => r.kind === 'renewal' && r.status === 'new') ? toast('Your renewal request is already sent. Reception will confirm it.') : renewSheet(D));
   $('pass-invite')?.addEventListener('click', () => inviteFriend(D));
+  root().querySelector('[data-hw-open]')?.addEventListener('click', hwOpen);
   loadStreak(D).catch(() => {});
   $('mb-pt')?.addEventListener('click', () => ptSheet());
   root().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
@@ -502,12 +504,14 @@ const PLUS_ITEMS = {
   desk: ['🛎️', 'Reception messages', 'Ask about fees, timings and lockers'],
   nutrition: ['🍽️', 'Food diary', 'Meals, calories & protein'],
   lifts: ['🏋️', 'Workout log', 'Your sets and best lifts'],
+  home: ['🏠', 'Home workouts', 'Programs with a timer, no machines'],
   videos: ['🎬', 'Exercise videos', 'How to do each exercise, English & اردو'],
   consult: ['🩺', 'Clinic consultation', 'Nutrition & training advice'],
 };
 // line icons for the benefits (the emoji above stay for plain-text places)
 const CLINIC_D = '<image href="assets/clinic-d.svg" width="24" height="24"/>';   // the clinic app's own icon
 const PLUS_IC = {
+  home: HW_IC.home,
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   consult: CLINIC_D,
@@ -556,7 +560,7 @@ function lockedHTML(D, k) {
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
     <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
     <h2>Unlock ${PLUS_ITEMS[k][1].toLowerCase()}</h2>
-    <p class="px-lead">${PLUS_ITEMS[k][1]} ${['videos', 'coach', 'desk'].includes(k) ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
+    <p class="px-lead">${PLUS_ITEMS[k][1]} ${['videos', 'coach', 'desk', 'home'].includes(k) ? 'are' : 'is'} part of ${plusWordmark(D)}</p>
     <div class="px-also">${plusKeys(p).filter(x => x !== k).map(x => `<span>${ic(PLUS_IC[x])}${PLUS_ITEMS[x][1]}</span>`).join('')}</div>
     <div class="px-buy">
       ${Number(p.price) ? `<span class="px-price"><b>${money(p.price)}</b><small>a month</small></span>` : ''}
@@ -571,6 +575,7 @@ function wirePlus(D) {
     if (k === 'consult') return consultSheet(D);
     if (k === 'nutrition') { FD.view = 'diary'; return go('food'); }
     if (k === 'diet') { if (FD.diet?.has) FD.view = 'plan'; else toast('You don’t have a diet plan yet. Ask your trainer for one.'); return go('food'); }
+    if (k === 'home') return hwOpen();
     if (k === 'coach') return openPage('chat');
     if (k === 'desk') return openPage('desk');
     MB.sub = k === 'videos' ? 'lib' : k === 'lifts' ? 'log' : 'plan'; go('training');
@@ -1045,10 +1050,12 @@ async function loadVideos() {
 function trainingHTML(D) {
   const hasPlan = (D.workout || []).length || (D.diet || []).length;
   if (!MB.sub || MB.sub === 'videos') MB.sub = MB.sub === 'videos' ? 'lib' : hasPlan ? 'plan' : 'lib';
-  const subs = [['plan', 'My plan'], ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
+  const home = !plusBlocked(D) && (D.plus?.home || SELF);
+  if (MB.sub === 'home' && !home) MB.sub = hasPlan ? 'plan' : 'lib';
+  const subs = [['plan', 'My plan'], ...(home ? [['home', 'Home']] : []), ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
   return `<h1 class="mb-h">Training</h1>
-    <div class="seg mb-sub mb-sub4" role="tablist">${subs.map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
-    ${MB.sub === 'plan' ? planHTML(D) : MB.sub === 'log' ? lfLogHTML(D) : MB.sub === 'bests' ? lfBestsHTML(D) : lfLibHTML(D)}`;
+    <div class="seg mb-sub mb-sub4 ${home ? 'mb-sub5' : ''}" role="tablist">${subs.map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
+    ${MB.sub === 'plan' ? planHTML(D) : MB.sub === 'home' ? hwHTML(D) : MB.sub === 'log' ? lfLogHTML(D) : MB.sub === 'bests' ? lfBestsHTML(D) : lfLibHTML(D)}`;
 }
 function videosHTML() {
   if (plusLocked(MB.data, 'videos')) return lockedHTML(MB.data, 'videos');
@@ -1083,7 +1090,7 @@ function wireTraining(D) {
   wireCoach(root()); root().querySelector('[data-go-diet]')?.addEventListener('click', () => { FD.view = 'plan'; go('food'); });
   wirePlus(D);
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
-  if (MB.sub === 'plan') wirePlan(D); else lfWire(D);
+  if (MB.sub === 'plan') wirePlan(D); else if (MB.sub === 'home') hwWire(D); else lfWire(D);
   root().querySelectorAll('[data-vlang]').forEach(b => b.addEventListener('click', () => { MB.vlang = b.dataset.vlang; try { localStorage.setItem('gg-m-vlang', MB.vlang); } catch (_) {} draw(); }));
   root().querySelectorAll('[data-vcat]').forEach(b => b.addEventListener('click', () => { MB.vcat = b.dataset.vcat; draw(); }));
   root().querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => playVideo(b.dataset.vplay)));

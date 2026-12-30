@@ -2,12 +2,12 @@
 //   members app: counts pages opened (and for how long) and buttons tapped, on the phone, and sends the totals once a minute
 //   staff app:   Analysis -> Members app, administrator only
 // Only counts leave the phone: never what somebody writes, searches or logs.
-const USE_VIEW = { home: 'Home', plan: 'My workout plan', lib: 'Exercises and videos', log: 'Workout log', bests: 'Best lifts', diet: 'My diet plan', diary: 'Food diary', progress: 'Progress', more: 'More menu',
+const USE_VIEW = { home: 'Home', plan: 'My workout plan', lib: 'Exercises and videos', hw: 'Home workouts', log: 'Workout log', bests: 'Best lifts', diet: 'My diet plan', diary: 'Food diary', progress: 'Progress', more: 'More menu',
   'p.receipts': 'Receipts', 'p.notes': 'Notifications', 'p.visits': 'My visits', 'p.plus': 'Giants Plus', 'p.shop': 'Giants Gear', 'p.clinic': 'Ask the clinic', 'p.chat': 'Chat with trainer', 'p.desk': 'Chat with reception', 'p.inbox': 'Messages', 'p.feedback': 'Feedback', 'p.gym': 'Timings and contact', 'p.details': 'My details' };
 // [key, name in the report, what to tap]: the first that fits counts
 const USE_TAP = [
   ['video', 'Play an exercise video', '[data-vplay]'], ['set', 'Tick a set in the workout plan', '[data-set]'], ['lset', 'Tick a set in the workout log', '[data-lftick]'],
-  ['ladd', 'Add an exercise to the log', '#lf-add1, #lf-addx'], ['lplan', 'Copy the plan into the log', '#lf-plan, #lf-plan2'], ['lhist', 'Look at one exercise’s history', '[data-lfhist]'], ['lex', 'Open an exercise', '[data-lfx]'],
+  ['hwstart', 'Start a home workout', '#hw-start'], ['hwopen', 'Home shortcut: Train at home', '[data-hw-open]'], ['ladd', 'Add an exercise to the log', '#lf-add1, #lf-addx'], ['lplan', 'Copy the plan into the log', '#lf-plan, #lf-plan2'], ['lhist', 'Look at one exercise’s history', '[data-lfhist]'], ['lex', 'Open an exercise', '[data-lfx]'],
   ['eat', '“I ate this” in the diet plan', '[data-my-eat]'], ['dlang', 'Change the diet plan’s language', '[data-my-lang]'], ['food', 'Add food to the diary', '[data-fd-add]'], ['water', 'Add a glass of water', '[data-fd-water]'],
   ['nutr', 'See nutrients', '#fd-nutr'], ['fweek', 'See the food week', '#fd-week'], ['goals', 'Set food goals', '#fd-goals, #fd-goals1'],
   ['qr', 'Show the membership QR', '#pass-qr-btn'], ['renew', 'Renew', '#mb-renew'], ['invite', 'Invite a friend', '#pass-invite'],
@@ -28,7 +28,7 @@ if (typeof MB !== 'undefined' && !SELF) {
   const read = () => { try { return JSON.parse(localStorage.getItem(box())) || {}; } catch (_) { return {}; } };
   const write = q => { try { Object.keys(q).length ? localStorage.setItem(box(), JSON.stringify(q)) : localStorage.removeItem(box()); } catch (_) {} };
   const add = (k, n, s) => { if (dead || !MB.data?.member?.id) return; const q = read(), d = q[day()] ||= {}, x = d[k] ||= [0, 0]; x[0] += n; x[1] += s; write(q); };
-  const place = () => MB.page ? 'p.' + MB.page : MB.tab === 'training' ? ({ videos: 'lib' }[MB.sub] || MB.sub || 'lib') : MB.tab === 'food' ? (FD.view === 'plan' && fdHasPlan() ? 'diet' : 'diary') : MB.tab;
+  const place = () => MB.page ? 'p.' + MB.page : MB.tab === 'training' ? ({ videos: 'lib', home: 'hw' }[MB.sub] || MB.sub || 'lib') : MB.tab === 'food' ? (FD.view === 'plan' && fdHasPlan() ? 'diet' : 'diary') : MB.tab;
   // a page counts once somebody stays on it for a second, so passing through doesn't
   const look = () => { if (!MB.data) { at = null; return; } const k = place(); if (k === at) { clearTimeout(wait); wait = null; return; } clearTimeout(wait); wait = setTimeout(() => { wait = null; if (MB.data && !document.hidden && place() === k && at !== k) { at = k; add('v:' + k, 1, 0); } }, 1000); };
   // coming back after half an hour is a new visit

@@ -33,7 +33,7 @@ async function drawPlusPanel(box) {
     <h3 class="sub-h">What's in the package</h3>
     <div class="plus-benefits">${PLUS_BENEFITS.map(([k, l, d]) => `<label class="check plus-b"><input type="checkbox" name="b_${k}" ${c[k] !== false ? 'checked' : ''}>
       <span><b>${l}</b><br><span class="muted small">${d}</span></span></label>`).join('')}</div>
-    <p class="muted small">Anything you untick stays free for everyone.</p>
+    <p class="muted small">Anything you untick stays free for everyone. <b>Home workouts</b> are always part of the package; the two 15-minute programs are free to try.</p>
     <div class="grid2">
       <label>Package name<input name="name" maxlength="40" value="${esc(c.name || 'Giants Plus')}"></label>
       <label>Price per month (Rs)<input name="price" type="number" inputmode="numeric" min="0" step="50" value="${Number(c.price || 0) || ''}" placeholder="e.g. 1000"></label>

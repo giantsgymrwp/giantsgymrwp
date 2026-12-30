@@ -92,6 +92,7 @@ async function openTrainee(id) {
         ${m.requested ? '<button class="btn btn-ghost danger" id="tr-withdraw">Withdraw request</button>' : ''}
       </div>
     </div>` });
+  if (typeof memberHomeBlock === 'function') memberHomeBlock({ id: m.member_id, full_name: m.full_name, active: true }, body.querySelector('.tr-detail')).catch(() => {});
   body.querySelector('#tr-plan')?.addEventListener('click', () => { closeModal(); openPlan(m.plan.id); });
   body.querySelector('#tr-withdraw')?.addEventListener('click', async e => {
     if (!confirmInline(e.currentTarget, 'Withdraw?')) return;

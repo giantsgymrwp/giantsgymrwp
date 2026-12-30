@@ -47,6 +47,20 @@ const WK_TEMPLATES = [
     ['Lower: legs', [['Goblet squat', 3, '10-12', 90], ['Leg press', 3, '10-12', 90], ['Lying leg curl', 3, '10-12', 75], ['Step-up', 3, '10 each', 75], ['Standing calf raise', 3, '15', 60], ['Glute bridge', 3, '15', 60]]],
     ['Upper & core', [['Assisted pull-up', 3, '8-10', 90], ['Machine shoulder press', 3, '10-12', 90], ['Chest-supported dumbbell row', 3, '10-12', 90], ['Face pull', 3, '15', 60], ['Side plank', 3, '30 s each', 45], ['Farmer carry', 3, '30 m', 60]]],
   ] },
+  { id: 'h0', home: true, name: 'Home: no equipment', split: 'Full body at home', goal: 'General fitness', perWeek: 3, note: 'Done at home. Swap an exercise if there is no space or it hurts.', days: [
+    ['Home A', [['Bodyweight squat', 3, '12', 45], ['Knee push-up', 3, '8-12', 45], ['Glute bridge', 3, '15', 45], ['Backpack row', 3, '12', 45], ['Dead bug', 3, '8 each side', 40]]],
+    ['Home B', [['Reverse lunge', 3, '8 each', 45], ['Table push-up', 3, '8-12', 45], ['Hip hinge', 3, '15', 40], ['Face-down Y raise', 3, '10', 40], ['Side plank', 3, '20 s each', 40]]],
+    ['Home C', [['Split squat', 3, '8 each', 45], ['Backpack row', 3, '12', 45], ['Single-leg glute bridge', 3, '8 each', 45], ['Standing cross crunch', 3, '10 each', 30], ['Plank', 3, '30 s', 40]]],
+  ] },
+  { id: 'h1', home: true, name: 'Home: dumbbells', split: 'Full body at home', goal: 'Muscle gain', perWeek: 3, note: 'Needs one pair of dumbbells.', days: [
+    ['Dumbbells A', [['Goblet squat', 3, '10-12', 75], ['Dumbbell floor press', 3, '10-12', 75], ['One-arm dumbbell row', 3, '10 each', 60], ['Lateral raise', 3, '12', 45], ['Plank', 3, '30 s', 45]]],
+    ['Dumbbells B', [['Dumbbell Romanian deadlift', 3, '10-12', 75], ['Standing dumbbell press', 3, '10', 75], ['Reverse lunge', 3, '8 each', 60], ['Dumbbell curl', 3, '12', 45], ['Dead bug', 3, '8 each side', 45]]],
+  ] },
+  { id: 'h2', home: true, name: 'Home: lower body and core', split: 'Lower body / Core at home', goal: 'General fitness', perWeek: 3, note: 'No jumping and no equipment.', days: [
+    ['Glutes', [['Glute bridge', 3, '15', 40], ['Donkey kick', 3, '12 each', 30], ['Fire hydrant', 3, '12 each', 30], ['Split squat', 3, '8 each', 45], ['Dead bug', 3, '8 each side', 40]]],
+    ['Legs', [['Bodyweight squat', 3, '12', 45], ['Reverse lunge', 3, '8 each', 45], ['Wall sit', 3, '30 s', 45], ['Bodyweight calf raise', 3, '15', 30], ['Heel taps', 3, '12 each', 40]]],
+    ['Hips and core', [['Single-leg glute bridge', 3, '8 each', 45], ['Side-lying leg raise', 3, '12 each', 30], ['Hip hinge', 3, '15', 40], ['Side plank', 3, '20 s each', 40], ['Plank', 3, '25 s', 40]]],
+  ] },
   { id: 'fat', name: 'Fat loss / conditioning', split: 'Full-body circuits + cardio', goal: 'Fat loss', perWeek: 3, note: 'Move between exercises with little rest; finish with the cardio.', days: [
     ['Circuit A', [['Goblet squat', 3, '12-15', 30], ['Push-up', 3, '8-12', 30], ['Seated cable row', 3, '12-15', 30], ['Kettlebell swing', 3, '15', 30], ['Plank', 3, '30 s', 60], ['Treadmill walk (incline)', 1, '20 min', 0]]],
     ['Circuit B', [['Leg press', 3, '12-15', 30], ['Lat pulldown', 3, '12-15', 30], ['Dumbbell shoulder press', 3, '12', 30], ['Step-up', 3, '10 each', 30], ['Dead bug', 3, '10 each side', 60], ['Exercise bike', 1, '20 min', 0]]],
@@ -73,7 +87,7 @@ VIEWS.workouts = {
     wkBadge(owner ? toReview.length + (WK.reqs?.length || 0) : plans.filter(p => p.status === 'changes' && p.created_by === ME.user.id).length);
     const nRev = toReview.length + (owner ? WK.reqs?.length || 0 : 0);
     const tabs = [...(owner ? [['review', `To approve${nRev ? ` <b class="tab-n">${nRev}</b>` : ''}`]] : []),
-      ['plans', owner ? 'All plans' : 'Plans'], ['members', 'PT members'], ['exercises', 'Exercises']];
+      ['plans', owner ? 'All plans' : 'Plans'], ['home', 'Home programs'], ['members', 'PT members'], ['exercises', 'Exercises']];
     el.innerHTML = `
       <div class="wk-top">
         <div class="seg seg-scroll wk-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-wt="${k}" aria-selected="${WK.tab === k}">${l}</button>`).join('')}</div>
@@ -87,8 +101,10 @@ VIEWS.workouts = {
       body.innerHTML = '<div id="pt-req"></div><div id="wk-rev"></div>';
       drawPlanList($('wk-rev'), toReview, WK.reqs?.length ? 'No plans waiting.' : 'Nothing waiting for you. Plans trainers send appear here.');
       drawPtRequests($('pt-req'));
+      homeToReview(body);
     }
     else if (WK.tab === 'plans') drawPlansTab(body, plans);
+    else if (WK.tab === 'home') await drawHomePrograms(body);
     else if (WK.tab === 'members') await drawPtMembers(body);
     else await drawExercises(body);
   },
@@ -260,6 +276,8 @@ function newPlanPicker() {
 }
 async function templatePicker(m) {
   if (!m.pt_active && ME.role !== 'owner') return toast('Personal training isn’t switched on for this member. Ask the medical supervisor.', 'bad');
+  const ex = await loadExercises().catch(() => []), hasHome = ex.some(x => x.name === 'Bodyweight squat');   // 102
+  const TPL = WK_TEMPLATES.filter(t => !t.home || hasHome).sort((a, b) => m.is_online ? !!b.home - !!a.home : 0);
   const body = openModal({ wide: true, title: `New plan · ${esc(m.full_name)}`, body: `
     <form id="tp-form" class="form" novalidate>
       ${!m.pt_active ? '<p class="hint small">Personal training is off for this member. Making a plan switches it on.</p>' : ''}
@@ -269,7 +287,7 @@ async function templatePicker(m) {
       </div>
       <span class="lbl">Start from</span>
       <div class="tp-grid">
-        ${WK_TEMPLATES.map((t, i) => `<label class="tp-card"><input type="radio" name="tpl" value="${t.id}" ${i === 0 ? 'checked' : ''}>
+        ${TPL.map((t, i) => `<label class="tp-card"><input type="radio" name="tpl" value="${t.id}" ${i === 0 ? 'checked' : ''}>
           <span><strong>${t.name}</strong><span class="muted small">${t.perWeek} days a week · ${t.days.length} workout${t.days.length > 1 ? 's' : ''}</span><span class="muted small">${t.days.map(d => d[0]).join(' · ')}</span></span></label>`).join('')}
         <label class="tp-card"><input type="radio" name="tpl" value="blank"><span><strong>Blank plan</strong><span class="muted small">Build it yourself</span></span></label>
       </div>

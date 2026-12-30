@@ -242,6 +242,9 @@ footer a{color:var(--soft)}
 .pics li{flex:none;width:80%;scroll-snap-align:start}.pics .n1 li{width:100%}.pics button{position:relative;display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer}.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .pics button span{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 11px;border-radius:9px;background:rgba(0,0,0,.78);color:#fff;font:700 .86rem Montserrat,sans-serif}
 .why ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}.why li{border-inline-start:4px solid var(--y);padding-inline-start:14px}.why b{display:block;font-size:1.06rem;font-weight:800}.why li span{color:#cfcfd6}
+.lh{background:var(--y);border-color:var(--y);color:#111;scroll-margin-top:80px}.card.lh h2{color:#111;font-family:var(--dsp);font-weight:900;font-size:2.7rem;line-height:.95;text-transform:uppercase;margin-bottom:10px}[dir="rtl"] .card.lh h2{font-size:2rem;line-height:1.9}.lh p{color:#111;font-weight:600}.lh .lh-c{margin-top:8px;font-weight:800}.lh .lh-p{margin-top:12px;font-size:.88rem}.lh .cta{margin-top:16px;background:#111;color:var(--y);font-size:1rem}
+.lh ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}.lh li{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;background:#111;color:#cfcfd6;border-radius:16px;padding:14px 16px;font-size:.88rem}.lh li b{flex:1 0 100%;color:#fff;font-size:1.06rem}.lh li em{margin-inline-start:auto;font-style:normal;font-weight:800;color:var(--y)}
+@media(min-width:900px){.lh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:48px;align-items:center;padding:36px 32px}.card.lh h2{font-size:3.6rem}.lh ul{margin:0}}
 .plusw{background:#000;border-color:#3a3410}.card h2.x-w{display:flex;align-items:baseline;gap:.18em;font-weight:900;font-size:3.4rem;text-transform:uppercase;color:var(--y);line-height:.9;margin-bottom:12px;font-family:var(--dsp)!important}.x-w small{font-size:.48em;color:#fff}.card h2.x-w i{font-style:normal;font-size:.7em;transform:translateY(-.42em);width:auto;height:auto;background:none;border-radius:0}[dir="rtl"] .card h2.x-w{font-size:3.4rem;font-weight:900;line-height:.9;justify-content:flex-end;margin-bottom:16px}
 .plusw p{color:#cfcfd6}.plusw p.x-free{margin-top:14px;padding:10px 14px;border-radius:12px;background:var(--y);color:#111;font-weight:800}.plusw p.x-pr{margin-top:12px}.x-pr b{font-size:1.5rem;color:#fff}.plusw p.x-who{margin-top:8px;font-weight:700}
 .plusw .cta{margin-top:18px;background:#fff;color:#111;font-size:1rem}.x-app{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:4px;font-weight:700;font-size:.92rem;color:#cfcfd6}
@@ -350,6 +353,8 @@ const T = {
     book:"Book a free visit", bookSub:"Come and look around. Nothing to pay.", vWho:"Who is visiting?", vWhen:"When will you come?", vToday:"Today", vTom:"Tomorrow", vWeek:"Later this week", vGo:"Send on WhatsApp", vNote:"WhatsApp opens with your message ready. Tap send there.", close:"Close",
     why:"Why train here", w1:"A doctor approves your plan", w1t:"Personal training and diet plans are checked by our medical supervisor, including for old injuries, sugar and blood pressure.", w2:"Separate timings for ladies", w2t:"Gents and ladies train at their own times, never together.", w3:"The gym in your phone", w3t:"Members see their days left, visits and receipts in the Giants Gym app, in seconds.",
     px:"Extra help in your phone: your trainer’s plan, your food and your progress in the Giants Gym app.", pxFree:"Launch offer: free now for", pxTill:"until", pxFor:"For", pxAsk:"Ask about it on WhatsApp", pxOpen:"Already a member? Open the app",
+    lh:"Ladies, train at home", lhT:"Programs for ladies in the Giants Gym app. No machines and no jumping, and the app times every exercise for you.", lhC:"Every program is checked by our medical supervisor before you see it.", lhD:"days a week", lhW:"weeks", lhFree:"Free for members", lhNone:"No equipment", lhDb:"Dumbbells or water bottles", lhBd:"Resistance band", lhAsk:"Ask on WhatsApp", lhPlus:"Part of Giants Plus for members, and of online coaching if you don’t come to the gym.",
+    x_home:"Home workouts", x_homeT:"Programs with a timer, no machines",
     x_workout:"Workout plan", x_workoutT:"Your trainer’s plan, day by day", x_diet:"Diet plan", x_dietT:"Your meals, ticked off as you eat", x_coach:"Message your trainer", x_coachT:"Ask about your plan and get the answer in the app", x_nutrition:"Food diary", x_nutritionT:"Pakistani foods with calories and protein", x_lifts:"Workout log", x_liftsT:"Your sets and your best lifts", x_videos:"Exercise videos", x_videosT:"How to do each exercise, in English and Urdu", x_consult:"Ask the clinic", x_consultT:"Nutrition and training advice from the doctor", x_desk:"Message reception", x_deskT:"Fees, timings and lockers, without calling",
     pics:"Inside the gym", vidStop:"Pause video", vidPlay:"Play video", pc_gym:"Training floor", pc_machines:"Machines", pc_weights:"Free weights", pc_cardio:"Cardio", pc_ladies:"Ladies’ section", pc_trainer:"Our trainers", pc_outside:"Entrance", findUs:"Find us", openMap:"Open in Google Maps", summer:"Summer timings", winter:"Winter timings"},
   ur: {call:"کال کریں", dir:"راستہ", share:"یہ صفحہ شیئر کریں", copied:"لنک کاپی ہو گیا", copy:"پتہ کاپی کریں", loading:"لوڈ ہو رہا ہے…",
@@ -379,6 +384,9 @@ const T = {
     book:"مفت وزٹ بُک کریں", bookSub:"آ کر جم دیکھیں۔ کوئی فیس نہیں۔", vWho:"کون آ رہا ہے؟", vWhen:"کب آئیں گے؟", vToday:"آج", vTom:"کل", vWeek:"اسی ہفتے", vGo:"واٹس ایپ پر بھیجیں", vNote:"واٹس ایپ آپ کے تیار پیغام کے ساتھ کھلے گا۔ وہاں سینڈ دبائیں۔", close:"بند کریں",
     why:"یہاں ٹریننگ کیوں؟", w1:"ڈاکٹر آپ کا پلان منظور کرتے ہیں", w1t:"پرسنل ٹریننگ اور ڈائٹ پلان ہمارے میڈیکل سپروائزر دیکھتے ہیں، پرانی چوٹ، شوگر اور بلڈ پریشر کو سامنے رکھ کر۔", w2:"خواتین کے الگ اوقات", w2t:"مرد اور خواتین اپنے اپنے وقت پر ٹریننگ کرتے ہیں، کبھی اکٹھے نہیں۔", w3:"جم آپ کے فون میں", w3t:"ممبرز جائنٹس جم ایپ میں باقی دن، حاضری اور رسیدیں فوراً دیکھ سکتے ہیں۔",
     px:"آپ کے فون میں مزید مدد: ٹرینر کا پلان، آپ کی خوراک اور آپ کی پیش رفت، سب جائنٹس جم ایپ میں۔", pxFree:"افتتاحی آفر، ابھی مفت:", pxTill:"آخری تاریخ", pxFor:"برائے", pxAsk:"واٹس ایپ پر پوچھیں", pxOpen:"پہلے سے ممبر ہیں؟ ایپ کھولیں",
+    lh:"خواتین گھر پر ورزش کریں", lhT:"جائنٹس جم ایپ میں خواتین کے لیے پروگرام۔ نہ مشین، نہ اچھل کود، اور ایپ ہر ورزش کا وقت خود بتاتی ہے۔", lhC:"ہر پروگرام پہلے ہمارے میڈیکل سپروائزر چیک کرتے ہیں۔", lhD:"دن ہفتے میں", lhW:"ہفتے", lhFree:"ممبرز کے لیے مفت", lhNone:"بغیر سامان کے", lhDb:"ڈمبل یا پانی کی بوتلیں", lhBd:"ریزسٹنس بینڈ", lhAsk:"واٹس ایپ پر پوچھیں", lhPlus:"ممبرز کے لیے جائنٹس پلس میں شامل، اور جو جم نہیں آ سکتیں ان کے لیے آن لائن کوچنگ میں۔",
+    lhn_l_start:"مضبوط آغاز", lhn_l_lower:"لوئر باڈی اور کور", lhn_l_fat:"چربی کم کریں، بغیر اچھلے", lhn_l_upper:"بازو، کندھے اور سیدھی کمر", lhn_l_quick:"15 منٹ کی ورزش",
+    x_home:"گھر پر ورزش", x_homeT:"ٹائمر کے ساتھ پروگرام، بغیر مشینوں کے",
     x_workout:"ورک آؤٹ پلان", x_workoutT:"ٹرینر کا پلان، ہر دن کے حساب سے", x_diet:"ڈائٹ پلان", x_dietT:"آپ کے کھانے، کھاتے جائیں اور نشان لگائیں", x_coach:"ٹرینر سے پیغام", x_coachT:"پلان کے بارے میں پوچھیں، جواب ایپ میں", x_nutrition:"فوڈ ڈائری", x_nutritionT:"پاکستانی کھانے، کیلوریز اور پروٹین کے ساتھ", x_lifts:"ورک آؤٹ لاگ", x_liftsT:"آپ کے سیٹ اور بہترین وزن", x_videos:"ایکسرسائز ویڈیوز", x_videosT:"ہر ورزش کا طریقہ، انگریزی اور اردو میں", x_consult:"کلینک سے پوچھیں", x_consultT:"خوراک اور ٹریننگ پر ڈاکٹر کا مشورہ", x_desk:"ریسیپشن سے پیغام", x_deskT:"فیس، اوقات اور لاکر، بغیر کال کیے",
     pics:"جم کے اندر", vidStop:"ویڈیو روکیں", vidPlay:"ویڈیو چلائیں", pc_gym:"ٹریننگ فلور", pc_machines:"مشینیں", pc_weights:"فری ویٹس", pc_cardio:"کارڈیو", pc_ladies:"زنانہ سیکشن", pc_trainer:"ہمارے ٹرینرز", pc_outside:"داخلی دروازہ", findUs:"ہمارا پتہ", openMap:"گوگل میپس میں کھولیں", summer:"گرمیوں کے اوقات", winter:"سردیوں کے اوقات"}
 };
@@ -448,6 +456,7 @@ function draw() {
     + picsCard(I.photos)
     + `<section class="card why"><h2>${esc(t("why"))}</h2><ul>${[doc && "w1", slotsOf("gents").length && slotsOf("ladies").length && !overlap() && "w2", "w3"].filter(Boolean).map(k => `<li><b>${esc(t(k))}</b><span>${esc(t(k + "t"))}</span></li>`).join("")}</ul></section>`
     + card("about", I.about ? `<p dir="auto">${esc(I.about)}</p>${soc ? `<div class="soc">${soc}</div>` : ""}` : soc && !G.address ? `<div class="soc">${soc}</div>` : "")
+    + ladiesHome()
     + plusCard()
     + card("services", `<ul class="svc">${services.map(s => `<li dir="auto">${esc(s)}</li>`).join("")}</ul>`, "offer")
     + card("prices", priceBody)
@@ -460,6 +469,7 @@ function draw() {
 /* ---------- Giants Plus: what is in it, live from Settings (097). Before that file is run: the usual features, without price or offer. ---------- */
 let PX = null;
 const PX_IC = {
+  home: '<path d="M3 11 12 3.5 21 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M8.5 15.5h7M8.5 13.5v4M15.5 13.5v4"/>',
   videos: '<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="m10 9.2 5 2.8-5 2.8z"/>',
   workout: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   diet: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18"/><path d="M17 21v-8c-2 0-3-1.5-3-4.5S15.5 3 17 3z"/>',
@@ -471,7 +481,7 @@ const PX_IC = {
 };
 async function loadPlus() { if (!SB) return; try { const {data, error} = await SB.rpc("public_plus"); if (error || !data) return; PX = data; keep(); draw(); } catch (e) {} }
 function plusCard() {
-  const I = G.info || {}, x = PX || {name: "Giants Plus", items: ["workout", "diet", "coach", "nutrition", "lifts", "videos", "consult", "desk"]}, L = (x.items || []).filter(k => PX_IC[k] && (k !== "consult" || I.show_clinic !== false)); if (I.show_plus === false || x.off || !L.length) return "";
+  const I = G.info || {}, x = PX || {name: "Giants Plus", items: ["workout", "diet", "coach", "nutrition", "lifts", "videos", "consult", "desk"]}, L = [...(x.items || []), ...(HX?.any ? ["home"] : [])].filter(k => PX_IC[k] && (k !== "consult" || I.show_clinic !== false)); if (I.show_plus === false || x.off || !L.length) return "";
   const w = String(x.name).split(" "), big = w.pop(), wa = waNum(I.whatsapp || G.phone), day = d => new Date(d + "T12:00").toLocaleDateString(lang === "ur" ? "ur-PK" : "en-GB", {day: "numeric", month: "long"});
   const who = Array.isArray(x.for) ? x.for : ["gents", "ladies"], F = x.free || {}, free = who.filter(k => k in F), same = free.length === 2 && F.gents === F.ladies;
   const offer = !free.length ? "" : same ? `${t("both")}${F.gents ? `, ${t("pxTill")} ${day(F.gents)}` : ""}` : free.map(k => `${t(k)}${F[k] ? ` (${t("pxTill")} ${day(F[k])})` : ""}`).join(", ");
@@ -479,6 +489,16 @@ function plusCard() {
       ${offer ? `<p class="x-free">${esc(t("pxFree"))} ${esc(offer)}</p>` : ""}${x.price ? `<p class="x-pr"><b><bdi dir="ltr">${money(x.price)}</bdi></b> / ${esc(t("month"))}</p>` : ""}${who.length === 1 ? `<p class="x-who">${esc(t("pxFor"))} ${esc(t(who[0]))}</p>` : ""}
       ${wa ? `<a class="cta" href="https://wa.me/${wa}?text=${encodeURIComponent(`Assalam-o-Alaikum, I want to know about ${x.name}.`)}" target="_blank" rel="noopener">${esc(t("pxAsk"))}</a>` : ""}<a class="x-app" href="member.html">${esc(t("pxOpen"))}</a></div>
     <ul>${L.map(k => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PX_IC[k]}</svg><span><b>${esc(t("x_" + k))}</b><small>${esc(t("x_" + k + "T"))}</small></span></li>`).join("")}</ul></section>`;
+}
+/* ---------- ladies' home programs (102): shown once the medical supervisor has approved at least one ---------- */
+let HX = null;
+async function loadHome() { if (!SB) return; try { const {data, error} = await SB.rpc("public_home"); if (error || !data) return; HX = data; keep(); draw(); if (location.hash === "#ladies" && !loadHome.went) { loadHome.went = 1; $("ladies")?.scrollIntoView({block: "start"}); } } catch (e) {} }
+function ladiesHome() {
+  const L = HX?.ladies || []; if (!L.length) return "";
+  const wa = waNum(G.info?.whatsapp || G.phone), nm = p => T[lang]["lhn_" + p.key] || p.name.replace(/^ladies:\s*/i, "").replace(/^./, c => c.toUpperCase());
+  return `<section class="card lh" id="ladies"><div><h2>${esc(t("lh"))}</h2><p>${esc(t("lhT"))}</p><p class="lh-c">${esc(t("lhC"))}</p>
+      ${wa ? `<a class="cta" href="https://wa.me/${wa}?text=${encodeURIComponent("Assalam-o-Alaikum, I want to know about the ladies home workout programs.")}" target="_blank" rel="noopener">${esc(t("lhAsk"))}</a>` : ""}<p class="lh-p">${esc(t("lhPlus"))}</p></div>
+    <ul>${L.map(p => `<li><b dir="auto">${esc(nm(p))}</b><span>${p.days} ${esc(t("lhD"))}, ${p.weeks} ${esc(t("lhW"))}</span><span>${esc(t({none: "lhNone", dumbbells: "lhDb", bands: "lhBd"}[p.need]))}</span>${p.free ? `<em>${esc(t("lhFree"))}</em>` : ""}</li>`).join("")}</ul></section>`;
 }
 /* ---------- photos the gym added in Settings ---------- */
 const picUrl = p => { const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || {}; return /^(data|https?):/.test(p) ? p : `${cfg.SUPABASE_URL}/storage/v1/object/public/shop-photos/${p.split("/").map(encodeURIComponent).join("/")}`; };
@@ -575,8 +595,8 @@ function clinicCard() {
   </section>`;
 }
 // what was shown last time is drawn at once, then brought up to date quietly
-const keep = () => { try { localStorage.setItem("gg.pub.last", JSON.stringify({G, C, PX, S: GR.items})); } catch (e) {} };
-function last() { try { const x = JSON.parse(localStorage.getItem("gg.pub.last")); if (!x?.G) return false; G = x.G; C = x.C; PX = x.PX || null; GR.items = x.S; draw(); drawGear(); showTab(); return true; } catch (e) { return false; } }
+const keep = () => { try { localStorage.setItem("gg.pub.last", JSON.stringify({G, C, PX, HX, S: GR.items})); } catch (e) {} };
+function last() { try { const x = JSON.parse(localStorage.getItem("gg.pub.last")); if (!x?.G) return false; G = x.G; C = x.C; PX = x.PX || null; HX = x.HX || null; GR.items = x.S; draw(); drawGear(); showTab(); return true; } catch (e) { return false; } }
 async function load() {
   const cfg = (typeof GG_CONFIG !== "undefined" && GG_CONFIG) || window.GG_CONFIG || {};
   try {
@@ -585,7 +605,7 @@ async function load() {
     if (error) throw error;
     G = data || {name: "Giants Gym"}; keep();
   } catch (e) { G = G || {name: "Giants Gym", info: {}}; }
-  draw(); facts(); showTab(); await Promise.all([loadGear(), loadClinic(cfg), loadPlus()]);
+  draw(); facts(); showTab(); await Promise.all([loadGear(), loadClinic(cfg), loadPlus(), loadHome()]);
 }
 async function loadClinic(cfg) {
   // The clinic's own public details (read live from the clinic app)
@@ -781,7 +801,7 @@ function confetti() {
 // a link like gym.html#complaint or #feedback opens straight on the form
 const pre = location.hash.slice(1);
 if (["complaint", "suggestion"].includes(pre)) { F.kind = pre; F.step = 2; }
-if (pre && pre !== "gear") setTimeout(() => $("fbCard")?.scrollIntoView({block: "start"}), 1700);
+if (pre && pre !== "gear" && pre !== "ladies") setTimeout(() => $("fbCard")?.scrollIntoView({block: "start"}), 1700);
 
 $("lang").onclick = () => { lang = lang === "en" ? "ur" : "en"; try { localStorage.setItem("gg.pub.lang", lang); } catch (e) {} applyLang(); };
 // on a phone the button stays in reach once the first one has scrolled away, but never over the feedback form
