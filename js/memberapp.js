@@ -71,10 +71,11 @@ function memberPinForm(mem, reset, after) {
       catch (err) { return toast(err.message, 'bad'); }
       closeModal();
       const msg = `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${mem.phone}\nPIN: ${p}\n\nSee your days left, receipts and plans. Please keep your PIN private.`;
+      const fake = /^0399/.test(mem.phone);   // made-up number of a test client
       const b2 = openModal({ title: 'Login ready', onClose: after || null, body: `
-        <p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>
+        ${fake ? `<p>Sign in at <b>${esc(MEMBER_APP_URL().replace(/^https?:\/\//, ''))}</b> with phone <b>${esc(mem.phone)}</b> and this PIN. Write it down: it is shown once.</p><p class="muted small">On a phone where you already use the member app, sign out there first, or use a private window.</p>` : `<p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>`}
         <div class="mapp-pin-show"><span class="muted small">PIN</span><b>${p}</b></div>
-        <div class="btn-row wrap">${waTo(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waTo(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
+        <div class="btn-row wrap">${!fake && waTo(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waTo(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
           <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
       b2.querySelector('#mapp-copy').addEventListener('click', async ev => { try { await navigator.clipboard.writeText(msg); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {} });
       if (!after) b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });

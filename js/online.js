@@ -28,7 +28,7 @@ VIEWS.online = {
     const boss = isBossRole(ME.role), unpriced = ONL.packs.filter(p => p.active && p.price == null);
     el.innerHTML = `
       <div class="onl-head"><p class="muted">People who train with us from the app, without a gym membership. They are not counted in gym members, fees due or check-ins.</p>
-        ${canWrite() ? '<button class="btn btn-primary" id="onl-add">+ Add online client</button>' : ''}</div>
+        ${canWrite() ? `<span class="btn-row">${boss ? '<button class="btn btn-ghost" id="onl-test">Test client</button>' : ''}<button class="btn btn-primary" id="onl-add">+ Add online client</button></span>` : ''}</div>
       ${unpriced.length ? `<p class="hint small">${unpriced.map(p => `<b>${esc(p.name)}</b>`).join(', ')} ${unpriced.length === 1 ? 'has' : 'have'} no price yet. ${boss ? 'Until you set it, only you or a manager can add a package, typing the amount yourself.' : 'The administrator has to set it before you can take a payment.'}</p>` : ''}
       <div class="wk-filters"><input type="search" id="onl-q" placeholder="Search name, number or phone" value="${esc(ONL.q)}" aria-label="Search online clients"><div class="chips" id="onl-chips"></div></div>
       <div id="onl-list"></div>
@@ -36,21 +36,22 @@ VIEWS.online = {
         <div class="onl-pgrid">${ONL.packs.map(p => `<div class="onl-pack ${p.active ? '' : 'off'}"><strong>${esc(p.name)}</strong><span class="onl-price">${p.price == null ? 'Price not set' : `${money(p.price)} <small>a month</small>`}</span>
           <span class="muted small">${esc(p.about || '')}</span>${p.active ? '' : '<span class="muted small">Not offered now</span>'}${boss ? `<button class="btn btn-ghost sm" data-pack="${p.key}">${p.price == null ? 'Set price' : 'Edit'}</button>` : ''}</div>`).join('')}</div></section>`;
     $('onl-add')?.addEventListener('click', () => onlineAdd());
+    $('onl-test')?.addEventListener('click', () => onlineTest());
     $('onl-q').addEventListener('input', e => { ONL.q = e.target.value; onlDraw(); });
     el.querySelectorAll('[data-pack]').forEach(b => b.addEventListener('click', () => onlPackForm(ONL.packs.find(p => p.key === b.dataset.pack))));
     onlDraw();
   },
 };
 function onlDraw() {
-  const n = k => ONL.list.filter(r => k === 'all' ? r.active : onlStatus(r) === k).length;
-  const F = [['all', 'All'], ['active', 'Active'], ['ending', 'Ending soon'], ['new', 'Not paid yet'], ['ended', 'Ended'], ['removed', 'Removed']].filter(([k]) => k === 'all' || n(k) || ONL.f === k);
+  const n = k => ONL.list.filter(r => !r.test && (k === 'all' ? r.active : onlStatus(r) === k)).length;
+  const F = [['all', 'All'], ['active', 'Active'], ['ending', 'Ending soon'], ['new', 'Not paid yet'], ['ended', 'Ended'], ['removed', 'Removed']].filter(([k]) => k === 'all' || ONL.list.some(r => onlStatus(r) === k) || ONL.f === k);
   $('onl-chips').innerHTML = F.map(([k, l]) => `<button class="chip ${ONL.f === k ? 'on' : ''}" data-of="${k}">${l} <b>${n(k)}</b></button>`).join('');
   $('onl-chips').querySelectorAll('[data-of]').forEach(b => b.addEventListener('click', () => { ONL.f = b.dataset.of; onlDraw(); }));
   const q = ONL.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   const list = ONL.list.filter(r => (ONL.f === 'all' ? r.active : onlStatus(r) === ONL.f) && (!q || `${r.name} ${r.code}`.toLowerCase().includes(q) || (qd.length >= 3 && (r.phone || '').replace(/\D/g, '').includes(qd))));
   $('onl-list').innerHTML = list.length ? `<div class="wk-list">${list.map(r => { const todo = onlTodo(r); return `
     <button class="wk-card" data-onl="${r.id}"><span class="wk-av sec-${r.section}">${esc(initials(r.name))}</span>
-      <span class="wk-main"><strong>${esc(r.name)}</strong>
+      <span class="wk-main"><strong>${esc(r.name)}</strong>${r.test ? ' <span class="pill pill-test">Test</span>' : ''}
         <span class="muted small">${esc(r.code || '')} · ${SECTION_LABEL[r.section] || ''} · ${esc(r.state?.name || '')}${r.trainer ? ` · trainer ${esc(r.trainer)}` : ''}</span>
         ${r.request ? '<span class="small onl-ask">Asked for a package: see Requests</span>' : todo.length ? `<span class="small onl-todo">Still needed: ${todo.join(', ')}</span>` : ''}</span>
       ${onlPill(r)}</button>`; }).join('')}</div>`
@@ -70,7 +71,7 @@ async function openOnline(id) {
     if (m.error) throw m.error; r = l[0]; mem = m.data; subs = s.data || []; H = h?.data; if (!r) throw new Error('Client not found');
   } catch (e) { setModal('Online client', `<p class="error">${esc(errText(e))}</p>`); return; }
   const owner = ME.role === 'owner', boss = isBossRole(ME.role), todo = onlTodo(r), st = r.state, pk = Object.fromEntries(ONL.packs.map(p => [p.key, p.name]));
-  const wa = mem.phone && waTo(mem.phone, `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'}. `);
+  const wa = mem.phone && !/^0399/.test(mem.phone) && waTo(mem.phone, `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}, this is ${ME.gym?.name || 'Giants Gym'}. `);
   const body = setModal(esc(mem.full_name), `
     <div class="mem-head"><span class="avatar big sec-${mem.section}">${esc(initials(mem.full_name))}</span>
       <div><div class="muted">${esc(mem.member_code || '')} · Online client · ${SECTION_LABEL[mem.section]}</div><div class="mem-status">${onlPill(r)}</div></div></div>
@@ -79,6 +80,9 @@ async function openOnline(id) {
         <span class="mem-id-st">${st.on || onlStatus(r) === 'active' ? `Paid until ${fmtDay(st.last_until)}` : st.last_until ? `Ended ${fmtDay(st.last_until)}` : 'Not paid yet'}</span></div>
       <div class="mem-id-tile pt"><span class="mem-id-l">Trainer</span><b class="onl-t">${r.trainer ? esc(r.trainer) : onlHasCoach(r) ? 'Not chosen' : 'None'}</b>
         <span class="mem-id-s">${onlHasCoach(r) ? 'Makes the plan and answers messages' : 'This package has no trainer'}</span></div></div>
+    ${mem.is_test || boss ? `<div class="test-bar ${mem.is_test ? 'on' : ''}"><span><strong>Test client</strong><br><span class="muted small">${mem.is_test
+        ? 'Everything works as usual, but their payments are left out of all totals and they are not counted.' : 'For trying things out: switch on to leave this client’s payments out of all totals.'}</span></span>
+        ${boss ? `<label class="switch"><input type="checkbox" id="on-test" aria-label="Test client" ${mem.is_test ? 'checked' : ''}><span class="track"></span></label>` : ''}</div>` : ''}
     ${mem.active && todo.length ? `<div class="approve-bar details-bar"><span><strong>Still needed</strong><br><span class="muted small">${todo.join(', ').replace(/^./, c => c.toUpperCase())}</span></span></div>` : ''}
     ${mem.active ? `<div class="btn-row wrap">
       ${canWrite() ? `<button class="btn btn-primary" id="on-sell">${st.last_until ? 'Renew / change package' : 'Take payment'}</button>` : ''}
@@ -111,6 +115,12 @@ async function openOnline(id) {
     const { error } = await sb.rpc('online_remove', { p_id: b.dataset.subdel });
     if (error) return toast(errText(error), 'bad'); toast('Package removed', 'good'); openOnline(id);
   }));
+  body.querySelector('#on-test')?.addEventListener('change', async e => {
+    const on = e.target.checked; e.target.disabled = true;
+    const { error } = await sb.rpc('set_member_test', { p_member: id, p_test: on });
+    if (error) { e.target.checked = !on; e.target.disabled = false; return toast(errText(error), 'bad'); }
+    await loadTestIds(); toast(on ? 'Test client: left out of all totals' : 'Counts in the totals again', 'good'); openOnline(id);
+  });
   const setActive = async on => { const { error } = await sb.from('members').update({ active: on }).eq('id', id); if (error) return toast(errText(error), 'bad'); toast(on ? 'Client restored' : 'Client removed. You can restore them from the Removed list.', 'good'); if (on) openOnline(id); else closeModal(); };
   body.querySelector('#on-off')?.addEventListener('click', e => { if (confirmInline(e.currentTarget, 'Remove? Their app stops working')) setActive(false); });
   body.querySelector('#on-back')?.addEventListener('click', () => setActive(true));
@@ -154,6 +164,37 @@ async function onlineAdd() {
         p_conditions: fine ? 'None reported' : v('conditions') || 'None reported', ...(fine ? {} : { p_injuries: v('injuries'), p_medications: v('medications'), p_bp: v('bp') }), p_trainer: v('trainer') });
       if (error) return err(onlSetupErr(error) ? 'Run 101_online_clients.sql in Supabase first.' : errText(error));
       toast(`${data.name} added as ${data.code}. Next: take the payment and give the app login.`, 'good'); loadTestIds(); openOnline(data.id);
+    });
+  });
+}
+
+// ---------- a test client, ready to sign in (administrator / manager) ----------
+// The number starts with 0399, which no Pakistani network uses, so nothing can reach a real person.
+function onlineTest() {
+  const have = ONL.list.filter(r => r.test && r.active);
+  const body = openModal({ title: 'Test client', onClose: onlRefresh, body: `<form id="ont2-form" class="form" novalidate>
+    <p class="muted small" style="margin-top:0">A pretend client for seeing the app the way an online client does. It gets a free package for 3 months and a login, and is left out of all totals.</p>
+    ${have.length ? `<div class="hint small">You already have: ${have.map(r => `<button type="button" class="linkish" data-tc="${r.id}">${esc(r.name)}</button> (${SECTION_LABEL[r.section]}, ${esc(r.state?.name || '')})`).join(', ')}</div>` : ''}
+    <div><span class="lbl">Section</span><div class="seg">${['gents', 'ladies'].map((s, i) => `<label><input type="radio" name="section" value="${s}" ${i ? '' : 'checked'}><span>${SECTION_LABEL[s]}</span></label>`).join('')}</div></div>
+    <span class="lbl">Package</span>${onlPackPicker((ONL.packs.find(p => p.active && p.key === 'doctor') || ONL.packs.find(p => p.active) || {}).key)}
+    <p class="error" role="alert" id="ont2-err" hidden></p>
+    <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ont2-go">Make test client</button></div></form>` });
+  body.querySelectorAll('[data-tc]').forEach(b => b.addEventListener('click', () => openOnline(b.dataset.tc)));
+  body.querySelector('#ont2-form').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, err = t => { const x = body.querySelector('#ont2-err'); x.textContent = t; x.hidden = !t; };
+    if (!f.package.value) return err('Choose a package.');
+    await busy(body.querySelector('#ont2-go'), 'Making it…', async () => {
+      err('');
+      const { data: used } = await sb.from('members').select('phone').ilike('phone', '0399%');
+      const nos = (used || []).map(x => Number(String(x.phone).replace(/\D/g, '').slice(4)) || 0), phone = '0399' + String(Math.max(100, ...nos) + 1).padStart(7, '0'), sec = f.section.value;
+      const { data: c, error } = await sb.rpc('online_register', { p_name: `Test ${SECTION_LABEL[sec]} Client`, p_phone: phone, p_section: sec, p_package: f.package.value, p_goal: 'Test client', p_conditions: 'None reported' });
+      if (error) return err(errText(error));
+      const t = await sb.rpc('set_member_test', { p_member: c.id, p_test: true });
+      if (t.error) { toast('Made, but not marked as a test yet: use the switch on the card. ' + errText(t.error), 'bad'); return openOnline(c.id); }
+      const s = await sb.rpc('online_sell', { p_member: c.id, p_package: f.package.value, p_months: 3, p_amount: 0, p_method: 'other' });
+      if (s.error) toast('The package was not added: ' + errText(s.error), 'bad');
+      await loadTestIds(); closeModal();
+      memberPinForm({ id: c.id, full_name: c.name, phone, is_test: true }, false, () => openOnline(c.id));
     });
   });
 }
