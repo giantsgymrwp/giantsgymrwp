@@ -46,19 +46,36 @@ function msDraw() {
   const q = MS.q.trim().toLowerCase(), A = msAll();
   document.querySelectorAll('[data-msf]').forEach(b => { b.classList.toggle('on', b.dataset.msf === MS.f); const n = A.filter(t => t.new > 0 && (b.dataset.msf === 'wait' || t.kind === b.dataset.msf)).length; b.querySelector('b')?.remove(); if (n) b.insertAdjacentHTML('beforeend', ` <b>${n}</b>`); });
   // colleagues without a chat yet show under Staff and when searching, so anyone is one tap away
-  const L = A.filter(t => (MS.f === 'all' ? t.at || t.room === 'all' || q : MS.f === 'wait' ? t.new > 0 : t.kind === MS.f) && (!q || `${t.name} ${t.code || ''}`.toLowerCase().includes(q)))
+  const tasks = A.filter(t => t.kind === 'task').sort((a, b) => new Date(b.at) - new Date(a.at));
+  const L = A.filter(t => !(MS.f === 'all' && !q && t.kind === 'task') && (MS.f === 'all' ? t.at || t.room === 'all' || q : MS.f === 'wait' ? t.new > 0 : t.kind === MS.f) && (!q || `${t.name} ${t.code || ''}`.toLowerCase().includes(q)))
     .sort((a, b) => MS.f === 'staff' || !(a.at && b.at) ? !!b.at - !!a.at || (b.room === 'all') - (a.room === 'all') || String(b.at || '').localeCompare(String(a.at || '')) || a.name.localeCompare(b.name) : new Date(b.at) - new Date(a.at));
+  // All: the task chats are one row, so people stay easy to find
+  if (MS.f === 'all' && !q && tasks.length) {
+    const n = tasks.filter(t => t.new > 0).length, open = tasks.filter(t => t.status === 'open').length, r = { kind: 'tasks', key: 'tasks', name: 'Tasks', at: tasks[0].at, new: n, last: `${open} open${tasks[0] ? `, latest: ${tasks[0].name}` : ''}` };
+    const i = L.findIndex(t => new Date(t.at) < new Date(r.at)); L.splice(i < 0 ? L.length : i, 0, r);
+  }
   const mk = MS.f === 'all' ? 'staff' : MS.f, miss = MS.err[mk] && MS_FILE[mk];
   box.innerHTML = `${miss ? `<p class="hint small">${msMissing(MS.err[mk]) ? `Run <b>${miss}</b> in Supabase to turn on ${MS_WHAT[mk]}.` : esc(errText(MS.err[mk]))}</p>` : ''}
     ${MS.f === 'desk' && msBoss() && !MS.err.desk ? '<button class="link-btn small" id="ms-faq">Change the ready-made questions</button>' : ''}
-    ${L.length ? `<div class="cl-list">${L.map(t => `<button class="cl-row ${MS.open?.key === t.key ? 'on' : ''}" data-ms="${esc(t.key)}">${msAvatar(t)}
+    ${L.length && MS.f === 'task' ? msTaskList(L, !!q) : L.length ? `<div class="cl-list">${L.map(t => `<button class="cl-row ${MS.open?.key === t.key ? 'on' : ''}" data-ms="${esc(t.key)}">${msAvatar(t)}
       <span class="cl-main"><span class="cl-a"><strong>${esc(t.name)}</strong>${MS_TAG[t.kind] ? `<i class="cl-tag ${t.kind}">${MS_TAG[t.kind]}</i>` : ''}${t.at ? `<time class="${t.new ? 'new' : ''}">${chWhen(t.at)}</time>` : ''}</span>
-        <span class="cl-b"><span class="cl-last" dir="auto">${t.at ? `${t.me ? 'You: ' : t.by ? esc(t.by.split(' ')[0]) + ': ' : ''}${esc(chLast(t.last))}` : t.room === 'all' ? 'Everyone on the team' : msRole(t.role, t.section)}</span>${t.new ? `<b class="cl-n" aria-label="${t.new} new">${t.new}</b>` : ''}</span></span></button>`).join('')}</div>`
+        <span class="cl-b"><span class="cl-last" dir="auto">${t.kind === 'tasks' ? esc(t.last) : t.at ? `${t.me ? 'You: ' : t.by ? esc(t.by.split(' ')[0]) + ': ' : ''}${esc(chLast(t.last))}` : t.room === 'all' ? 'Everyone on the team' : msRole(t.role, t.section)}</span>${t.new ? `<b class="cl-n" aria-label="${t.new} new">${t.new}</b>` : ''}</span></span></button>`).join('')}</div>`
       : `<p class="empty">${MS.f === 'wait' ? 'You’re all caught up.' : q ? 'Nobody matches.' : MS.f === 'desk' ? 'No member has written to reception yet.' : MS.f === 'task' ? 'No task chats yet. Open Tasks and tap Chat on a task.' : 'No messages yet. Tap + to start.'}</p>`}`;
   $('ms-faq')?.addEventListener('click', msQuestions);
-  box.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { const t = A.find(x => x.key === b.dataset.ms); msOpen({ kind: t.kind, id: t.member_id || t.room || t.task, name: t.name, section: t.section, room: t.room }); }));
+  $('ms-done')?.addEventListener('click', () => { MS.done = !MS.done; msDraw(); });
+  box.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { if (b.dataset.ms === 'tasks') { MS.f = 'task'; return msDraw(); } const t = A.find(x => x.key === b.dataset.ms); msOpen({ kind: t.kind, id: t.member_id || t.room || t.task, name: t.name, section: t.section, room: t.room }); }));
 }
-const msAvatar = t => t.kind === 'task' ? `<span class="wk-av ms-task ${t.status === 'done' ? 'done' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.status === 'done' ? '<path d="m5 12.5 4.5 4.5L19 7.5"/>' : '<path d="M11 6h9M11 12h9M11 18h9"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>'}</svg></span>` : t.room === 'all' ? '<img class="wk-av ms-all" src="assets/giants-gym-logo.jpg" alt="">' : `<span class="wk-av sec-${t.section || (t.kind === 'staff' ? 'none' : 'gents')}">${esc(initials(t.name || '?'))}</span>`;
+// Tasks: slim rows in three groups. What needs an answer comes first, finished ones are folded away.
+function msTaskList(L, all) {
+  const hot = t => t.status === 'open' && (t.new > 0 || t.stage === 'help' || t.stage === 'waiting'), G = [['Needs attention', L.filter(hot)], ['In progress', L.filter(t => t.status === 'open' && !hot(t))]], done = L.filter(t => t.status !== 'open'), show = all || MS.done || done.some(t => t.new > 0);
+  const row = t => { const st = t.status === 'open' ? TASK_STAGE[t.stage] : null, last = chLast(t.last);
+    return `<button class="tl-row ${MS.open?.key === t.key ? 'on' : ''} ${t.new ? 'new' : ''}" data-ms="${esc(t.key)}"><i class="tl-dot ${st ? st[1] : ''} ${t.status === 'open' ? '' : 'done'}" aria-hidden="true"></i>
+      <span class="cl-main"><span class="cl-a"><strong>${esc(t.name)}</strong><time class="${t.new ? 'new' : ''}">${chWhen(t.at)}</time></span>
+        <span class="cl-b"><span class="cl-last" dir="auto"><b>${esc((t.code || '').split(' ')[0])}</b>${st ? ` <em class="${st[1]}">${st[0]}</em>` : ''}${st && last === st[0] ? '' : ` ${t.me ? 'You: ' : ''}${esc(last)}`}</span>${t.new ? `<b class="cl-n" aria-label="${t.new} new">${t.new}</b>` : ''}</span></span></button>`; };
+  return G.filter(g => g[1].length).map(([h, r]) => `<h3 class="tl-h">${h} <span>${r.length}</span></h3><div class="tl">${r.map(row).join('')}</div>`).join('')
+    + (done.length ? `<button type="button" class="tl-h tl-fold" id="ms-done" aria-expanded="${!!show}">Finished <span>${done.length}</span>${chIc('down')}</button>${show ? `<div class="tl">${done.map(row).join('')}</div>` : ''}` : '');
+}
+const msAvatar = t => t.kind === 'tasks' || t.kind === 'task' ? `<span class="wk-av ms-task ${t.status === 'done' ? 'done' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.status === 'done' ? '<path d="m5 12.5 4.5 4.5L19 7.5"/>' : '<path d="M11 6h9M11 12h9M11 18h9"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>'}</svg></span>` : t.room === 'all' ? '<img class="wk-av ms-all" src="assets/giants-gym-logo.jpg" alt="">' : `<span class="wk-av sec-${t.section || (t.kind === 'staff' ? 'none' : 'gents')}">${esc(initials(t.name || '?'))}</span>`;
 
 /* ---------- new message ---------- */
 function msNew() {
@@ -100,7 +117,7 @@ async function msOpen(o) {
   let host;
   if (side) { host = pane; host.classList.remove('has-mp'); host.innerHTML = wait; }
   else { host = $('modal') ? setModal(T, wait) : openModal({ title: T, body: wait, onClose: () => { MS.open = null; msRefresh(); } }); $('modal').classList.add('ch-modal'); }
-  let chat = null, state = '', peek = null, about = '';
+  let chat = null, state = '', peek = null, about = '', raw = []; const runs = new Set();
   const full = id => { if (!side) closeModal(); openMember(id); };
   // the newest attached member's card opens by itself: beside the chat, or folded under the header on a phone. Closed: it stays closed until another is attached.
   const follow = d => { const x = d.items.slice(-20).reverse().find(i => i.about?.can), m = x?.about || (d.member?.can ? d.member : null), k = x?.id || m?.id || ''; if (!m || k === about) return; about = k; peek.show(m, side); };
@@ -110,7 +127,7 @@ async function msOpen(o) {
     const { data: d, error } = await K.get(o.id).then(r => r, e => ({ error: e }));
     if (!alive()) return;
     if (error) { if (!chat) { host.innerHTML = `<div class="ch-err"><p class="muted">${error.code === '42501' ? K.no : msMissing(error) ? `Run <b>${MS_FILE[o.kind]}</b> in Supabase to turn this on.` : esc(errText(error))}</p>${side ? '' : '<button class="btn btn-ghost" data-close>Close</button>'}</div>`; } return; }
-    if (task) d.items = d.items.map(msTaskItem);
+    if (task) { raw = d.items; d.items = msTaskItems(raw, runs); }
     if (chat && d.status === state) { if (task) msStrip(chat.el, o, d, load); chat.set(d.items); return follow(d); }      // finished or reopened: drawn again
     state = d.status;
     const row = msAll().find(t => t.key === key), name = d.name || o.name, group = o.id === 'all';
@@ -119,7 +136,7 @@ async function msOpen(o) {
       avatar: msAvatar({ kind: o.kind, status: d.status, room: o.id, name, section: d.section || o.section || row?.section }), onBack: side ? null : () => closeModal(),
       people: !!d.members, strip: task, placeholder: task ? 'Message about this task' : '',
       extra: team || (task && !d.member_id) ? '' : `<button type="button" class="ch-card" aria-label="Open member card" title="Member card">${chIc('person')}</button>`,
-      intro: task ? `${d.details ? `<b>${esc(d.details)}</b><br>` : ''}Only ${d.mine ? 'you' : esc(d.who)}, the person who gave this task, the managers and the administrator can read this.` : group ? 'Everyone on the team can read this group.' : team ? 'Only the two of you can read this chat.' : '',
+      intro: task ? `${d.details ? `<b class="ti-d" dir="auto">${esc(d.details)}</b>` : ''}<small>Seen by ${d.mine ? 'you' : esc(d.who)}, who gave the task, managers and the administrator.</small>` : group ? 'Everyone on the team can read this group.' : team ? 'Only the two of you can read this chat.' : '',
       empty: task ? 'Ask a question, send a photo or say how it’s going.' : 'No messages yet. Say hello.', showBy: x => task ? !x.me : team ? group && !x.me : x.me && x.by && x.by !== ME.name,
       hint: task ? (d.status === 'done' ? 'This task is finished. Reopen it to write again.' : '') : team ? (d.active ? '' : 'This person no longer works here.') : d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
       topic: L => o.kind === 'coach' ? [...L].reverse().find(x => !x.me)?.topic || 'general' : undefined,
@@ -129,6 +146,11 @@ async function msOpen(o) {
     peek = memPeek(host, chat.el, side, full); if (from) about = '';
     chat.el.querySelector('.ch-card')?.addEventListener('click', () => peek.show(d.member || { id: task ? d.member_id : o.id, name: task ? 'Member' : name, code: d.code, section: d.section || o.section }));
     chat.el.querySelector('.ch-list').addEventListener('click', e => { const b = e.target.closest('[data-mb]'), x = b && d.items.concat(chat.items).find(i => i.about?.id === b.dataset.mb); if (x) peek.show(x.about); });
+    if (task) {
+      chat.el.classList.add('slim');
+      chat.el.querySelector('.ch-list').addEventListener('click', e => { const b = e.target.closest('[data-run]'); if (b) { runs.add(b.dataset.run); chat.set(msTaskItems(raw, runs)); } });
+      const dt = chat.el.querySelector('.ti-d'); if (dt && dt.scrollHeight > dt.clientHeight + 2) { dt.classList.add('cut'); dt.addEventListener('click', () => dt.classList.toggle('all')); }
+    }
     memAttach(chat.el, m => chat.about(m));
     if (task) msStrip(chat.el, o, d, load);
     chat.set(d.items, true); follow(d);
@@ -141,15 +163,25 @@ const MS_DID = { started: 'started this task', working: 'is working on it', wait
 const MS_IDID = { started: 'started this task', working: 'are working on it', waiting: 'are waiting', help: 'need help', done: 'marked it done', reopened: 'opened it again', ask: 'asked for an update' };
 // a new status on its own is a line in the middle; with words it stays a message, with the status over it
 const msTaskItem = x => x.kind === 'note' || !MS_DID[x.kind] ? x : { ...x, cls: TASK_STAGE[x.kind]?.[1] || 'ts-' + x.kind, ...(x.body || x.photo || x.gone ? { tag: TASK_UPD_LABEL[x.kind] } : { line: x.me ? `You ${MS_IDID[x.kind]}` : `${x.by || 'Staff'} ${MS_DID[x.kind]}` }) };
+// several status lines in a row become the latest one, with the earlier ones a tap away
+function msTaskItems(raw, runs) {
+  const out = []; let run = [];
+  const flush = () => { if (!run.length) return; const l = run[run.length - 1], key = run[0].id; if (run.length > 1 && !runs.has(key)) out.push({ ...l, id: key, more: run.length - 1 }); else out.push(...run); run = []; };
+  raw.map(msTaskItem).forEach(x => { if (x.line) run.push(x); else { flush(); out.push(x); } }); flush(); return out;
+}
 // under the header: when it is due, where it is at, and the buttons to change that
 function msStrip(el, o, d, load) {
   const box = el.querySelector('.ch-strip'), open = d.status === 'open', late = open && d.due < todayISO(), st = TASK_STAGE[d.stage];
-  const html = `<div class="ts-row"><span class="ts-due ${late ? 'due' : ''}">${open ? `${d.urgent ? 'Urgent. ' : ''}Due ${esc(taskDue(d.due))}` : `Done ${esc(chWhen(d.done_at))}`}</span>
-      ${open ? `${!d.mine && st ? `<span class="ts-pill ${st[1]}">${st[0]}</span>` : ''}<span class="ts-act">${d.mine ? '' : '<button type="button" class="btn btn-ghost sm" data-tk="ask">Ask for update</button>'}<button type="button" class="btn btn-ghost sm ts-ok" data-tk="done">✓ Mark done</button></span>` : '<button type="button" class="btn btn-ghost sm" data-tk="reopened">Reopen</button>'}</div>
-    ${open && d.mine ? `<div class="ts-row ts-set" role="group" aria-label="Where is it at?">${Object.entries(TASK_STAGE).map(([k, [l, c]]) => `<button type="button" class="tu-stage ${c}" data-tk="${k}" aria-pressed="${d.stage === k}">${l}</button>`).join('')}</div>` : ''}`;
+  const yr = ' ' + todayISO().slice(0, 4), due = `${d.urgent ? 'Urgent. ' : ''}Due ${taskDue(d.due).replace(yr, '')}`;
+  const html = `<div class="ts-row"><span class="ts-due ${late ? 'due' : ''}">${open ? esc(due) : `Done ${esc(chWhen(d.done_at))}`}${open && !d.mine && st ? `<em class="${st[1]}">${st[0]}</em>` : ''}</span>
+      ${!open ? '<button type="button" class="ts-b" data-tk="reopened">Reopen</button>'
+        : `${d.mine ? `<button type="button" class="ts-b ts-now ${st ? st[1] : ''}" aria-expanded="${!!MS.stages}">${st ? st[0] : 'Set status'}${chIc('down')}</button>` : '<button type="button" class="ts-b" data-tk="ask">Ask for update</button>'}<button type="button" class="ts-b ts-ok" data-tk="done">✓ Done</button>`}</div>
+    ${open && d.mine && MS.stages ? `<div class="ts-row ts-set" role="group" aria-label="Where is it at?">${Object.entries(TASK_STAGE).map(([k, [l, c]]) => `<button type="button" class="tu-stage ${c}" data-tk="${k}" aria-pressed="${d.stage === k}">${l}</button>`).join('')}</div>` : ''}`;
   if (box._was === html) return; box._was = html; box.innerHTML = html;
+  box.querySelector('.ts-now')?.addEventListener('click', () => { MS.stages = !MS.stages; msStrip(el, o, d, load); });
   box.querySelectorAll('[data-tk]').forEach(b => b.addEventListener('click', async () => {
     const k = b.dataset.tk; if (b.getAttribute('aria-pressed') === 'true' || (k === 'done' && !confirmInline(b, 'Tap again: done'))) return;
+    MS.stages = false;
     await busy(b, '…', async () => {
       const { error } = await sb.rpc('task_say', { p_task: o.id, p_kind: k }); if (error) return toast(errText(error), 'bad');
       if (k === 'done') toast('Task done ✓', 'good'); await load(); msRefresh(); updateTaskBadge(); if (currentView === 'tasks') drawTasks();

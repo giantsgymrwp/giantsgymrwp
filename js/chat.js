@@ -85,7 +85,7 @@ function chBubbles(items, showBy, canDel) {
   let day = '', who = null, topic = '';
   return items.map(x => {
     const d = chDay(x.at || Date.now()), nd = d !== day;
-    if (x.line) { day = d; who = null; return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-line ${x.cls || ''}"><span>${esc(x.line)}<time>${chTime(x.at)}</time></span></div>`; }
+    if (x.line) { day = d; who = null; return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-line ${x.cls || ''}"><span>${esc(x.line)}<time>${chTime(x.at)}</time></span>${x.more ? `<button type="button" data-run="${esc(x.id)}">${x.more} earlier</button>` : ''}</div>`; }
     const first = nd || who !== `${x.me}|${x.by || ''}`, name = first && showBy?.(x) ? x.by : '', tp = x.topic !== topic && CH_TOPIC[x.topic] ? CH_TOPIC[x.topic] : '';
     const rtl = /^[^A-Za-z]*[\u0590-\u08ff]/.test(x.body); day = d; who = `${x.me}|${x.by || ''}`; topic = x.topic;
     const vo = CH_VO.test(x.photo || '') || !!x.secs, pic = !vo && (x.photo || x.blob), src = x.blob || chUrl(x.photo);
