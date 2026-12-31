@@ -831,7 +831,7 @@ let CHAT = null;
 async function fillChat(quiet) {
   const box = $('mb-chat'), k = MB.page, K = CHATS[k]; if (!box || !K) return;
   if (CHAT && !CHAT.live) CHAT = null;
-  const { data: c, error } = await K.get().then(r => r, e => ({ error: e }));
+  const { data: c, error } = await chOpen(k === 'desk' ? 'm_desk' : 'm_chat', null, K.get).then(r => r, e => ({ error: e }));
   if (!box.isConnected) return;
   if (error) { if (!quiet) box.innerHTML = `<section class="mb-card"><p class="muted" style="margin:0">${/member_chat|member_desk|schema cache/i.test(error.message) ? 'Messages aren’t switched on yet.' : esc(errText(error))}</p></section>`; return; }
   if (k === 'chat' && !c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
@@ -839,13 +839,14 @@ async function fillChat(quiet) {
   if (lastIn && new Date(lastIn.at) > chatSeen(k)) { const t = +new Date(lastIn.at) + 5000; (MB.chatSeen ||= {})[k] = t; try { localStorage.setItem(SEEN_KEY[k], t); } catch (_) {} noteBadge(); }
   if (CHAT) return CHAT.set(c.items);
   const common = { full: true, onBack: () => $('mb-back')?.click(), folder: c.folder, del: K.del, reload: () => fillChat(true), canDel: x => x.me,
-    send: async (t, topic, photo) => { const r = await K.send(t, photo, topic); if (!r.error) await fillChat(true); return r; } };
+    ...(c.tools && { tools: true, react: (id, e) => chReact(k === 'desk' ? 'm_desk' : 'm_chat', null, id, e) }),
+    send: async (t, topic, photo, _, more) => { const r = await (c.tools ? chSend(k === 'desk' ? 'm_desk' : 'm_chat', null, t, photo, topic, null, more) : K.send(t, photo, topic)); if (!r.error) await fillChat(true); return r; } };
   const help = 'For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.';
-  CHAT = chatMount(box, k === 'desk' ? { ...common, title: 'Gym Reception', sub: deskName(MB.data), avatar: gymLogo, placeholder: 'Message reception',
+  CHAT = chatMount(box, k === 'desk' ? { ...common, title: 'Gym Reception', nameOf: x => x.me ? '' : 'Gym Reception', sub: deskName(MB.data), avatar: gymLogo, placeholder: 'Message reception',
       quick: c.questions?.length ? c.questions : DESK_QUESTIONS, empty: 'Ask about your fee, the timings, a locker or anything else at the gym.',
       intro: `Reception replies while the desk is open. ${help}<br>Only reception, the managers and the administrator can see this chat.` }
     : { ...common, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', avatar: trainerAv(c.trainer),
-      intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can open this chat, its photos and voice messages.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
+      intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can open this chat, its photos, files and voice messages.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
       placeholder: MB.topic === 'diet' ? 'Ask about your diet plan' : MB.topic === 'workout' ? 'Ask about your workout plan' : 'Message',
       showBy: x => !x.me && x.by && x.by !== c.trainer, topic: () => MB.topic || 'general' });
   CHAT.set(c.items, true);

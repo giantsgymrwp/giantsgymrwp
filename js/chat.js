@@ -1,6 +1,7 @@
 // The chat screen shared by the staff app (Personal -> Messages) and the member app (My trainer):
 // header, wallpaper, bubbles with time and ticks, day separators and the message bar.
 const CH_IC = {
+  bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>', reply: '<path d="M10 5 4 11l6 6M4 11h9a7 7 0 0 1 7 7v1"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', task: '<path d="M11 6h9M11 12h9M11 18h9"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>', file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',
   attach: '<circle cx="9.5" cy="8" r="4"/><path d="M2.5 20.5a7 7 0 0 1 12.2-4.7M18.5 13.5v7M15 17h7"/>',
   mic: '<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/>', play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', pause: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.4"/>', bin: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   back: '<path d="m15 18-6-6 6-6"/>', send: '<path d="M4 12 21 4l-6 17-3.5-7z" fill="currentColor" stroke="none"/>', down: '<path d="m6 9 6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -80,42 +81,108 @@ async function chPlay(x, at) {
   a.addEventListener('error', bad); a.play().then(() => { if (at) a.currentTime = at; }, e => { if (e?.name === 'NotSupportedError') bad(); else chVoSync(); }); chVoSync();
 }
 const chVoHTML = (x, del) => { const s = chSecs(x) || 1; return `<div class="ch-vo" data-vo="${esc(x.id || '')}" data-s="${s}"><button type="button" class="ch-vp" ${x.wait ? 'disabled' : ''} aria-label="Play voice message, ${chLen(s)}">${chIc('play')}</button><input type="range" min="0" max="100" step="any" value="0" ${x.wait ? 'disabled' : ''} aria-label="Position in the voice message">${del && !x.wait ? `<button type="button" class="ch-vd" aria-label="Delete voice message">${chIc('bin')}</button>` : ''}<span>${chLen(s)}</span></div>`; };
+/* ---------- tools (103): replies, reactions, PDF files. Without that SQL file the chat works as before ---------- */
+const CH_RX = ['👍', '✅', '❤️', '🙏'], CH_PDF = /\.pdf$/;
+let CH_TOOLS = null;                                             // null: not asked yet
+async function chOpen(kind, key, before) {
+  if (CH_TOOLS === false) return before();
+  const r = await sb.rpc('chat_open', { p_kind: kind, p_key: key }).then(r => r, e => ({ error: e }));
+  if (r.error && /chat_open|_about|schema cache|could not find/i.test(r.error.message || '')) { CH_TOOLS = false; return before(); }
+  if (r.data) { CH_TOOLS = true; (r.data.items || []).forEach(x => { const y = r.data.x?.[x.id]; if (y) { x.re = y.re; x.file = y.f; x.rx = y.rx; } }); }
+  return r;
+}
+const chSend = (kind, key, t, p, topic, m, more) => sb.rpc('chat_send', { p_kind: kind, p_key: key, p_body: t, p_photo: p || null, p_topic: topic || 'general', p_member: m?.id || null, p_reply: more?.reply || null, p_file: more?.file || null });
+const chReact = (kind, key, id, e) => sb.rpc('chat_react', { p_kind: kind, p_key: key, p_message: id, p_emoji: e });
+const chSay = x => x.body || (x.about ? `👤 ${x.about.name}` : chSecs(x) ? '🎤 Voice message' : x.pdf || CH_PDF.test(x.photo || '') ? `📄 ${x.file || 'PDF file'}` : x.photo ? '📷 Photo' : '');
 // showBy(x): whether to write the sender's name over a bubble
-function chBubbles(items, showBy, canDel) {
+function chBubbles(items, showBy, canDel, tools) {
   let day = '', who = null, topic = '';
   return items.map(x => {
     const d = chDay(x.at || Date.now()), nd = d !== day;
     if (x.line) { day = d; who = null; return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-line ${x.cls || ''}"><span>${esc(x.line)}<time>${chTime(x.at)}</time></span>${x.more ? `<button type="button" data-run="${esc(x.id)}">${x.more} earlier</button>` : ''}</div>`; }
     const first = nd || who !== `${x.me}|${x.by || ''}`, name = first && showBy?.(x) ? x.by : '', tp = x.topic !== topic && CH_TOPIC[x.topic] ? CH_TOPIC[x.topic] : '';
     const rtl = /^[^A-Za-z]*[\u0590-\u08ff]/.test(x.body); day = d; who = `${x.me}|${x.by || ''}`; topic = x.topic;
-    const vo = CH_VO.test(x.photo || '') || !!x.secs, pic = !vo && (x.photo || x.blob), src = x.blob || chUrl(x.photo);
+    const vo = CH_VO.test(x.photo || '') || !!x.secs, pdf = x.pdf || CH_PDF.test(x.photo || ''), pic = !vo && !pdf && (x.photo || x.blob), src = x.blob || chUrl(x.photo);
     const meta = `<span class="ch-meta">${x.wait ? '' : chTime(x.at)}${x.me ? chTick(x) : ''}</span>`;
-    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${vo ? 'vo' : ''} ${x.wait ? 'wait' : ''}">${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${x.tag ? `<em class="ch-tag ${x.cls || ''}">${esc(x.tag)}</em>` : ''}${x.about ? `<${x.about.can && !x.wait ? `button type="button" data-mb="${esc(x.about.id)}"` : 'div'} class="ch-mb"><i class="sec-${esc(x.about.section || '')}">${esc(initials(x.about.name))}</i><span><b>${esc(x.about.name)}</b><small>${esc(x.about.code || '')}</small></span></${x.about.can && !x.wait ? 'button' : 'div'}>` : ''}${vo ? chVoHTML(x, canDel?.(x)) : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Message deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}</div>`;
+    return `${nd ? `<div class="ch-day"><span>${d}</span></div>` : ''}<div class="ch-m ${x.me ? 'me' : ''} ${first ? 'first' : ''} ${rtl ? 'rtl' : ''} ${pic ? 'pic' : ''} ${pic && !x.body ? 'bare' : ''} ${vo ? 'vo' : ''} ${x.wait ? 'wait' : ''} ${x.rx ? 'has-rx' : ''}" ${x.id && !x.wait ? `data-mid="${esc(x.id)}" ${tools ? 'data-noswipe' : ''}` : ''}>${name ? `<b class="ch-by">${esc(name)}</b>` : ''}${tp ? `<em>${tp}</em>` : ''}${x.tag ? `<em class="ch-tag ${x.cls || ''}">${esc(x.tag)}</em>` : ''}${x.re ? `<button type="button" class="ch-q" data-go="${esc(x.re.id)}"><b>${x.re.me ? 'You' : esc(x.re.by || 'Message')}</b><span dir="auto">${esc(x.re.t || '')}</span></button>` : ''}${x.about ? `<${x.about.can && !x.wait ? `button type="button" data-mb="${esc(x.about.id)}"` : 'div'} class="ch-mb"><i class="sec-${esc(x.about.section || '')}">${esc(initials(x.about.name))}</i><span><b>${esc(x.about.name)}</b><small>${esc(x.about.code || '')}</small></span></${x.about.can && !x.wait ? 'button' : 'div'}>` : ''}${vo ? chVoHTML(x, canDel?.(x)) : ''}${pdf ? `<a class="ch-file" ${src && !x.wait ? `href="${esc(src)}" target="_blank" rel="noopener"` : ''}>${chIc('file')}<span><b>${esc(x.file || 'PDF file')}</b><small>${x.wait ? 'Sending…' : 'PDF, tap to open'}</small></span></a>` : ''}${pic ? `<button type="button" class="ch-pic" ${x.wait ? 'disabled' : `data-pic="${esc(x.id)}"`} aria-label="Open photo">${src ? `<img src="${esc(src)}" alt="Photo" loading="lazy">` : ''}</button>` : ''}${x.gone ? '<p class="ch-gone">Message deleted<i class="ch-sp w"></i></p>' : x.body ? `<p dir="auto">${esc(x.body)}${rtl ? '' : `<i class="ch-sp ${x.me ? 'w' : ''}"></i>`}</p>` : ''}${meta}${tools && x.id && !x.wait && !x.gone ? `<button type="button" class="ch-mo" aria-label="Reply, react and more">${chIc('down')}</button>` : ''}${x.rx ? `<span class="ch-rx">${x.rx.map(r => `<button type="button" data-rx="${r.e}" class="${r.me ? 'mine' : ''}" aria-label="${r.e} ${r.n}" ${r.by || r.me ? `title="${esc([r.me ? 'You' : '', r.by].filter(Boolean).join(', '))}"` : ''}>${r.e}${r.n > 1 ? `<i>${r.n}</i>` : ''}</button>`).join('')}</span>` : ''}</div>`;
   }).join('');
 }
 // o: { avatar, title, sub, extra (html in the header), onBack, intro, empty, hint (instead of the bar), placeholder, full, showBy, send(text, topic, photo) -> { error },
 //      strip: an empty row under the header for the caller to fill,
+//      tools: replies, reactions and files are there (103); react(id, emoji); makeTask(x, sheet): 'Make a task' in the message menu; replies: quick replies, sendNow: send them at once, editReplies(sheet),
 //      quick: ready-made questions, del: the function that deletes a photo, folder: where this chat's photos go (none: no photo button), canDel(x) }
 function chatMount(host, o) {
-  let items = [], unseen = 0, pick = null, about = null, last = '';
+  let items = [], unseen = 0, pick = null, about = null, last = '', re = null;
   host.innerHTML = `<section class="ch ${o.full ? 'full' : ''}" aria-label="Chat with ${esc(o.title)}">
     <header class="ch-top">${o.onBack ? `<button type="button" class="ch-back" aria-label="Back">${chIc('back')}</button>` : ''}${o.avatar}<div class="ch-who"><strong>${esc(o.title)}</strong>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>${o.quick?.length && !o.hint ? '<button type="button" class="ch-qb" aria-expanded="false">Questions</button>' : ''}${o.extra || ''}</header>
     ${o.strip ? '<div class="ch-strip"></div>' : ''}<div class="ch-scroll" tabindex="0" role="log" aria-live="polite" aria-label="Messages">${o.intro ? `<p class="ch-intro">${o.intro}</p>` : ''}<div class="ch-list"></div></div>
     <button type="button" class="ch-down" hidden aria-label="Newest messages">${chIc('down')}<em hidden></em></button>
     ${o.quick?.length && !o.hint ? `<div class="ch-quick" hidden><header><b>Quick questions</b><button type="button" class="ch-qx" aria-label="Close">${chIc('x')}</button></header><div>${o.quick.map(q => `<button type="button" data-quick dir="auto">${esc(q)}</button>`).join('')}</div></div>` : ''}
-    ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove photo">${chIc('x')}</button><img alt="The photo you are about to send"></div>${o.people ? '<div class="ch-about" hidden></div>' : ''}
-      <form class="ch-bar" novalidate>${o.folder ? `<label class="ch-add" title="Send a photo"><input type="file" accept="image/*" aria-label="Send a photo">${chIc('photo')}</label>` : ''}${o.people ? `<button type="button" class="ch-add ch-am" aria-label="Attach a member" title="Attach a member" aria-expanded="false">${chIc('attach')}</button>` : ''}<textarea name="b" rows="1" maxlength="1000" dir="auto" placeholder="${esc(o.placeholder || 'Message')}" aria-label="Message"></textarea><button class="ch-send" aria-label="Send">${chIc('send')}</button><button type="button" class="ch-mic" aria-label="Record a voice message" title="Voice message">${chIc('mic')}</button></form>
+    ${o.hint ? `<p class="ch-hint">${o.hint}</p>` : `<div class="ch-pick" hidden><button type="button" class="ch-unpick" aria-label="Remove">${chIc('x')}</button><img alt="The photo you are about to send"><span class="ch-pf" hidden></span></div>${o.people ? '<div class="ch-about" hidden></div>' : ''}${o.tools ? `<div class="ch-re" hidden></div>${o.replies ? '<div class="ch-reps" hidden></div>' : ''}<div class="ch-menu" hidden role="group" aria-label="Attach">${o.folder ? `<label><input type="file" accept="image/*" data-f="photo">${chIc('photo')}<span>Photo</span></label><label><input type="file" accept="application/pdf,.pdf" data-f="pdf">${chIc('file')}<span>PDF file</span></label>` : ''}${o.people ? `<button type="button" class="ch-am" aria-expanded="false">${chIc('attach')}<span>Member</span></button>` : ''}</div>` : ''}
+      <form class="ch-bar" novalidate>${o.tools ? `<button type="button" class="ch-add ch-plus" aria-label="Attach a photo, file${o.people ? ' or member' : ''}" aria-expanded="false">${chIc('plus')}</button>${o.replies ? `<button type="button" class="ch-add ch-bolt" aria-label="Quick replies" title="Quick replies" aria-expanded="false">${chIc('bolt')}</button>` : ''}` : o.folder ? `<label class="ch-add" title="Send a photo"><input type="file" accept="image/*" aria-label="Send a photo">${chIc('photo')}</label>` : ''}${o.people && !o.tools ? `<button type="button" class="ch-add ch-am" aria-label="Attach a member" title="Attach a member" aria-expanded="false">${chIc('attach')}</button>` : ''}<textarea name="b" rows="1" maxlength="1000" dir="auto" placeholder="${esc(o.placeholder || 'Message')}" aria-label="Message"></textarea><button class="ch-send" aria-label="Send">${chIc('send')}</button><button type="button" class="ch-mic" aria-label="Record a voice message" title="Voice message">${chIc('mic')}</button></form>
       <div class="ch-rec" hidden role="group" aria-label="Voice message"><button type="button" class="ch-rx" aria-label="Delete recording">${chIc('bin')}</button><i class="ch-dot"></i><b class="ch-rt" role="timer">0:00</b><span class="ch-lv" aria-hidden="true">${'<i></i>'.repeat(24)}</span><button type="button" class="ch-rs" aria-label="Send voice message">${chIc('send')}</button></div>`}</section>`;
   const el = host.firstElementChild, sc = el.querySelector('.ch-scroll'), list = el.querySelector('.ch-list'), dn = el.querySelector('.ch-down'), f = el.querySelector('.ch-bar'), ta = f?.b;
   const low = () => sc.scrollHeight - sc.scrollTop - sc.clientHeight < 90, end = () => { sc.scrollTop = sc.scrollHeight; };
   const down = () => { const l = low(); if (l) unseen = 0; dn.hidden = l; const n = dn.querySelector('em'); n.hidden = !unseen; n.textContent = unseen; };
-  const paint = (wait, jump) => { const l = low(), html = chBubbles(wait && !wait.sent ? [...items, wait] : items, o.showBy, o.canDel) || `<p class="ch-empty">${o.empty || 'No messages yet.'}</p>`; if (html !== last) { list.innerHTML = last = html; chVoSync(); } if (l || jump) end(); down();
+  const paint = (wait, jump) => { const l = low(), html = chBubbles(wait && !wait.sent ? [...items, wait] : items, o.showBy, o.canDel, o.tools && !o.hint) || `<p class="ch-empty">${o.empty || 'No messages yet.'}</p>`; if (html !== last) { list.innerHTML = last = html; chVoSync(); } if (l || jump) end(); down();
     if (items.some(x => x.photo && !chUrl(x.photo))) chUrls(items.map(x => x.photo)).then(ok => { if (ok && el.isConnected) paint(sending); }, () => {}); };
   const size = () => { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; f.classList.toggle('has', !!ta.value.trim() || !!pick || !!about); };
-  const setPick = p => { pick = p; const k = el.querySelector('.ch-pick'); k.hidden = !p; if (p) k.querySelector('img').src = p.src; ta.placeholder = p ? 'Add a caption' : o.placeholder || 'Message'; size(); };
+  const setPick = p => { pick = p; const k = el.querySelector('.ch-pick'); k.hidden = !p; if (p) { const im = k.querySelector('img'), n = k.querySelector('.ch-pf'); im.hidden = !!p.pdf; n.hidden = !p.pdf; if (p.pdf) n.innerHTML = `${chIc('file')}<b>${esc(p.name)}</b>`; else im.src = p.src; } ta.placeholder = p ? p.pdf ? 'Add a message' : 'Add a caption' : o.placeholder || 'Message'; size(); };
   // the member this message is about (staff and task chats)
   const setAbout = m => { about = m || null; const k = el.querySelector('.ch-about'); if (!k) return; k.hidden = !m; k.innerHTML = m ? `<span>About <b>${esc(m.name)}</b></span><button type="button" class="ch-qx" aria-label="Don’t attach">${chIc('x')}</button>` : ''; k.querySelector('button')?.addEventListener('click', () => { setAbout(null); ta.focus(); }); size(); };
   let sending = null;
+  const whose = x => o.nameOf?.(x) || (x.me && !(typeof ME !== 'undefined' && ME?.name && x.by && x.by !== ME.name) ? '' : x.by || o.title);      // '' = my own message
+  /* ---- tools (103) ---- */
+  const setRe = x => { re = x || null; const k = el.querySelector('.ch-re'); if (!k) return; k.hidden = !x; k.innerHTML = x ? `<span><b>Reply to ${esc(whose(x) || 'your message')}</b><small dir="auto">${esc(chSay(x))}</small></span><button type="button" class="ch-qx" aria-label="Don’t reply to this message">${chIc('x')}</button>` : ''; k.querySelector('button')?.addEventListener('click', () => { setRe(null); ta.focus(); }); if (x) { panels(); ta.focus(); if (low()) end(); } };
+  const panels = which => [['.ch-menu', '.ch-plus'], ['.ch-reps', '.ch-bolt']].forEach(([p, b]) => { const k = el.querySelector(p), on = p === which && k?.hidden; if (k) k.hidden = !on; f?.querySelector(b)?.setAttribute('aria-expanded', !!on); });
+  // a small window at the bottom of the chat; the chat behind it stays as it is
+  const sheet = (html, label) => {
+    el.querySelector('.ch-sheet')?.remove(); const s = document.createElement('div'), was = document.activeElement; s.className = 'ch-sheet'; s.dataset.noswipe = ''; s.innerHTML = `<div role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
+    const key = e => { if (!s.isConnected) return document.removeEventListener('keydown', key, true); if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, shut = () => { document.removeEventListener('keydown', key, true); s.remove(); if (was !== ta) was?.focus?.({ preventScroll: true }); };
+    const t0 = Date.now(); s.addEventListener('click', e => { if (e.target.closest('[data-shut]') || (e.target === s && Date.now() - t0 > 350)) shut(); }); document.addEventListener('keydown', key, true); el.append(s); s.close = shut; return s;
+  };
+  const react = async (x, e) => { const L = JSON.parse(JSON.stringify(x.rx || [])), mine = L.find(r => r.me), to = L.find(r => r.e === e); if (mine) { mine.n--; mine.me = false; } if (mine?.e !== e) { if (to) { to.n++; to.me = true; } else L.push({ e, n: 1, me: true }); }
+    const old = x.rx; x.rx = L.filter(r => r.n > 0); if (!x.rx.length) x.rx = null; const l = low(); paint(sending); if (l) end();
+    const { error } = await o.react(x.id, e).then(r => r, z => ({ error: z })); if (error) { x.rx = old; paint(sending); toast(errText(error), 'bad'); } else o.reload?.(); };
+  const menuFor = x => {
+    if (!x || x.wait || x.gone) return; ta?.blur(); const voice = !!chSecs(x), pdf = CH_PDF.test(x.photo || ''), who = (x.rx || []).filter(r => r.by || r.me).map(r => `${r.e} ${esc([r.me ? 'You' : '', r.by].filter(Boolean).join(', '))}`);
+    const s = sheet(`<div class="ch-rxs" role="group" aria-label="React">${CH_RX.map(e => `<button type="button" data-e="${e}" aria-pressed="${!!x.rx?.some(r => r.me && r.e === e)}">${e}</button>`).join('')}</div>${who.length && o.names ? `<p class="ch-whor">${who.join('<br>')}</p>` : ''}
+      <button type="button" data-a="reply">${chIc('reply')}Reply</button>${x.body ? `<button type="button" data-a="copy">${chIc('copy')}Copy text</button>` : ''}${o.makeTask ? `<button type="button" data-a="task">${chIc('task')}Make a task</button>` : ''}${x.photo && o.canDel?.(x) ? `<button type="button" data-a="del" class="bad">${chIc('bin')}Delete ${voice ? 'voice message' : pdf ? 'file' : 'photo'}</button>` : ''}<button type="button" data-shut>${chIc('x')}Cancel</button>`, 'Message');
+    s.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', () => { s.close(); react(x, b.dataset.e); }));
+    s.querySelector('[data-a=reply]').addEventListener('click', () => { s.remove(); setRe(x); });
+    s.querySelector('[data-a=copy]')?.addEventListener('click', () => { s.close(); navigator.clipboard?.writeText(x.body).then(() => toast('Copied', 'good'), () => toast('Couldn’t copy', 'bad')); });
+    s.querySelector('[data-a=task]')?.addEventListener('click', () => { s.close(); o.makeTask(x, sheet); });
+    s.querySelector('[data-a=del]')?.addEventListener('click', async e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.lastChild.textContent = 'Tap again to delete it for everyone'; return; } b.disabled = true; if (CH_AU.id === x.id) chStopAudio(); if (await wipe(x)) toast('Deleted', 'good'); s.close(); });
+    s.querySelector('[data-e]').focus({ preventScroll: true });
+  };
+  if (o.tools && f) {
+    const at = t => { const m = t.closest?.('[data-mid]'); return m && items.find(i => String(i.id) === m.dataset.mid); };
+    list.addEventListener('click', e => {
+      const g = e.target.closest('[data-go]'), r = e.target.closest('[data-rx]');
+      if (g) { const m = list.querySelector(`[data-mid="${CSS.escape(g.dataset.go)}"]`); if (!m) return toast('That message is further back', 'good'); m.scrollIntoView({ block: 'center', behavior: 'smooth' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1400); }
+      else if (r) react(at(r), r.dataset.rx); else if (e.target.closest('.ch-mo')) menuFor(at(e.target));
+    });
+    list.addEventListener('contextmenu', e => { const x = at(e.target); if (!x || e.target.closest('a[href]') && !touching) return; e.preventDefault(); if (!touching) menuFor(x); });
+    // hold: the menu. Pull to the right: reply.
+    let touching = false, h = null, st = null;
+    const off = () => { clearTimeout(h); h = null; if (st?.el) { st.el.style.transition = 'transform .16s'; st.el.style.transform = ''; const m = st.el; setTimeout(() => { m.style.transition = ''; }, 180); } };
+    list.addEventListener('touchstart', e => { off(); touching = true; const m = e.target.closest('[data-mid]'); if (!m || e.touches.length > 1 || e.target.closest('input')) { st = null; return; } const p = e.touches[0]; st = { x: p.clientX, y: p.clientY, m, item: at(m), d: 0 };
+      if (st.item?.gone) { st = null; return; } h = setTimeout(() => { if (!st) return; st.held = true; try { navigator.vibrate?.(12); } catch (_) {} menuFor(st.item); }, 430); }, { passive: true });
+    list.addEventListener('touchmove', e => { if (!st || st.held) return; const p = e.touches[0], dx = p.clientX - st.x, dy = p.clientY - st.y; if (Math.abs(dx) > 9 || Math.abs(dy) > 9) { clearTimeout(h); h = null; } if (!st.el && Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { st = null; return; }
+      if (st.el || dx > 14) { st.el = st.m; st.d = Math.max(0, Math.min(72, dx)); st.el.style.transform = `translateX(${st.d}px)`; } }, { passive: true });
+    const lift = e => { const s = st; off(); st = null; setTimeout(() => { touching = false; }, 400); if (!s) return; if (s.held) { if (e.cancelable) e.preventDefault(); } else if (s.el) { if (e.cancelable) e.preventDefault(); if (e.type === 'touchend' && s.d > 48) setRe(s.item); } };
+    list.addEventListener('touchend', lift); list.addEventListener('touchcancel', lift);
+    f.querySelector('.ch-plus').addEventListener('click', () => { panels('.ch-menu'); end(); }); f.querySelector('.ch-bolt')?.addEventListener('click', () => { panels('.ch-reps'); end(); });
+    el.querySelector('.ch-menu .ch-am')?.addEventListener('click', () => panels());
+    el.querySelector('.ch-menu [data-f=pdf]')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; panels(); if (!file) return;
+      if (file.size > 8 * 1024 * 1024) return toast('This file is too big. The limit is 8 MB.', 'bad'); const head = await file.slice(0, 5).text().catch(() => ''); if (head !== '%PDF-') return toast('Only PDF files can be sent. For anything else, send a photo of it.', 'bad');
+      setPick({ blob: new Blob([file], { type: 'application/pdf' }), pdf: true, name: file.name.slice(0, 80), src: '' }); ta.focus(); });
+    const reps = el.querySelector('.ch-reps');
+    if (reps) { reps.innerHTML = `<div>${o.replies.map(q => `<button type="button" data-r dir="auto">${esc(q)}</button>`).join('')}</div>${o.editReplies ? '<button type="button" class="ch-redit">Change these</button>' : ''}`;
+      reps.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { panels(); if (o.sendNow && !ta.value.trim() && !pick && !about) { if (sending) return; const x = re; setRe(null); return submit(b.textContent, null, null, x); } ta.value = [ta.value.trim(), b.textContent].filter(Boolean).join(' '); size(); ta.focus(); }));
+      reps.querySelector('.ch-redit')?.addEventListener('click', () => { panels(); o.editReplies(sheet); }); }
+    ta.addEventListener('focus', () => panels());
+  }
   sc.addEventListener('scroll', down, { passive: true }); dn.addEventListener('click', () => sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }));
   const wipe = async x => { const { error } = await sb.rpc(o.del || 'chat_delete_photo', { p_id: x.id }); if (error) { toast(errText(error), 'bad'); return false; } await sb.storage.from('chat-photos').remove([x.photo]).catch(() => {}); CH_URL.delete(x.photo); await o.reload?.(); return true; };
   const voOf = e => { const v = e.target.closest('.ch-vo'); return v && items.find(i => String(i.id) === v.dataset.vo); };
@@ -135,9 +202,9 @@ function chatMount(host, o) {
     f.querySelector('.ch-send').addEventListener('pointerdown', e => e.preventDefault());      // keep the phone's keyboard open
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); f.requestSubmit(); } });
     el.querySelector('.ch-unpick').addEventListener('click', () => { setPick(null); ta.focus(); });
-    f.querySelector('.ch-add input[type=file]')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    el.querySelector('.ch-add input[type=file], .ch-menu [data-f=photo]')?.addEventListener('change', async e => { const file = e.target.files[0]; e.target.value = ''; if (o.tools) panels(); if (!file) return;
       try { const blob = await chShrink(file); setPick({ blob, src: URL.createObjectURL(blob) }); ta.focus(); } catch (x) { toast(x.message, 'bad'); } });
-    f.addEventListener('submit', e => { e.preventDefault(); const t = ta.value.trim(), ph = pick, ab = about; if ((!t && !ph && !ab) || sending) return; ta.value = ''; setPick(null); setAbout(null); submit(t, ph, ab); });
+    f.addEventListener('submit', e => { e.preventDefault(); const t = ta.value.trim(), ph = pick, ab = about, rp = re; if ((!t && !ph && !ab) || sending) return; ta.value = ''; setPick(null); setAbout(null); setRe(null); if (o.tools) panels(); submit(t, ph, ab, rp); });
   }
   /* recording: tap the microphone, then send it or throw it away. Stops by itself after 2 minutes, or when the app is left. */
   const rb = el.querySelector('.ch-rec'); let rec = null, ready = null;
@@ -169,7 +236,7 @@ function chatMount(host, o) {
       ready = { blob, src: URL.createObjectURL(blob), secs, ext: R.type[1] }; if (send) recSend(); else { recTime(secs); recBar(true); } };
     R.mr.onstop = fin; try { if (R.mr.state === 'inactive') fin(); else R.mr.stop(); } catch (_) { fin(); }
   }
-  function recSend() { const v = ready; if (!v || sending) return; const ab = about; ready = null; recBar(false); setAbout(null); submit('', v, ab); }
+  function recSend() { const v = ready; if (!v || sending) return; const ab = about, rp = re; ready = null; recBar(false); setAbout(null); setRe(null); submit('', v, ab, rp); }
   if (rb) {
     f.querySelector('.ch-mic').addEventListener('click', recStart);
     rb.querySelector('.ch-rs').addEventListener('click', () => rec ? recStop(true) : recSend());
@@ -177,13 +244,13 @@ function chatMount(host, o) {
   }
   const away = () => { if (document.hidden && rec) recStop(false); };
   document.addEventListener('visibilitychange', away);
-  async function submit(t, ph, ab) {
-      sending = { me: true, body: t, wait: true, topic: o.topic?.(items), blob: ph?.src, secs: ph?.secs, about: ab }; paint(sending, true);
+  async function submit(t, ph, ab, rp) {
+      sending = { me: true, body: t, wait: true, pdf: ph?.pdf, file: ph?.name, re: rp ? { id: rp.id, me: !whose(rp), by: whose(rp), t: chSay(rp) } : null, topic: o.topic?.(items), blob: ph?.src || undefined, secs: ph?.secs, about: ab }; paint(sending, true);
       const go = async () => { let path = ph?.path || null;
-        if (ph && !path) { path = `${o.folder}/${chUuid()}${ph.secs ? `_${String(ph.secs).padStart(3, '0')}.${ph.ext}` : '.jpg'}`; const up = await sb.storage.from('chat-photos').upload(path, ph.blob, { contentType: ph.blob.type || 'image/jpeg', cacheControl: '31536000' }); if (up.error) return { error: { message: `The ${ph.secs ? 'voice message' : 'photo'} couldn’t be sent. Check your internet and try again.` } }; ph.path = path; CH_URL.set(path, { url: ph.src, until: Date.now() + 5 * 36e5 }); }
-        return o.send(t, sending.topic, path, ab); };
+        if (ph && !path) { path = `${o.folder}/${chUuid()}${ph.secs ? `_${String(ph.secs).padStart(3, '0')}.${ph.ext}` : ph.pdf ? '.pdf' : '.jpg'}`; const up = await sb.storage.from('chat-photos').upload(path, ph.blob, { contentType: ph.blob.type || 'image/jpeg', cacheControl: '31536000' }); if (up.error) return { error: { message: `The ${ph.secs ? 'voice message' : ph.pdf ? 'file' : 'photo'} couldn’t be sent. Check your internet and try again.` } }; ph.path = path; if (ph.src) CH_URL.set(path, { url: ph.src, until: Date.now() + 5 * 36e5 }); }
+        return o.send(t, sending.topic, path, ab, { reply: rp?.id, file: ph?.pdf ? ph.name : null }); };
       const { error } = await go().then(r => r || {}, x => ({ error: x }));
-      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph?.secs) { ready = ph; recTime(ph.secs); recBar(true); } else if (ph) setPick(ph); if (ab) setAbout(ab); size(); paint(null, true); toast(errText(error), 'bad'); }
+      sending = null; if (!error) paint(null, true); else { ta.value = ta.value ? [t, ta.value].filter(Boolean).join('\n') : t; if (ph?.secs) { ready = ph; recTime(ph.secs); recBar(true); } else if (ph) setPick(ph); if (ab) setAbout(ab); if (rp) setRe(rp); size(); paint(null, true); toast(errText(error), 'bad'); }
   }
   // Keep the message bar and the newest messages above the phone's keyboard. Three ways, because devices differ:
   // 1. ask the browser to make the page shorter when the keyboard opens (only while a chat is open)

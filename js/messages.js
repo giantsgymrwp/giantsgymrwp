@@ -96,11 +96,12 @@ async function msQuestions() {
 
 /* ---------- one chat ---------- */
 // with the members attached to messages (096); until that file is run, the chat works as before without them
+const msMembers = d => { d.items.forEach(x => { const m = d.members?.[x.id]; if (m) { x.about = m; if ((x.body || '').startsWith('👤 ')) x.body = ''; } }); return d; };
 async function msAbout(fn, a) {
   if (!MS.no096) {
     const r = await sb.rpc(fn + '_about', a);
     if (r.error && /_about|schema cache|could not find/i.test(r.error.message || '')) MS.no096 = true;
-    else { if (r.data) r.data.items.forEach(x => { const m = r.data.members[x.id]; if (m) { x.about = m; if ((x.body || '').startsWith('👤 ')) x.body = ''; } }); return r; }
+    else { if (r.data) msMembers(r.data); return r; }
   }
   return sb.rpc(fn, a);
 }
@@ -124,7 +125,7 @@ async function msOpen(o) {
   const me = MS.open = { key, load: () => load() }, alive = () => MS.open === me && (chat ? chat.live : host.isConnected);
   if ($('co-list')) msDraw();
   const load = async () => {
-    const { data: d, error } = await K.get(o.id).then(r => r, e => ({ error: e }));
+    const { data: d, error } = await chOpen(o.kind, o.id, () => K.get(o.id)).then(r => { if (r.data?.tools) msMembers(r.data); return r; }, e => ({ error: e }));
     if (!alive()) return;
     if (error) { if (!chat) { host.innerHTML = `<div class="ch-err"><p class="muted">${error.code === '42501' ? K.no : msMissing(error) ? `Run <b>${MS_FILE[o.kind]}</b> in Supabase to turn this on.` : esc(errText(error))}</p>${side ? '' : '<button class="btn btn-ghost" data-close>Close</button>'}</div>`; } return; }
     if (task) { raw = d.items; d.items = msTaskItems(raw, runs); }
@@ -141,7 +142,9 @@ async function msOpen(o) {
       hint: task ? (d.status === 'done' ? 'This task is finished. Reopen it to write again.' : '') : team ? (d.active ? '' : 'This person no longer works here.') : d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
       topic: L => o.kind === 'coach' ? [...L].reverse().find(x => !x.me)?.topic || 'general' : undefined,
       folder: d.folder, del: K.del, reload: () => load(), canDel: x => ME.role === 'owner' || (x.mine ?? (x.me && x.by === ME.name)),
-      send: async (t, topic, photo, who) => { const r = await K.send(o.id, t, photo, topic, who); if (!r.error) { await load(); msRefresh(); } return r; } });
+      ...(d.tools && { tools: true, names: team || task, react: (id, e) => chReact(o.kind, o.id, id, e), replies: d.quick?.length ? d.quick : MS_QUICK[o.kind], sendNow: team || task,
+        ...(msBoss() && { editReplies: s => msQuickEdit(o.kind, d.quick?.length ? d.quick : MS_QUICK[o.kind], s, () => { state = ' '; load(); }), makeTask: (x, s) => msMakeTask(x, s, { member: x.about || (team || task ? null : { id: o.id, name }), from: x.me ? x.by || ME.name : x.by || name }) }) }),
+      send: async (t, topic, photo, who, more) => { const r = await (d.tools ? chSend(o.kind, o.id, t, photo, topic, who, more) : K.send(o.id, t, photo, topic, who)); if (!r.error) { await load(); msRefresh(); } return r; } });
     const from = peek?.id; host.querySelector(':scope > .mp')?.remove(); host.classList.remove('has-mp');
     peek = memPeek(host, chat.el, side, full); if (from) about = '';
     chat.el.querySelector('.ch-card')?.addEventListener('click', () => peek.show(d.member || { id: task ? d.member_id : o.id, name: task ? 'Member' : name, code: d.code, section: d.section || o.section }));
@@ -158,6 +161,39 @@ async function msOpen(o) {
   };
   await load();
 }
+/* ---------- quick replies, and a message that becomes a task (103) ---------- */
+const MS_QUICK = {
+  staff: ['Ok', 'On it', 'Done', 'I will do it today', 'Please call me'],
+  task: ['On it', 'Need more time', 'Please send a photo', 'Ok, thank you', 'I will do it tomorrow'],
+  desk: ['Thank you, your payment is confirmed.', 'Please send the payment screenshot.', 'Please visit reception and we will help you.', 'Let me check and reply soon.', 'Your membership is renewed.'],
+  coach: ['Good work, keep going!', 'Please send a short video of your form.', 'How did the workout feel?', 'Lower the weight and slow down.', 'I will update your plan.'],
+};
+function msQuickEdit(kind, now, sheet, after) {
+  const s = sheet(`<h3>Quick replies</h3><form class="form" novalidate><p class="muted small" style="margin:0">For everyone who answers in ${{ staff: 'staff', task: 'task', desk: 'reception', coach: 'training' }[kind]} chats. One on each line, up to 12. English or اردو.</p>
+    <textarea name="q" rows="8" dir="auto" aria-label="Quick replies">${esc(now.join('\n'))}</textarea><div class="btn-row end"><button type="button" class="btn btn-ghost" data-shut>Cancel</button><button class="btn btn-primary">Save</button></div></form>`, 'Quick replies');
+  s.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const p = e.target.q.value.split('\n').map(x => x.trim()).filter(Boolean); if (p.length > 12) return toast('Please keep it to 12', 'bad');
+    await busy(e.target.querySelector('.btn-primary'), 'Saving…', async () => { const { error } = await sb.rpc('set_quick_replies', { p_kind: kind, p }); if (error) return toast(errText(error), 'bad'); s.close(); toast(p.length ? 'Quick replies saved' : 'Back to the usual ones', 'good'); after(); }); });
+}
+async function msMakeTask(x, sheet, { member, from }) {
+  const people = await taskPeople().catch(() => []); if (!people.length) return toast('Couldn’t load the team. Check your internet.', 'bad');
+  const body = (x.body || '').trim(), line = body.split('\n')[0], title = line.length > 80 ? line.slice(0, 77).replace(/\s+\S*$/, '') + '…' : line, more = body !== title ? body : '', att = chSecs(x) ? 'a voice message' : CH_PDF.test(x.photo || '') ? 'a PDF file' : x.photo ? 'a photo' : '';
+  const s = sheet(`<h3>Make a task</h3><form class="form" novalidate autocomplete="off"><label>Task<input name="title" maxlength="200" dir="auto" value="${esc(title)}" placeholder="What needs to be done?"></label>
+    <label>Details <span class="muted small">(optional)</span><textarea name="details" rows="2" dir="auto">${esc(more)}</textarea></label>
+    <label>Who does it?<select name="who"><option value="">Choose</option>${people.map(p => `<option value="${p.id}">${esc(p.full_name)} (${p.id === ME.user.id ? 'me' : ROLE_LABELS[p.role]}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''})</option>`).join('')}</select></label>
+    <div class="grid2"><label>Due<input type="date" name="due" value="${todayISO()}" min="${todayISO()}"></label><label class="check urgent-check"><input type="checkbox" name="urgent"> Urgent</label></div>
+    ${member ? `<label class="check"><input type="checkbox" name="mem" checked> <span>About ${esc(member.name)}</span></label>` : ''}${att ? `<p class="muted small" style="margin:0">The message has ${att}. It stays in this chat and is not copied to the task.</p>` : ''}
+    <p class="error" role="alert" hidden></p><div class="btn-row end"><button type="button" class="btn btn-ghost" data-shut>Cancel</button><button class="btn btn-primary">Give task</button></div></form>`, 'Make a task');
+  s.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target.elements, err = t => { const p = s.querySelector('.error'); p.textContent = t; p.hidden = !t; };
+    if (!f.title.value.trim()) return err('Write what needs to be done.'); if (!f.who.value) return err('Choose who does it.');
+    await busy(s.querySelector('.btn-primary'), 'Saving…', async () => {
+      const row = { title: f.title.value.trim(), details: [f.details.value.trim(), `From a message by ${from}`].filter(Boolean).join('\n'), assigned_to: f.who.value, due_date: f.due.value || todayISO(), urgent: f.urgent.checked, created_by: ME.user.id, status: 'open', ...(f.mem?.checked && { member_id: member.id }) };
+      const { error } = await sb.from('tasks').insert(row); if (error) return err(errText(error));
+      s.close(); toast(`Task given to ${f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}`, 'good'); updateTaskBadge();
+    });
+  });
+}
+
 /* ---------- task chats (092) ---------- */
 const MS_DID = { started: 'started this task', working: 'is working on it', waiting: 'is waiting', help: 'needs help', done: 'marked it done', reopened: 'opened it again', ask: 'asked for an update' };
 const MS_IDID = { started: 'started this task', working: 'are working on it', waiting: 'are waiting', help: 'need help', done: 'marked it done', reopened: 'opened it again', ask: 'asked for an update' };
