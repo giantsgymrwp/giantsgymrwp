@@ -224,7 +224,7 @@ const NOTIF_KINDS = {
   coach_message:    ['Message from a member', 'A member with Giants Plus asks about their plan', 'Their trainer, or the administrator if they have none'],
   plan_reviewed:    ['Workout plan approved or sent back', 'The medical supervisor approves a plan or sends it back', 'The trainer who made it'],
   member_expired_in: ['Expired member checked in', 'A member whose membership has ended (or who has no plan) punches in on the fingerprint machine (receptionists hear about their own section only)'],
-  bio_down:         ['Fingerprint machine not syncing', 'The gym laptop or the fingerprint machine stops sending for about 15 minutes in gym timings, and when it works again (receptionists hear in their own section’s timings only)'],
+  bio_down:         ['Fingerprint machine not syncing', 'The gym laptop stops syncing for about 15 minutes in gym timings (it says whether the gym phone has taken over or is off too), and when it works again (receptionists hear in their own section’s timings only)'],
   name_fixed:       ['Member name corrected', 'A receptionist or the manager corrects a member’s name (shows the old and new name)'],
   fee_edited:       ['Fee or receipt edited', 'A receptionist or manager changes a fee, plan dates or a receipt (amount, mode, date)'],
   discount_other:   ['Other discount given', 'A receptionist gives a discount other than Rs 100, 200 or 300 (on a registration or renewal)'],
