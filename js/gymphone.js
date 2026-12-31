@@ -150,20 +150,41 @@ async function gpStart() {
   try { const m = sessionStorage.getItem('gp-msg'); if (m) { sessionStorage.removeItem('gp-msg'); setTimeout(() => toast(m), 900); } } catch (_) {}
 }
 /* ---------- Staff → Logins → Manage: a receptionist's PIN ---------- */
-async function gpPinBox(s, el) {
+// The PIN is stored scrambled, so it can only be shown and sent right after it is set
+const gpPinText = (s, pin) => `Assalam-o-Alaikum ${s.full_name.split(' ')[0]}, your PIN for the ${ME.gym?.name || 'Giants Gym'} phone is ${pin}.\n\nOn the gym phone, tap Reception work, choose your name and enter this PIN. Tap Lock when you finish.\n\nPlease don’t share it: receipts made with it are in your name.`;
+function gpPinSend(s, box, pin) {
+  const href = waTo(s.phone, gpPinText(s, pin));
+  box.innerHTML = `<div class="gp-pinout"><span><small class="muted">New PIN for ${esc(s.full_name)}</small><b>${esc(pin)}</b></span>
+    ${href ? `<a class="btn btn-primary sm wa" href="${esc(href)}" target="_blank" rel="noopener">Send on WhatsApp</a>`
+      : `<form class="inline-form" novalidate><input name="ph" type="tel" inputmode="tel" placeholder="${esc(s.full_name.split(' ')[0])}’s WhatsApp number" aria-label="WhatsApp number"><button class="btn btn-ghost sm">Save number</button></form>`}
+    <button type="button" class="btn btn-ghost sm" data-cp>Copy message</button>
+    <small class="muted">Shown only now. To send it again later, set a new PIN.</small></div>`;
+  box.querySelector('[data-cp]').addEventListener('click', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(gpPinText(s, pin)); b.textContent = 'Copied ✓'; } catch (_) { toast('Couldn’t copy', 'bad'); } });
+  box.querySelector('form')?.addEventListener('submit', async e => {
+    e.preventDefault(); const v = e.target.ph.value.trim(); if (!waTo(v, 'x')) return toast('Enter a mobile number, like 0300 1234567', 'bad');
+    await busy(e.target.querySelector('.btn'), 'Saving…', async () => {
+      const { error } = await sb.from('staff').update({ phone: v }).eq('id', s.id); if (error) return toast(errText(error), 'bad');
+      s.phone = v; gpPinSend(s, box, pin);
+    });
+  });
+}
+const gpNewPin = () => { let p; do { p = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000); } while (/^(\d)\1{3}$/.test(p) || p === '1234' || p === '4321'); return p; };
+async function gpPinBox(s, el, fresh) {
   const { data: p, error } = await sb.rpc('phone_pin_info', { p_staff: s.id }).then(r => r, e => ({ error: e }));
   if (!el?.isConnected) return;
   if (error) { el.innerHTML = /phone_pin_info|schema cache/i.test(error.message || '') ? '<p class="hint small">For a gym phone PIN, run <b>105_phone_reception.sql</b> in Supabase.</p>' : ''; return; }
   if (!p) return;
   el.innerHTML = `<form class="form pw-form" novalidate autocomplete="off"><h3 class="sub-h">Gym phone PIN</h3>
-    <p class="muted small" style="margin:0">${p.set ? `PIN is set. ${p.last_used ? `Last used ${esc(chWhen(p.last_used))}.` : 'Not used yet.'}` : 'With a PIN, she can do reception work on the gym phone under her own name.'}</p>
-    <div class="inline-form"><input name="pin" type="text" inputmode="numeric" maxlength="4" placeholder="${p.set ? 'New PIN' : '4 numbers'}" aria-label="Gym phone PIN"><button class="btn btn-ghost sm">${p.set ? 'Change' : 'Set PIN'}</button>${p.set ? '<button type="button" class="btn btn-ghost sm danger" data-off>Remove</button>' : ''}</div></form>`;
+    <p class="muted small" style="margin:0">${p.set ? `PIN is set. ${p.last_used ? `Last used ${esc(chWhen(p.last_used))}.` : 'Not used yet.'}` : 'With a PIN, this receptionist can do reception work on the gym phone under their own name.'}</p>
+    <div class="inline-form"><input name="pin" type="text" inputmode="numeric" maxlength="4" placeholder="${p.set ? 'New PIN' : '4 numbers'}" aria-label="Gym phone PIN"><button type="button" class="btn btn-ghost sm" data-make>Make one</button><button class="btn btn-ghost sm" data-set>${p.set ? 'Change' : 'Set PIN'}</button>${p.set ? '<button type="button" class="btn btn-ghost sm danger" data-off>Remove</button>' : ''}</div></form><div data-out></div>`;
+  if (fresh) gpPinSend(s, el.querySelector('[data-out]'), fresh);
   const save = async (b, pin) => busy(b, 'Saving…', async () => {
     const { error: e2 } = await sb.rpc('phone_pin_set', { p_staff: s.id, p_pin: pin }); if (e2) return toast(errText(e2), 'bad');
-    toast(pin ? `PIN set. Tell it to ${s.full_name} in person.` : 'PIN removed', 'good'); gpPinBox(s, el);
+    toast(pin ? 'PIN set' : 'PIN removed', 'good'); gpPinBox(s, el, pin);
   });
   const f = el.querySelector('form');
-  f.addEventListener('submit', e => { e.preventDefault(); if (!/^\d{4}$/.test(f.pin.value)) return toast('The PIN must be 4 numbers', 'bad'); save(f.querySelector('.btn'), f.pin.value); });
+  f.addEventListener('submit', e => { e.preventDefault(); if (!/^\d{4}$/.test(f.pin.value)) return toast('The PIN must be 4 numbers', 'bad'); save(f.querySelector('[data-set]'), f.pin.value); });
+  f.querySelector('[data-make]').addEventListener('click', () => { f.pin.value = gpNewPin(); f.pin.focus(); });
   f.querySelector('[data-off]')?.addEventListener('click', e => { if (confirmInline(e.currentTarget, 'Remove?')) save(e.currentTarget, ''); });
 }
 

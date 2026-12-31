@@ -2795,3 +2795,9 @@ button.ch-add { border: 0; background: none; padding: 0; } .ch-plus svg { transi
 #gp-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
 /* not on the gym phone (the database refuses these too) */
 .on-phone :is([data-dates], [data-payedit], [data-paydel], [data-fremove], [data-funhide], #rc-edit, #rc-cancel, #close-box, [data-pt="expenses"], [data-pt="cancels"], #pw-btn, #mapp-on, #mapp-pin, [data-login]), .on-phone label.chip:has([name="disc"][value="other"]) { display: none !important; }
+.gp-pinout { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; margin-top: .8rem; padding: .8rem 1rem; border: 1px solid var(--brand-text); border-radius: 12px; }
+.gp-pinout > span { display: grid; flex: 1 1 100%; }
+.gp-pinout > span b { font-size: 1.7rem; letter-spacing: .2em; line-height: 1.3; }
+.gp-pinout > small { flex: 1 1 100%; }
+#ms-pin .inline-form { flex-wrap: wrap; }
+.btn.btn-primary.wa, .btn.btn-primary.wa:hover { color: var(--brand-ink); }
