@@ -25,11 +25,11 @@ function bioNowText(devs) {
   const d = devs.filter(x => x.sync_done).sort((a, b) => new Date(b.sync_done) - new Date(a.sync_done))[0];
   if (!d) return 'Tap <b>Sync now</b> to read the machine straight away instead of waiting for the next automatic sync.';
   const r = d.sync_result || {};
-  if (r.ok === false) return `<span class="warn-text">Last Sync now ${bioAgo(d.sync_done)}: the laptop couldn’t read the machine (${esc(r.error || 'no reason given')}). Check the machine is on and its cable is in.</span>`;
+  if (r.ok === false) return `<span class="warn-text">Last Sync now ${bioAgo(d.sync_done)}: the ${d.is_backup ? 'gym phone' : 'laptop'} couldn’t read the machine (${esc(r.error || 'no reason given')}). Check the machine is on and its cable is in.</span>`;
   const bits = [`${r.new || 0} new punch${r.new === 1 ? '' : 'es'}`, r.users != null ? `${r.users} people on the machine` : '', r.records != null ? `${r.records} records stored on it` : ''].filter(Boolean);
   const ch = r.roster_changes || {}, L = { added: 'added', renamed: 'renamed', removed: 'removed', switched_off: 'switched off', switched_on: 'switched on', made_admin: 'made super admin', made_user: 'made normal user', fingers_off: 'fingerprints taken off (kept on the laptop)', fingers_back: 'fingerprints put back' };
   const chText = Object.entries(L).map(([k, l]) => (ch[k] || []).length ? `${ch[k].length} ${l}` : '').filter(Boolean).join(', ');
-  return `Last Sync now ${bioAgo(d.sync_done)}: ${bits.join(' · ')}${chText ? ` · on the machine: ${chText}` : ''}${r.roster_error ? ` · <span class="warn-text">staff list not written: ${esc(r.roster_error)}</span>` : ''}.`;
+  return `Last Sync now ${bioAgo(d.sync_done)}${d.is_backup ? ', by the gym phone' : ''}: ${bits.join(' · ')}${chText ? ` · on the machine: ${chText}` : ''}${r.roster_error ? ` · <span class="warn-text">staff list not written: ${esc(r.roster_error)}</span>` : ''}.`;
 }
 // names behind the counts of the last Sync now ("Adnan (52)" as the laptop reports them)
 function bioNowWho(devs) {
@@ -189,26 +189,34 @@ async function drawBioPanel(box) {
   }));
   $('bio-now')?.addEventListener('click', async e => {
     const btn = e.currentTarget, line = $('bio-now-line');
-    btn.disabled = true; btn.textContent = 'Asking the laptop…';
-    const { error } = await sb.rpc('bio_sync_now');
-    if (error) { btn.disabled = false; btn.textContent = 'Sync now'; return toast(/bio_sync_now|schema cache/i.test(error.message) ? 'Run 059_bio_sync_now.sql in Supabase first.' : errText(error), 'bad'); }
-    const asked = Date.now();
-    line.textContent = 'Waiting for the gym laptop… (it checks every 15 seconds)';
+    btn.disabled = true; btn.textContent = 'Asking…';
+    // laptop on: it does it. Laptop off: the gym phone does (106)
+    const ask = late => sb.rpc('bio_sync_ask', { p_late: late }).then(r => r, e => ({ error: e }));
+    let { data: q, error } = await ask(false), old = false;
+    if (error && /bio_sync_ask|schema cache/i.test(error.message || '')) { old = true; ({ error } = await sb.rpc('bio_sync_now')); q = { to: 'laptop' }; }
+    const stop = html => { btn.disabled = false; btn.textContent = 'Sync now'; if (html) line.innerHTML = `<span class="warn-text">${html}</span>`; };
+    if (error) { stop(); return toast(/bio_sync_now|schema cache/i.test(error.message) ? 'Run 059_bio_sync_now.sql in Supabase first.' : errText(error), 'bad'); }
+    const nobody = x => `The laptop is off${x.laptop ? ` (last heard ${bioAgo(x.laptop)})` : ''}${x.phone ? ` and the gym phone isn’t answering (last heard ${bioAgo(x.phone)}). Turn on the laptop, or open Termux on the phone.` : '. Turn it on and try again.'} Punches are kept on the machine.`;
+    if (q.to === 'none') return stop(nobody(q));
+    let asked = Date.now(), who = q.to, tried = old || who === 'phone';
+    const say = () => { btn.textContent = who === 'phone' ? 'Asking the phone…' : 'Asking the laptop…'; line.textContent = who === 'phone' ? 'The laptop is off, so the gym phone is syncing. This can take a minute…' : 'Waiting for the gym laptop… (it checks every 15 seconds)'; };
+    say();
     const tick = async () => {
       if (!line.isConnected) return;
       const { data } = await sb.from('bio_devices').select('*').order('created_at');
-      const devs2 = data || [], done = devs2.filter(d => d.sync_done && new Date(d.sync_done) >= new Date(d.sync_req || 0) && new Date(d.sync_done).getTime() >= asked - 5000);
+      const done = (data || []).filter(d => d.sync_req && d.sync_done && new Date(d.sync_done) >= new Date(d.sync_req) && new Date(d.sync_done) >= (q.at ? new Date(q.at) : asked - 5000));      // the server's clock, not this device's
       if (done.length) {
-        btn.disabled = false; btn.textContent = 'Sync now';
-        const bad = done.find(d => d.sync_result && d.sync_result.ok === false);
-        toast(bad ? 'The laptop couldn’t read the machine' : 'Synced with the machine', bad ? 'bad' : 'good');
+        stop();
+        const bad = done.every(d => d.sync_result?.ok === false), by = done[0].is_backup ? 'gym phone' : 'laptop';
+        toast(bad ? `The ${by} couldn’t read the machine` : `Synced by the ${by}`, bad ? 'bad' : 'good');
         return drawBioPanel(box);
       }
-      if (Date.now() - asked > 75000) {
-        btn.disabled = false; btn.textContent = 'Sync now';
-        line.innerHTML = '<span class="warn-text">The gym laptop didn’t answer. Check that it’s on and awake, connected to the internet, and that <b>3-Start automatic sync</b> is running with version 1.6.</span>';
-        return;
+      if (!tried && Date.now() - asked > 60000) {        // it was on a moment ago, but didn't answer
+        tried = true; const r = await ask(true);
+        if (r.data?.to === 'phone') { who = 'phone'; q = r.data; asked = Date.now(); say(); }
       }
+      if (Date.now() - asked > (who === 'phone' ? 150000 : 90000)) return stop(who === 'phone' ? 'The gym phone didn’t finish. Check it is on the gym Wi-Fi, then open Termux on it. Punches are kept on the machine.'
+        : 'The gym laptop didn’t answer. Check that it’s on and awake, connected to the internet, and that <b>3-Start automatic sync</b> is running.');
       setTimeout(tick, 3000);
     };
     setTimeout(tick, 3000);
