@@ -1,5 +1,23 @@
 // Shared helpers for every page
-const sb = window.supabase.createClient(GG_CONFIG.SUPABASE_URL, GG_CONFIG.SUPABASE_KEY);
+// A login can end while the app stays open (a tab left for long, or the login ended on another screen). The server then
+// answers 401: renew the login and send the request again, or say clearly that it's time to log in.
+const signedIn = () => typeof ME !== 'undefined' && !!ME.user && !logout.on;
+async function ggFetch(url, opt = {}) {
+  const res = await fetch(url, opt);
+  if (res.status !== 401 || !/\/rest\/v1\//.test(String(url)) || !signedIn()) return res;
+  const { data } = await sb.auth.refreshSession().catch(() => ({})), t = data?.session?.access_token;
+  if (!t) { if (navigator.onLine !== false) loginEnded(); return res; }
+  const headers = new Headers(opt.headers); headers.set('Authorization', `Bearer ${t}`);
+  return fetch(url, { ...opt, headers });
+}
+function loginEnded() {
+  if (!signedIn() || document.getElementById('login-ended')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="notif-gate" id="login-ended" role="alertdialog" aria-modal="true" aria-labelledby="le-t"><div class="ng-card"><h2 id="le-t">Please log in again</h2>
+    <p class="muted">Your login on this screen has ended. Anything you hadn’t saved is not saved.</p><div class="ng-btns"><button class="btn btn-primary" id="le-go">Log in</button></div></div></div>`);
+  const b = document.getElementById('le-go'); b.addEventListener('click', () => { location.href = 'index.html'; }); b.focus();
+}
+const sb = window.supabase.createClient(GG_CONFIG.SUPABASE_URL, GG_CONFIG.SUPABASE_KEY, { global: { fetch: ggFetch } });
+sb.auth.onAuthStateChange?.(e => { if (e === 'SIGNED_OUT') loginEnded(); });
 
 const ROLE_LABELS = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer', worker: 'Support staff', phone: 'Gym phone' };
 
@@ -43,6 +61,7 @@ async function loadIdentity() {
 }
 
 async function logout() {
+  logout.on = true;
   if (typeof ME !== 'undefined' && (ME.onPhone || ME.role === 'phone')) await sb.rpc('phone_lock').then(() => {}, () => {});
   if (typeof pushForget === 'function') await pushForget();
   await sb.auth.signOut();
