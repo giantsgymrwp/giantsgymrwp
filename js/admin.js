@@ -217,7 +217,7 @@ const LOGINS = {
           <li class="${s.active ? '' : 'off'}">
             <span class="who"><span class="avatar ${s.section ? 'sec-' + s.section : ''}">${esc(initials(s.full_name))}</span>
               <span><strong>${esc(s.full_name)}</strong>${s.id === ME.user.id ? ' <span class="muted small">(you)</span>' : ''}<br>
-              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : s.role === 'phone' ? ' · backup, messages and check-ins only' : ''}</span>
+              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : s.role === 'phone' ? ' · receptionists use it with their PIN' : ''}</span>
               <span class="muted small">${s.email ? ' · ' + esc(s.email) : ''}</span></span></span>
             <span class="row-end">${canManage(s) ? `<label class="acc-switch" title="${s.active ? 'Turn off this login' : 'Turn this login back on'}">
                 <input type="checkbox" data-acc="${s.id}" ${s.active ? 'checked' : ''}><span class="track"></span><span class="acc-lbl">${s.active ? 'Access on' : 'Access off'}</span></label>`
@@ -257,7 +257,7 @@ function staffFields(s = {}) {
         <option value="ladies" ${s.section === 'ladies' ? 'selected' : ''}>Ladies</option>
         <option value="" ${(role !== 'front_desk' && !s.section) ? 'selected' : ''}>Both sections</option></select></label>
     </div>
-    ${ME.role === 'owner' ? `<p class="hint small" data-phone-note ${role === 'phone' ? '' : 'hidden'}>For a phone that stays at the gym. It shows gents members in gents timing and ladies members in ladies timing, and only messages, check-ins and member IDs: no payments, no phone numbers.</p>` : ''}`;
+    ${ME.role === 'owner' ? `<p class="hint small" data-phone-note ${role === 'phone' ? '' : 'hidden'}>For a phone that stays at the gym. It shows gents members in gents timing and ladies members in ladies timing, with messages, check-ins and member IDs. For payments and registrations, a receptionist enters her own PIN on it.</p>` : ''}`;
 }
 // Managers always cover both sections
 function wireRoleSection(form) {
@@ -351,12 +351,14 @@ function manageStaff(s) {
       <p class="error" id="ms-err" role="alert" hidden></p>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ms-save">Save</button></div>
     </form>
+    ${s.role === 'front_desk' ? '<div id="ms-pin"></div>' : ''}
     ${s.role === 'phone' ? '<p class="muted small">To change the password, use Change password in the menu on the gym phone.</p>' : ''}
     <form id="pw-form" class="form pw-form" novalidate autocomplete="off" ${s.role === 'phone' ? 'hidden' : ''}>
       <h3 class="sub-h">Set a new password</h3>
       <div class="inline-form"><input name="password" type="text" minlength="8" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password">
       <button class="btn btn-ghost sm" id="pw-save">Change</button></div>
     </form>` });
+  if (s.role === 'front_desk') gpPinBox(s, body.querySelector('#ms-pin'));
   const form = body.querySelector('#ms-form');
   wireRoleSection(form);
   form.addEventListener('submit', async e => {

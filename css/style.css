@@ -2779,3 +2779,19 @@ button.ch-add { border: 0; background: none; padding: 0; } .ch-plus svg { transi
 .gp-in li .muted { white-space: nowrap; }
 .bp-code { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .5rem 0; }
 .bp-code strong { font-size: 1.7rem; letter-spacing: .08em; }
+.gp .gp-unlock { display: grid; gap: .1rem; padding: .8rem 1rem; text-align: center; }
+.gp-unlock small { font-weight: 500; font-size: .8rem; }
+.gp-card { justify-self: start; }
+.gp-pin fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.gp-pin legend { font-weight: 700; margin-bottom: .5rem; }
+.gp-who { display: flex !important; flex-direction: row !important; align-items: center; gap: .8rem !important; border: 1px solid var(--border); border-radius: 12px; padding: .7rem .9rem; min-height: 56px; }
+.gp-who input { width: 1.2rem; height: 1.2rem; min-height: 0; flex: none; accent-color: var(--brand-text); }
+.gp-who span { display: grid; }
+.gp-who b { color: var(--text); }
+.gp-who:has(:checked) { border-color: var(--brand-text); }
+.gp-who.off { opacity: .6; }
+.gp-pinbox { font-size: 1.6rem !important; letter-spacing: .6em; text-align: center; }
+#gp-bar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .45rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+#gp-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+/* not on the gym phone (the database refuses these too) */
+.on-phone :is([data-dates], [data-payedit], [data-paydel], [data-fremove], [data-funhide], #rc-edit, #rc-cancel, #close-box, [data-pt="expenses"], [data-pt="cancels"], #pw-btn, #mapp-on, #mapp-pin, [data-login]), .on-phone label.chip:has([name="disc"][value="other"]) { display: none !important; }

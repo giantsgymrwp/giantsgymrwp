@@ -13,7 +13,9 @@ VIEWS.phone = {
       <a class="btn btn-ghost gp-msgs" href="#messages">Messages <b id="gp-msgs" hidden></b></a>
       <label class="gp-find"><span>Find a member</span><input type="search" id="gp-q" placeholder="Name or number" value="${esc(GP.q)}" autocomplete="off"></label>
       <div id="gp-list" aria-live="polite"></div>
+      ${ME.onPhone ? '' : '<button class="btn btn-primary gp-unlock" id="gp-unlock">Reception work<small>Payments, registrations, member cards. Needs your PIN.</small></button>'}
       <section class="panel" id="gp-today"></section></div>`;
+    $('gp-unlock')?.addEventListener('click', gpUnlock);
     $('gp-q').addEventListener('input', debounce(e => { GP.q = e.target.value.trim(); gpFind(); }, 300));
     clearInterval(GP.t); GP.t = setInterval(() => { if (!$('gp-now')) return clearInterval(GP.t); if (!document.hidden) gpHome(); }, 60000);
     msBadge(); await gpHome(); if (GP.q) await gpFind();
@@ -47,7 +49,7 @@ function gpDraw() {
       ${m.bio == null || m.finger || !['active', 'ahead', 'none'].includes(m.state) ? '' : `<p class="muted small">${m.finger === false ? 'Finger not scanned yet.' : 'Goes on the machine at the next sync.'} On the machine: M/OK, User Mgt., All Users, ${esc(m.name.split(' ')[0])}, Edit, Fingerprint, then the same finger 3 times.</p>`}
       <div class="btn-row wrap">${m.state === 'pending' ? '' : m.in ? `<span class="gp-ok">✓ Checked in at ${gpTime(m.in)}</span>` : `<button class="btn btn-primary" data-gp-in="${i}">Check in</button>`}
         ${m.bio == null ? `<button class="btn btn-ghost" data-gp-id="${i}">Give Machine ID</button>` : ''}<button class="btn btn-ghost" data-gp-msg="${i}">Message</button></div>
-      ${m.state === 'ended' ? '<p class="muted small">Renewals and payments are taken by the receptionist.</p>' : ''}</article>`).join('')
+      ${ME.onPhone ? `<button class="link-btn small gp-card" data-gp-card="${i}">Open member card</button>` : m.state === 'ended' ? '<p class="muted small">To renew, tap Reception work and enter your PIN.</p>' : ''}</article>`).join('')
     : `<p class="muted small">${GP.h && !GP.h.gents && !GP.h.ladies ? 'Members can be found when their section is open.' : 'Nobody found in the section that is open now.'}</p>`;
   const act = (sel, fn, done) => box.querySelectorAll(`[data-gp-${sel}]`).forEach(b => b.addEventListener('click', () => busy(b, '…', async () => {
     const i = +b.getAttribute('data-gp-' + sel), m = GP.list[i], { data, error } = await sb.rpc(fn, { p_member: m.id }).then(r => r, e => ({ error: e }));
@@ -55,6 +57,7 @@ function gpDraw() {
     if (GP.list[i]?.id === m.id) GP.list[i] = data; toast(done(data), 'good'); gpDraw(); gpHome();
   })));
   act('in', 'phone_checkin', m => `${m.name} is checked in`); act('id', 'phone_give_id', m => `Machine ID ${m.bio} given`);
+  box.querySelectorAll('[data-gp-card]').forEach(b => b.addEventListener('click', () => openMember(GP.list[+b.dataset.gpCard].id)));
   box.querySelectorAll('[data-gp-msg]').forEach(b => b.addEventListener('click', () => { const m = GP.list[+b.dataset.gpMsg]; msOpen({ kind: 'desk', id: m.id, name: m.name, section: m.section }); }));
 }
 // new message from the phone: only members of the open section, found without showing phone numbers
@@ -66,6 +69,102 @@ function gpPickMember(pick) {
     box.innerHTML = (data || []).map((m, i) => `<button class="ms-item" data-i="${i}"><b>${esc(m.name)}</b> <span class="muted small">${esc(m.code || '')}</span></button>`).join('') || '<p class="muted small">Nobody found in the section that is open now.</p>';
     box.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { const m = data[+b.dataset.i]; pick({ id: m.id, full_name: m.name, section: m.section }); }));
   }, 300));
+}
+
+/* ---------- reception work on the phone (105): choose your name, enter your PIN ----------
+   While it is open, the database treats every request from this phone as hers. It locks when she taps Lock,
+   after 5 minutes without a touch, and whenever the app is opened again. */
+const GP_IDLE = 5 * 60000;
+const GP_VIEWS = ['phone', 'messages', 'members', 'online', 'whatsapp', 'payments', 'attendance', 'fees', 'requests', 'shop', 'lockers', 'inventory', 'tasks'];
+async function gpUnlock() {
+  const body = openModal({ title: 'Reception work', body: '<div class="charging"><span></span></div>' });
+  const { data, error } = await sb.rpc('phone_people').then(r => r, e => ({ error: e }));
+  if (!body.isConnected) return;
+  if (error) { body.innerHTML = `<p class="hint">${/phone_people|schema cache/i.test(error.message || '') ? 'Run <b>105_phone_reception.sql</b> in Supabase to turn this on.' : esc(errText(error))}</p>`; return; }
+  if (!data.length) { body.innerHTML = '<p class="muted">No receptionist’s section is open now.</p>'; return; }
+  const can = data.filter(p => p.ok);
+  body.innerHTML = `<form class="form gp-pin" novalidate autocomplete="off"><fieldset><legend>Who are you?</legend>
+      ${data.map(p => `<label class="gp-who ${p.ok ? '' : 'off'}"><input type="radio" name="who" value="${p.id}" ${p.ok ? '' : 'disabled'} ${can.length === 1 && p.ok ? 'checked' : ''}><span><b>${esc(p.name)}</b><small class="muted">${esc(p.why || SECTION_LABEL[p.section] || '')}</small></span></label>`).join('')}</fieldset>
+    ${can.length ? `<label>Your PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="gp-pinbox"></label>
+      <p class="muted small" style="margin:0">Receipts and cash count towards your day. Tap Lock when you finish.</p>
+      <p class="error" role="alert" hidden></p><div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Open</button></div>`
+      : '<p class="hint small">The administrator sets PINs in Staff, Logins, Manage.</p>'}</form>`;
+  const f = body.querySelector('form'), err = t => { const p = f.querySelector('.error'); p.textContent = t; p.hidden = !t; };
+  if (!can.length) return;
+  if (can.length === 1) f.pin.focus();
+  f.addEventListener('change', e => { if (e.target.name === 'who') f.pin.focus(); });
+  f.pin.addEventListener('input', () => { f.pin.value = f.pin.value.replace(/\D/g, ''); if (f.pin.value.length === 4 && f.who.value) f.requestSubmit(); });
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); if (f.dataset.busy) return; err('');
+    if (!f.who.value) return err('Choose your name.'); if (f.pin.value.length !== 4) return err('Enter your 4-number PIN.');
+    f.dataset.busy = 1;
+    await busy(f.querySelector('.btn-primary'), 'Opening…', async () => {
+      const { data: r, error: e2 } = await sb.rpc('phone_unlock', { p_staff: f.who.value, p_pin: f.pin.value }).then(x => x, x => ({ error: x }));
+      if (e2 || !r?.ok) { f.pin.value = ''; f.pin.focus(); return err(e2 ? errText(e2) : r.msg); }
+      if (!await gpAs(r)) return err('Couldn’t open it. Check the internet and try again.');
+      closeModal(); currentView = null; await route(true); toast(`Open for ${r.name}`, 'good');
+    });
+    delete f.dataset.busy;
+  });
+}
+// the app now works as this receptionist
+async function gpAs(r) {
+  const { data: d, error } = await sb.rpc('desk_status').then(x => x, x => ({ error: x }));
+  if (error || d?.role !== 'front_desk') { sb.rpc('phone_lock').then(() => {}, () => {}); return false; }     // the database didn't switch: stay locked
+  ME.onPhone = true;
+  ME.user = { ...ME.user, id: r.id }; ME.staff = { ...ME.staff, id: r.id, full_name: r.name, role: 'front_desk', section: r.section };
+  ME.role = 'front_desk'; ME.name = r.name; ME.section = r.section; ME.closed = false; ME.desk = d;
+  RECV_STAFF = null; if (typeof STAFF_NAMES !== 'undefined') STAFF_NAMES = null;
+  await loadTestIds();
+  document.body.classList.add('on-phone');
+  setupShell({ user: ME.user, staff: ME.staff, gym: ME.gym }); $('me-role').textContent = `Gym phone · ${SECTION_LABEL[r.section] || 'Reception'}`;
+  let bar = $('gp-bar'); if (!bar) { bar = document.createElement('div'); bar.id = 'gp-bar'; $('content').before(bar); }
+  bar.innerHTML = `<span><b>${esc(r.name)}</b> is using this phone</span><button type="button" class="btn btn-primary sm" id="gp-lock">Lock</button>`;
+  $('gp-lock').addEventListener('click', () => gpLock());
+  let last = Date.now(), told = Date.now(), busyT = false;
+  const seen = () => { last = Date.now(); };
+  ['pointerdown', 'keydown', 'input'].forEach(e => addEventListener(e, seen, { passive: true, capture: true }));
+  const check = async () => {
+    if (!ME.onPhone || busyT) return;
+    if (Date.now() - last > GP_IDLE) return gpLock('Locked: nobody used it for 5 minutes.');
+    if (Date.now() - told < 60000 || last < told) return;
+    busyT = true; const at = Date.now(), t = await sb.rpc('phone_touch').then(x => x, x => ({ error: x })); busyT = false;
+    if (t.error) { if (Date.now() - told > 7 * 60000) gpLock('Locked: no internet.'); return; }
+    if (t.data !== true) return gpLock('Locked. If your section is still open, enter your PIN again.');
+    told = at;
+  };
+  setInterval(check, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  return true;
+}
+// Locking starts the app again, so nothing she opened stays on the phone
+async function gpLock(why) {
+  if (!ME.onPhone) return; ME.onPhone = false;
+  $('content').innerHTML = ''; if ($('modal')) closeModal(); document.body.classList.remove('on-phone'); $('gp-bar')?.remove();
+  try { sessionStorage.setItem('gp-msg', why || 'Locked'); } catch (_) {}
+  await Promise.race([sb.rpc('phone_lock').then(() => {}, () => {}), new Promise(r => setTimeout(r, 4000))]);
+  history.replaceState(null, '', location.pathname + '#phone'); location.reload();
+}
+// the app was opened: whoever used the phone before is out
+async function gpStart() {
+  await sb.rpc('phone_lock').then(() => {}, () => {});
+  try { const m = sessionStorage.getItem('gp-msg'); if (m) { sessionStorage.removeItem('gp-msg'); setTimeout(() => toast(m), 900); } } catch (_) {}
+}
+/* ---------- Staff → Logins → Manage: a receptionist's PIN ---------- */
+async function gpPinBox(s, el) {
+  const { data: p, error } = await sb.rpc('phone_pin_info', { p_staff: s.id }).then(r => r, e => ({ error: e }));
+  if (!el?.isConnected) return;
+  if (error) { el.innerHTML = /phone_pin_info|schema cache/i.test(error.message || '') ? '<p class="hint small">For a gym phone PIN, run <b>105_phone_reception.sql</b> in Supabase.</p>' : ''; return; }
+  if (!p) return;
+  el.innerHTML = `<form class="form pw-form" novalidate autocomplete="off"><h3 class="sub-h">Gym phone PIN</h3>
+    <p class="muted small" style="margin:0">${p.set ? `PIN is set. ${p.last_used ? `Last used ${esc(chWhen(p.last_used))}.` : 'Not used yet.'}` : 'With a PIN, she can do reception work on the gym phone under her own name.'}</p>
+    <div class="inline-form"><input name="pin" type="text" inputmode="numeric" maxlength="4" placeholder="${p.set ? 'New PIN' : '4 numbers'}" aria-label="Gym phone PIN"><button class="btn btn-ghost sm">${p.set ? 'Change' : 'Set PIN'}</button>${p.set ? '<button type="button" class="btn btn-ghost sm danger" data-off>Remove</button>' : ''}</div></form>`;
+  const save = async (b, pin) => busy(b, 'Saving…', async () => {
+    const { error: e2 } = await sb.rpc('phone_pin_set', { p_staff: s.id, p_pin: pin }); if (e2) return toast(errText(e2), 'bad');
+    toast(pin ? `PIN set. Tell it to ${s.full_name} in person.` : 'PIN removed', 'good'); gpPinBox(s, el);
+  });
+  const f = el.querySelector('form');
+  f.addEventListener('submit', e => { e.preventDefault(); if (!/^\d{4}$/.test(f.pin.value)) return toast('The PIN must be 4 numbers', 'bad'); save(f.querySelector('.btn'), f.pin.value); });
+  f.querySelector('[data-off]')?.addEventListener('click', e => { if (confirmInline(e.currentTarget, 'Remove?')) save(e.currentTarget, ''); });
 }
 
 /* ---------- Settings → Biometric: connect the phone's backup sync ---------- */

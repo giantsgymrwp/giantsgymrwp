@@ -43,6 +43,7 @@ async function loadIdentity() {
 }
 
 async function logout() {
+  if (typeof ME !== 'undefined' && (ME.onPhone || ME.role === 'phone')) await sb.rpc('phone_lock').then(() => {}, () => {});
   if (typeof pushForget === 'function') await pushForget();
   await sb.auth.signOut();
   window.location.href = 'index.html';

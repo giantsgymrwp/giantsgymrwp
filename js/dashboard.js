@@ -71,7 +71,7 @@ const navIcon = id => `<svg class="nav-ic" viewBox="0 0 24 24" fill="none" strok
 
 function renderNav(role) {
   let i = 0;
-  const mine = NAV.filter(n => n.roles.includes(role) && !n.logo && (ME.practice ? PR_VIEWS.includes(n.id) : !n.practice));
+  const mine = NAV.filter(n => (ME.onPhone ? GP_VIEWS.includes(n.id) : n.roles.includes(role)) && !n.logo && (ME.practice ? PR_VIEWS.includes(n.id) : !n.practice));
   $('nav').innerHTML = NAV_GROUPS.map(([title, ids]) => {
     const items = ids.map(id => mine.find(n => n.id === id)).filter(Boolean)
       .sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0));
@@ -119,8 +119,8 @@ async function route(force = false) {
   if (ME.closed && !CLOSED_OK.includes(view)) { currentView = null; return showClosed(ME.desk); }
   if (ME.closed && [...document.querySelectorAll('#nav .nav-item')].some(a => !CLOSED_OK.includes(a.dataset.view))) closedNav();
   const nav = NAV.find(n => n.id === view);
-  if (!nav || !nav.ready || !nav.roles.includes(ME.role) || !VIEWS[view]) view = 'dashboard';
-  if (ME.role === 'phone' && view === 'dashboard') view = 'phone';
+  if (!nav || !nav.ready || !(ME.onPhone ? GP_VIEWS.includes(view) : nav.roles.includes(ME.role)) || !VIEWS[view]) view = 'dashboard';
+  if ((ME.role === 'phone' || ME.onPhone) && view === 'dashboard') view = 'phone';
   if (ME.practice ? !PR_VIEWS.includes(view) : nav?.practice) view = ME.practice ? 'practice' : 'dashboard';
   if (view === currentView && !force) return;
   currentView = view;
@@ -579,7 +579,7 @@ function trainingBadge() {
     const att = attFromScan(location.hash);
     // Opened by tapping a phone notification while the app was closed (…/app.html#go/task:ID)
     const go = location.hash.startsWith('#go/') ? decodeURIComponent(location.hash.slice(4)) : ''; if (go) history.replaceState(null, '', location.pathname);
-    if (ME.role === 'phone') { setupTopTools(); msLive(); msRefresh(); route(); if (go) goNotif({ link: go, read_at: 'x' }); return; }      // the gym phone only has its own screen and Messages
+    if (ME.role === 'phone') { await gpStart(); setupTopTools(); msLive(); msRefresh(); route(); if (go) goNotif({ link: go, read_at: 'x' }); return; }      // the gym phone only has its own screen and Messages
     updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); if (typeof dtBadge === 'function') dtBadge().catch(() => {}); if (typeof msLive === 'function') { msLive(); msRefresh(); } fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500); setTimeout(() => typeof mreqBadge === 'function' && mreqBadge().catch(() => {}), 1200);
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route(); if (go) goNotif({ link: go, read_at: 'x' });

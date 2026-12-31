@@ -231,11 +231,12 @@ const NOTIF_KINDS = {
   shop_price:       ['Shop price changed', 'A receptionist sells a shop item for a different price than the list'],
   locker_price:     ['Locker fee changed', 'A receptionist takes a different locker fee than the monthly fee'],
   shop_low:         ['Shop item running low', 'A shop item goes down to its “warn when it’s down to” number'],
+  phone_pin:        ['Wrong PIN on the gym phone', 'Someone enters a wrong PIN 5 times on the gym phone'],
   inventory_issue:  ['Inventory problem', 'A machine is reported for repair / out of order, something runs low, or is added to the buy list'],
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], fee_edited: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], phone_pin: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -264,6 +265,7 @@ function notifAgo(ts) {
 }
 
 async function loadNotifs() {
+  if (ME.onPhone) return;                                   // the phone keeps showing its own, not hers
   const { data, error } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
   if (error) { NOTIF.ok = false; drawBell(); return; }
   NOTIF.ok = true;
@@ -408,7 +410,7 @@ function startNotifs() {
 
 // A login switched off in Staff: sign them out
 async function checkMyAccess() {
-  if (!ME.staff || ME.role === 'owner') return;
+  if (!ME.staff || ME.role === 'owner' || ME.onPhone) return;
   const { data, error } = await sb.from('staff').select('active').eq('id', ME.user.id).maybeSingle();
   if (error || (data && data.active)) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="notif-gate"><div class="ng-card"><h2>Access turned off</h2>
