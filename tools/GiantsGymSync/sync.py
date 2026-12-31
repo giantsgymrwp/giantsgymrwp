@@ -10,10 +10,15 @@ typed on the machine: only the fingerprint is scanned there. Staff switched off 
   py sync.py --once   send new punches once, then stop
   py sync.py          keep running: send new punches every few minutes (what Windows starts)
   py sync.py --stop   ask the running copy to stop
+
+On the gym phone (Termux) the same file runs as a BACKUP (backup = yes in settings.ini, made by --setup-phone):
+it waits while the laptop is working, takes over about 10 minutes after the laptop goes quiet, and stops when the
+laptop is back. As a backup it only sends punches and adds new people to the machine. It never removes anyone,
+never switches anyone off and never touches fingerprints or the machine's clock: those jobs stay with the laptop.
 """
 import base64, configparser, datetime as dt, json, logging, logging.handlers, os, socket, sys, time, urllib.error, urllib.request
 
-VERSION = '2.0'
+VERSION = '2.1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(HERE, 'settings.ini')
 STATE_PATH = os.path.join(HERE, 'state.json')
@@ -41,6 +46,7 @@ def load_cfg():
         raise SystemExit('settings.ini is missing. Put it in the same folder as sync.py.')
     g = lambda s, k, d=None: c.get(s, k, fallback=d).strip()
     cfg = {
+        'backup': g('sync', 'backup', 'no').lower() in ('yes', 'true', '1'),
         'ip': g('machine', 'device_ip', '192.168.1.201'),
         'port': int(g('machine', 'port', '4370') or 4370),
         'comm_key': int(g('machine', 'comm_key', '0') or 0),
@@ -110,6 +116,29 @@ SUPER_ADMIN = 14           # ZKTeco "super admin" (can open the machine's menu)
 def is_plain(u):
     """A normal user (not an admin / enroller): the only kind this program changes."""
     return (u.privilege or 0) & ~DISABLED == 0
+
+
+def add_new_people(conn, roster):
+    """Backup only: put people the machine doesn't have yet on it, so they can scan a finger. Changes nobody else."""
+    users = conn.get_users() or []
+    have, next_uid, added = {str(u.user_id).strip() for u in users}, max([u.uid for u in users] + [0]) + 1, []
+    todo = [r for r in roster.get('users') or [] if str(r.get('id', '')).isdigit() and r.get('on', True) and str(int(r['id'])) not in have]
+    if not todo:
+        return added
+    conn.disable_device()
+    try:
+        for r in todo:
+            uid_s = str(int(r['id']))
+            name = machine_name(r.get('name'), r.get('staff', int(uid_s) <= 10))
+            conn.set_user(uid=next_uid, name=name, privilege=0, password='', group_id='', user_id=uid_s, card=0)
+            added.append('%s (%s)' % (name, uid_s))
+            next_uid += 1
+    finally:
+        try:
+            conn.enable_device()
+        except Exception:
+            pass
+    return added
 
 
 _IGNORED = set()   # machine IDs whose switch-off this machine drops: don't rewrite them every sync (it locks the screen)
@@ -324,13 +353,17 @@ def park_fingers(conn, roster, switch_off=True):
     return out
 
 
+class _Backup(Exception):
+    """Backup mode: the rest of the laptop's jobs are skipped."""
+
+
 def read_machine(cfg, roster=None, force_fp=False):
     """Connect to the machine, update its staff list (if roster given) and return (punches, info).
     Punches are (user_id, naive local datetime, status)."""
     try:
         from zk import ZK
     except ImportError:
-        raise SystemExit('The "pyzk" package is missing. Double-click 1-Install.bat first.')
+        raise SystemExit('The "pyzk" package is missing. ' + ('Run the setup command again.' if cfg['backup'] else 'Double-click 1-Install.bat first.'))
     zk = ZK(cfg['ip'], port=cfg['port'], timeout=15, password=cfg['comm_key'], force_udp=cfg['udp'], ommit_ping=True)
     conn = zk.connect()
     try:
@@ -348,13 +381,21 @@ def read_machine(cfg, roster=None, force_fp=False):
             mt = conn.get_time()
             drift = (mt - dt.datetime.now()).total_seconds()
             info['clock_drift_s'] = round(drift)
-            if cfg['set_clock'] and abs(drift) > 60:
+            if cfg['set_clock'] and not cfg['backup'] and abs(drift) > 60:
                 conn.set_time(dt.datetime.now())
                 log.info('Machine clock was %+d seconds off; set it to the laptop time.', round(drift))
         except Exception:
             pass
         # staff list: app -> machine, then report back who is on it and who has a fingerprint
         try:
+            if cfg['backup']:
+                # no list of people in the report: the app keeps showing the laptop's, which knows about kept fingerprints
+                info['backup'] = True
+                if roster is not None:
+                    info['roster_changes'] = {'added': add_new_people(conn, roster)}
+                    if info['roster_changes']['added']:
+                        log.info('Added to machine: %s', ', '.join(info['roster_changes']['added'][:40]))
+                raise _Backup()
             users = None
             if roster is not None:
                 changes, users = apply_roster(conn, roster, cfg.get('switch_off', True))
@@ -415,6 +456,8 @@ def read_machine(cfg, roster=None, force_fp=False):
                              for u in users if str(u.user_id).strip().isdigit()][:1000]
             info['switch_off_setting'] = bool(cfg.get('switch_off', True))
             info['fingers_kept'] = len(kept)
+        except _Backup:
+            pass
         except Exception as e:
             info['roster_error'] = str(e)[:200]
             log.info('Could not update the staff list on the machine: %s', e)
@@ -456,7 +499,7 @@ def post(cfg, punches, info):
     return rpc(cfg, 'bio_upload', {'p_key': cfg['key'], 'p_punches': punches, 'p_info': info})
 
 
-POLL = {'ok': True}
+POLL = {'ok': True, 'go': True}
 
 
 def poll(cfg):
@@ -464,8 +507,17 @@ def poll(cfg):
     if not POLL['ok']:
         return False
     try:
-        return bool(rpc(cfg, 'bio_poll', {'p_key': cfg['key']}).get('sync'))
+        r = rpc(cfg, 'bio_poll', {'p_key': cfg['key']})
+        POLL['go'] = bool(r.get('go', not cfg['backup']))      # a backup only works when the app says it's its turn
+        return bool(r.get('sync'))
     except Exception as e:
+        if cfg['backup']:
+            POLL['go'] = False
+            if 'not connected' in str(e):
+                open(os.path.join(HERE, 'off'), 'w').close()      # don't keep trying
+                log.info('This phone was disconnected in the app. Backup sync is off.')
+                raise SystemExit('This phone was disconnected in the app. Run the setup command again to connect it.')
+            return False
         if 'bio_poll' in str(e) or 'not ready' in str(e):
             POLL['ok'] = False          # the app doesn't have 059 yet: stop asking
             log.info('Sync now from the app is not switched on yet (run 059_bio_sync_now.sql in Supabase).')
@@ -526,7 +578,7 @@ def run_test(cfg):
         raise
     except Exception as e:
         print('   PROBLEM: could not talk to the machine (%s).' % e)
-        print('   Check: machine switched on, LAN cable in, laptop on the same Wi-Fi,')
+        print('   Check: machine switched on, LAN cable in, this %s on the same Wi-Fi,' % ('phone' if cfg['backup'] else 'laptop'))
         print('   device_ip in settings.ini matches Menu > Comm > Ethernet on the machine,')
         print('   and comm_key matches Menu > Comm > PC Connection.')
         return False
@@ -559,14 +611,14 @@ def run_test(cfg):
         _, sent, total, _ = sync_once(cfg, {}, test=True)
     except Exception as e:
         print('   PROBLEM: %s' % e)
-        print('   Check the laptop has internet, and that sync_key in settings.ini is the key from the app.')
+        print('   Check there is internet, and that sync_key in settings.ini is the key from the app.')
         return False
     print('   OK  sent the latest %d punches (%d new in the app)' % (len(sent), total['new']))
     if total.get('checkins'):
         print('   %d member check-in(s) made from fingerprints' % total['checkins'])
     if total['unknown_ids']:
         print('   Note: IDs %s are not linked to anyone yet. Link them in the app: Settings > Biometric.' % ', '.join(map(str, sorted(total['unknown_ids']))))
-    print('\nAll good. Now double-click 3-Start automatic sync.bat')
+    print('\nAll good.' + ('' if cfg['backup'] else ' Now double-click 3-Start automatic sync.bat'))
     return True
 
 
@@ -584,12 +636,25 @@ def run_forever(cfg):
     lock = single_instance()
     if not lock:
         log.info('Already running; this copy will close.')
-        return
+        sys.exit(3)
     if os.path.exists(STOP_FLAG):
         os.remove(STOP_FLAG)
     log.info('Started (version %s). Checking the machine every %d min.', VERSION, cfg['every'])
-    state, fails, asked = load_state(), 0, poll(cfg)
+    state, fails, asked, working = load_state(), 0, poll(cfg), None
     while True:
+        if cfg['backup']:
+            if working != POLL['go']:
+                working = POLL['go']
+                log.info('The laptop is quiet: this phone is sending attendance now.' if working else 'Waiting. The laptop is doing the sync.')
+            if not working:
+                for _ in range(30):
+                    if os.path.exists(STOP_FLAG):
+                        os.remove(STOP_FLAG)
+                        log.info('Stopped.')
+                        return
+                    time.sleep(1)
+                asked = poll(cfg)
+                continue
         if asked:
             log.info('Sync now was tapped in the app.')
         try:
@@ -622,11 +687,83 @@ def run_forever(cfg):
             if i % 15 == 14 and poll(cfg):     # every 15 seconds: did someone tap Sync now?
                 asked = True
                 break
+            if cfg['backup'] and not POLL['go']:
+                break
             time.sleep(1)
+
+
+# ---------- the gym phone (Termux) ----------
+SERVER = 'https://jvqrkimwvlfqkeopsdbl.supabase.co'
+PUBLIC_KEY = 'sb_publishable_-nqMsILciKpT58sdfOhF4Q_x8PkKGyu'
+
+
+def port_open(ip, port=4370, wait=0.6):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(wait)
+    try:
+        return s.connect_ex((ip, port)) == 0
+    finally:
+        s.close()
+
+
+def find_machine():
+    """Look for the fingerprint machine on this Wi-Fi: the usual address first, then every address near this phone's."""
+    from concurrent.futures import ThreadPoolExecutor
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('192.168.1.1', 9))            # sends nothing; only shows which address this phone has
+        me = s.getsockname()[0]
+    except OSError:
+        me = '192.168.1.1'
+    finally:
+        s.close()
+    nets = ['192.168.1.'] + ([me.rsplit('.', 1)[0] + '.'] if not me.startswith('192.168.1.') else [])
+    ips = ['192.168.1.201'] + [n + str(i) for n in nets for i in range(1, 255) if n + str(i) != '192.168.1.201']
+    with ThreadPoolExecutor(64) as ex:
+        return [ip for ip, ok in zip(ips, ex.map(port_open, ips)) if ok]
+
+
+def setup_phone():
+    print('\nGiants Gym backup sync on this phone\n')
+    print('Looking for the fingerprint machine on this Wi-Fi...')
+    found = find_machine()
+    if len(found) == 1:
+        ip = found[0]
+        print('Found it: ' + ip)
+    else:
+        print('Found more than one: ' + ', '.join(found) if found else 'Could not find it. Check this phone is on the gym Wi-Fi and the machine is on.')
+        ip = input('Type the machine\'s IP address (on the machine: Menu > Comm > Ethernet): ').strip()
+    comm = input('Comm Key of the machine (just press Enter if there is none): ').strip() or '0'
+    if not comm.isdigit():
+        raise SystemExit('The Comm Key is a number. Run the setup command again.')
+    key = None
+    old = configparser.ConfigParser()
+    if old.read(CFG_PATH, encoding='utf-8') and old.get('sync', 'backup', fallback='') == 'yes':
+        key = old.get('app', 'sync_key', fallback=None)
+        if input('This phone was connected before. Keep that connection? (y/n): ').strip().lower().startswith('n'):
+            key = None
+    while not key:
+        code = input('Code from the app (Settings > Biometric > Set up the phone): ').strip()
+        try:
+            key = rpc({'server': SERVER, 'public_key': PUBLIC_KEY}, 'bio_pair_use', {'p_code': code})
+        except Exception as e:
+            print('  ' + str(e))
+    c = configparser.ConfigParser()
+    c['machine'] = {'device_ip': ip, 'port': '4370', 'comm_key': comm, 'force_udp': 'no'}
+    c['app'] = {'sync_key': key, 'server': SERVER, 'public_key': PUBLIC_KEY}
+    c['sync'] = {'backup': 'yes', 'every_minutes': '2', 'timezone_offset': '+05:00', 'first_sync_days': '7', 'set_machine_clock': 'no',
+                 'send_staff_to_machine': 'yes', 'switch_off_expired': 'no'}
+    with os.fdopen(os.open(CFG_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f:
+        c.write(f)
+    print()
+    return run_test(load_cfg())
 
 
 def main():
     args = sys.argv[1:]
+    if '--setup-phone' in args:
+        setup_log(console=False)
+        sys.exit(0 if setup_phone() else 1)
     if '--stop' in args:
         open(STOP_FLAG, 'w').close()
         print('Asked the automatic sync to stop (takes a few seconds).')

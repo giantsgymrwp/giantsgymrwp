@@ -106,7 +106,7 @@ function trnWire(c, u) {
 
 async function trnSeenList(u) {
   const { data: staff } = await sb.from('staff').select('*').eq('active', true).order('full_name');
-  const people = (staff || []).filter(s => s.role !== 'owner' && s.role !== 'worker' && s.has_login !== false && (!u.roles?.length || u.roles.includes(s.role)));
+  const people = (staff || []).filter(s => s.role !== 'owner' && s.role !== 'worker' && s.role !== 'phone' && s.has_login !== false && (!u.roles?.length || u.roles.includes(s.role)));
   const at = new Map(TRN.seenAll.filter(s => s.update_id === u.id).map(s => [s.user_id, s.seen_at]));
   const row = s => `<li><span class="avatar sm">${esc(initials(s.full_name))}</span><span><strong>${esc(s.full_name)}</strong><br><span class="muted small">${ROLE_LABELS[s.role] || s.role}</span></span>
     ${at.has(s.id) ? `<span class="pill pill-green">✓ ${new Date(at.get(s.id)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>` : '<span class="pill pill-red">Not yet</span>'}</li>`;

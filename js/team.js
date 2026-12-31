@@ -86,9 +86,9 @@ async function loadTeam(from, to) {
   ]);
   const err = [p, sh, ch, at, lv, ru, pay].find(x => x.error)?.error;
   if (err) throw err;
-  const all = (p.data || []).filter(x => x.active !== false);
+  const all = (p.data || []).filter(x => x.active !== false && x.role !== 'phone');
   // Who appears in the management tabs: owner sees everyone but themself; manager sees receptionists and trainers
-  const staff = boss ? all.filter(x => owner ? x.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(x.role)) : all;
+  const staff = boss ? all.filter(x => owner ? !['owner', 'phone'].includes(x.role) : ['front_desk', 'trainer', 'worker'].includes(x.role)) : all;
   return { staff, everyone: all, shifts: sh.data || [], changes: ch.data || [], att: at.data || [], leave: lv.data || [],
     rules: ru.data || { late_grace_min: 15, lates_per_cut: 3, track_from: null }, pay: pay.data,
     holidays: boss ? await sb.from('gym_holidays').select('*').order('from_date', { ascending: false }).limit(60).then(r => (r.error ? null : r.data || [])) : [] };

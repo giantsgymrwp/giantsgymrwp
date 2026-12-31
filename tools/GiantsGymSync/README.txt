@@ -81,6 +81,13 @@ IF SOMETHING IS WRONG
   then double-click 4-Stop and 3-Start.
 - To turn it off: 4-Stop automatic sync.bat
 
+BACKUP ON THE GYM PHONE (version 2.1, needs 104_gym_phone.sql)
+In the app: Settings > Biometric > Set up the phone, and follow the steps. The laptop keeps its own program and
+settings; nothing changes there. The phone waits while the laptop works, takes over after about 10 quiet minutes and
+stops when the laptop is back. It sends punches and adds new people to the machine. It never removes people, never
+switches expired members off and never touches fingerprints: the laptop does those when it is back.
+In Termux on the phone:  gym status   gym log   gym test   gym stop   gym start
+
 UPDATING THE PROGRAM ON THE LAPTOP
 1. Double-click 4-Stop automatic sync.bat.
 2. Copy the new sync.py (and this README) over the old ones. Keep your settings.ini:

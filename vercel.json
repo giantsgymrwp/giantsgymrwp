@@ -74,6 +74,11 @@
       "source": "/ladies",
       "destination": "/gym.html#ladies",
       "permanent": false
+    },
+    {
+      "source": "/backup",
+      "destination": "/tools/GiantsGymSync/phone-setup.sh",
+      "permanent": false
     }
   ]
 }

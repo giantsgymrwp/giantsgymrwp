@@ -198,7 +198,7 @@ function planForm(p, hasSec = true) {
 // =====================================================================
 // Staff logins
 // =====================================================================
-const ROLE_NAMES = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer', worker: 'Support staff' };
+const ROLE_NAMES = { owner: 'Administrator', manager: 'Manager', front_desk: 'Receptionist', trainer: 'Trainer', worker: 'Support staff', phone: 'Gym phone' };
 // Owner manages everyone; a manager manages receptionists and trainers
 const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(s.role));
 
@@ -206,7 +206,7 @@ const canManage = s => s.id !== ME.user.id && (ME.role === 'owner' ? s.role !== 
 const LOGINS = {
   async render(el) {
     const { data: rows, error } = await sb.from('staff').select('*').order('full_name');
-    const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
+    const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3, phone: 4 };
     // People without a login are in Staff → People, not here
     const staff = (rows || []).filter(s => s.has_login !== false && s.role !== 'worker').sort((a, b) => rank[a.role] - rank[b.role]);
     if (error) { el.innerHTML = `<p class="error">${esc(errText(error))}</p>`; return; }
@@ -217,7 +217,7 @@ const LOGINS = {
           <li class="${s.active ? '' : 'off'}">
             <span class="who"><span class="avatar ${s.section ? 'sec-' + s.section : ''}">${esc(initials(s.full_name))}</span>
               <span><strong>${esc(s.full_name)}</strong>${s.id === ME.user.id ? ' <span class="muted small">(you)</span>' : ''}<br>
-              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : ''}</span>
+              <span class="small">${ROLE_NAMES[s.role]}${s.section ? ` · <span class="sec-txt sec-${s.section}">${SECTION_LABEL[s.section]}</span>` : isBossRole(s.role) ? ' · both sections' : s.role === 'phone' ? ' · backup, messages and check-ins only' : ''}</span>
               <span class="muted small">${s.email ? ' · ' + esc(s.email) : ''}</span></span></span>
             <span class="row-end">${canManage(s) ? `<label class="acc-switch" title="${s.active ? 'Turn off this login' : 'Turn this login back on'}">
                 <input type="checkbox" data-acc="${s.id}" ${s.active ? 'checked' : ''}><span class="track"></span><span class="acc-lbl">${s.active ? 'Access on' : 'Access off'}</span></label>`
@@ -248,20 +248,22 @@ const renderLogins = el => LOGINS.render(el);
 
 function staffFields(s = {}) {
   const role = s.role || 'front_desk';
-  const roles = ME.role === 'owner' ? ['manager', 'front_desk', 'trainer'] : ['front_desk', 'trainer'];
+  const roles = ME.role === 'owner' ? ['manager', 'front_desk', 'trainer', 'phone'] : ['front_desk', 'trainer'];
   return `
     <div class="grid2">
       <label>Role<select name="role">${roles.map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${ROLE_NAMES[r]}</option>`).join('')}</select></label>
-      <label>Section<select name="section" ${role === 'manager' ? 'disabled' : ''}>
+      <label>Section<select name="section" ${role === 'manager' || role === 'phone' ? 'disabled' : ''}>
         <option value="gents" ${s.section === 'gents' ? 'selected' : ''}>Gents</option>
         <option value="ladies" ${s.section === 'ladies' ? 'selected' : ''}>Ladies</option>
         <option value="" ${(role !== 'front_desk' && !s.section) ? 'selected' : ''}>Both sections</option></select></label>
-    </div>`;
+    </div>
+    ${ME.role === 'owner' ? `<p class="hint small" data-phone-note ${role === 'phone' ? '' : 'hidden'}>For a phone that stays at the gym. It shows gents members in gents timing and ladies members in ladies timing, and only messages, check-ins and member IDs: no payments, no phone numbers.</p>` : ''}`;
 }
 // Managers always cover both sections
 function wireRoleSection(form) {
   const sync = () => {
-    const mgr = form.role.value === 'manager';
+    const ph = form.role.value === 'phone', mgr = form.role.value === 'manager' || ph;
+    const note = form.querySelector('[data-phone-note]'); if (note) note.hidden = !ph;
     form.section.disabled = mgr;
     if (mgr) form.section.value = '';
   };
@@ -305,6 +307,7 @@ async function fnError(error, data) {
   return esc(msg || errText(error)) + (status ? ` (code ${status})` : '');
 }
 
+const phoneErr = e => /enum|staff_role|invalid input value/i.test(e?.message || '') ? 'Run 104_gym_phone.sql in Supabase first.' : errText(e);
 function addStaffForm() {
   const body = openModal({ title: 'Add a staff login', onClose: () => route(true), body: `
     <form id="st-form" class="form" novalidate autocomplete="off">
@@ -326,10 +329,14 @@ function addStaffForm() {
     await busy(body.querySelector('#st-save'), 'Creating…', async () => {
       const res = await invokeStaffAdmin({
         action: 'create', full_name: titleCase(f.full_name.value), email: f.email.value.replace(/\s+/g, '').toLowerCase(), password: f.password.value,
-        role: f.role.value, section: f.role.value === 'manager' ? null : (f.section.value || null) });
+        ...(f.role.value === 'phone' ? { role: 'front_desk', section: 'gents' } : { role: f.role.value, section: f.role.value === 'manager' ? null : (f.section.value || null) }) });
       const { data, error } = res;
       if (res.loginExpired) return fail(`Your login needs refreshing${res.detail ? ` <span class="muted small">(${esc(res.detail)})</span>` : ''}. <button type="button" class="btn btn-primary sm" onclick="logout()">Log in again</button>`);
       if (error || data?.error) return fail(await fnError(error, data));
+      if (f.role.value === 'phone') {        // the login is made as a receptionist, then becomes the phone; if that fails it is switched off, not left open
+        const { error: e2 } = await sb.from('staff').update({ role: 'phone' }).eq('id', data.id);
+        if (e2) { await sb.from('staff').update({ active: false }).eq('id', data.id); return fail(`${phoneErr(e2)} The login was made but its access is off: open it in the list, choose Gym phone and turn access on.`); }
+      }
       toast(`Login created for ${titleCase(f.full_name.value)}`, 'good'); closeModal();
     });
   });
@@ -344,7 +351,8 @@ function manageStaff(s) {
       <p class="error" id="ms-err" role="alert" hidden></p>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="ms-save">Save</button></div>
     </form>
-    <form id="pw-form" class="form pw-form" novalidate autocomplete="off">
+    ${s.role === 'phone' ? '<p class="muted small">To change the password, use Change password in the menu on the gym phone.</p>' : ''}
+    <form id="pw-form" class="form pw-form" novalidate autocomplete="off" ${s.role === 'phone' ? 'hidden' : ''}>
       <h3 class="sub-h">Set a new password</h3>
       <div class="inline-form"><input name="password" type="text" minlength="8" placeholder="New password (8+ characters)" autocomplete="new-password" aria-label="New password">
       <button class="btn btn-ghost sm" id="pw-save">Change</button></div>
@@ -357,7 +365,7 @@ function manageStaff(s) {
     if (f.role.value === 'front_desk' && !f.section.value) { err.textContent = 'Choose Gents or Ladies for a receptionist.'; err.hidden = false; return; }
     await busy(body.querySelector('#ms-save'), 'Saving…', async () => {
       const { error } = await sb.from('staff').update({ full_name: f.full_name.value.trim(), role: f.role.value, section: f.section.value || null, active: f.active.checked }).eq('id', s.id);
-      if (error) { err.textContent = errText(error); err.hidden = false; return; }
+      if (error) { err.textContent = f.role.value === 'phone' ? phoneErr(error) : errText(error); err.hidden = false; return; }
       toast('Saved', 'good'); closeModal();
     });
   });

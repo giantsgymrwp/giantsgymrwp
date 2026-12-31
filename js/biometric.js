@@ -54,11 +54,12 @@ async function drawBioPanel(box) {
     box.innerHTML = `<div class="panel"><h2>Biometric machine</h2>${/bio_devices|schema cache|relation/i.test(dev.error.message) ? `<p class="hint">${BIO_SETUP}</p>` : `<p class="error">${esc(errText(dev.error))}</p>`}</div>`;
     return;
   }
-  const people = (staff.data || []).filter(s => s.role !== 'owner' || ME.role === 'owner');
+  const people = (staff.data || []).filter(s => s.role !== 'phone' && (s.role !== 'owner' || ME.role === 'owner'));
   const nameOfStaff = id => people.find(s => s.id === id)?.full_name || 'Unknown';
   const devs = dev.data || [];
   let unknown = [...(unk.data || []).reduce((m, p) => m.set(p.bio_id, { n: (m.get(p.bio_id)?.n || 0) + 1, last: m.get(p.bio_id)?.last || p.punched_at }), new Map())];
   const unlinked = people.filter(s => s.bio_id == null);
+  const backupOn = d => d.last_poll && Date.now() - new Date(d.last_poll) < 15 * 60000;
   const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < 15 * 60000;
   // who is on the machine (reported by the laptop after each sync)
   const rep = devs.filter(d => Array.isArray(d.last_info?.users)).sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))[0];
@@ -108,17 +109,17 @@ async function drawBioPanel(box) {
   const staffHigh = people.filter(s => s.bio_id > 10);
   box.innerHTML = `
     <div class="panel">
-      <div class="panel-head"><h2>Biometric machine</h2><span class="btn-row">${devs.length && 'sync_req' in devs[0] ? '<button class="btn btn-primary sm" id="bio-now">Sync now</button>' : ''}<button class="btn ${devs.length ? 'btn-ghost' : 'btn-primary'} sm" id="bio-add">+ Connect a machine</button></span></div>
+      <div class="panel-head"><h2>Biometric machine</h2><span class="btn-row">${devs.length && 'sync_req' in devs[0] ? '<button class="btn btn-primary sm" id="bio-now">Sync now</button>' : ''}${devs.length ? `<button class="btn btn-ghost sm" id="bio-phone">${devs.some(d => d.is_backup) ? 'Set up the phone again' : 'Set up the phone'}</button>` : ''}<button class="btn ${devs.length ? 'btn-ghost' : 'btn-primary'} sm" id="bio-add">+ Connect a machine</button></span></div>
       <p class="muted small">Staff punch on the fingerprint machine; the laptop at reception sends each punch here within about 2 minutes. Punches become check-ins and check-outs in Staff, and late arrivals are flagged by the roster as usual.</p>
       ${devs.length ? `<ul class="bio-devs">${devs.map(d => `<li>
-          <span class="bio-dot ${online(d) ? 'on' : 'off'}" aria-hidden="true"></span>
+          <span class="bio-dot ${(d.is_backup ? backupOn(d) : online(d)) ? 'on' : 'off'}" aria-hidden="true"></span>
           <span class="bio-dev-name"><strong>${esc(d.name)}</strong><br><span class="muted small">Key …${esc(d.key_hint || '')} · ${d.punches_total} punches${d.last_info?.sn ? ` · serial ${esc(d.last_info.sn)}` : ''}</span></span>
-          <span class="small ${online(d) ? '' : 'warn-text'}">${d.last_seen ? `Last sync ${bioAgo(d.last_seen)}` : 'Waiting for the laptop'}${d.last_poll ? `<br><span class="muted">Laptop program checked in ${bioAgo(d.last_poll)}</span>` : ''}</span>
+          <span class="small ${(d.is_backup ? backupOn(d) : online(d)) ? '' : 'warn-text'}">${d.is_backup ? (!backupOn(d) ? `Backup stopped. Last heard ${bioAgo(d.last_poll)}: open Termux on the phone` : online(d) && !devs.some(x => !x.is_backup && online(x)) ? `Sending attendance now, ${bioAgo(d.last_seen)}` : 'Ready. Takes over if the laptop stops') : d.last_seen ? `Last sync ${bioAgo(d.last_seen)}` : 'Waiting for the laptop'}${d.last_poll ? `<br><span class="muted">Laptop program checked in ${bioAgo(d.last_poll)}</span>` : ''}</span>
           <button class="btn btn-ghost sm danger" data-bio-del="${d.id}">Disconnect</button></li>`).join('')}</ul>
         <p class="small bio-now-line" id="bio-now-line" aria-live="polite" aria-atomic="true">${devs.length && 'sync_req' in devs[0] ? bioNowText(devs) : ''}</p>
         ${devs.length && 'sync_req' in devs[0] ? bioNowWho(devs) : ''}
         ${devs.length && 'sync_req' in devs[0] && !devs.some(d => d.last_poll) ? '<p class="small muted">For <b>Sync now</b>, copy the new <b>sync.py</b> (version 1.6) into the GiantsGymSync folder on the laptop.</p>' : ''}
-        ${devs.some(d => d.last_seen && !online(d)) ? '<p class="small warn-text">No sync for over 15 minutes. Check that the laptop is on, awake and on the gym Wi-Fi. Punches are kept on the machine and arrive when it is back.</p>' : ''}`
+        ${devs.some(d => !d.is_backup && d.last_seen && !online(d)) ? '<p class="small warn-text">No sync for over 15 minutes. Check that the laptop is on, awake and on the gym Wi-Fi. Punches are kept on the machine and arrive when it is back.</p>' : ''}`
       : '<p class="hint">No machine connected yet. Tap <b>Connect a machine</b> to get the sync key for the laptop program.</p>'}
     </div>
     ${unknown.length ? `<div class="panel">
@@ -166,6 +167,7 @@ async function drawBioPanel(box) {
     <div id="bio-off-box"></div>
     ${(recent.data || []).length ? `<div class="panel"><h2>Latest punches</h2><ul class="bio-recent">${recent.data.map(p => `<li><span>${p.staff_id ? esc(nameOfStaff(p.staff_id)) : p.member_id && memList.find(m => m.id === p.member_id) ? `${esc(memList.find(m => m.id === p.member_id).full_name)} <span class="muted small">member</span>` : p.member_id ? `Member <span class="muted small">ID ${p.bio_id} · not active</span>` : `<span class="warn-text">ID ${p.bio_id} (not linked)</span>`}</span><span class="muted small">${bioTime(p.punched_at)}</span></li>`).join('')}</ul></div>` : ''}`;
 
+  box.querySelector('#bio-phone')?.addEventListener('click', () => bioPhoneSetup(box));
   box.querySelector('#bio-add').addEventListener('click', () => bioConnect(box));
   if (isBossRole(ME.role)) bioOffPanel(box.querySelector('#bio-off-box'), box);
   box.querySelectorAll('[data-bio-role]').forEach(sel => sel.addEventListener('change', async () => {
@@ -212,7 +214,7 @@ async function drawBioPanel(box) {
     setTimeout(tick, 3000);
   });
   box.querySelectorAll('[data-bio-del]').forEach(b => b.addEventListener('click', async e => {
-    if (!confirmInline(e.currentTarget, 'Disconnect? The laptop will stop syncing')) return;
+    if (!confirmInline(e.currentTarget, 'Disconnect? It will stop syncing')) return;
     const { error } = await sb.from('bio_devices').delete().eq('id', b.dataset.bioDel);
     if (error) return toast(errText(error), 'bad');
     toast('Disconnected'); drawBioPanel(box);

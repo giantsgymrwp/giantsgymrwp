@@ -235,7 +235,7 @@ const NOTIF_KINDS = {
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], fee_edited: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], bio_down: ['owner', 'front_desk'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -424,7 +424,7 @@ async function drawNotifSettings(box) {
     sb.from('staff').select('id, full_name, role, section, active').eq('active', true).order('full_name'),
   ]);
   if (error) { box.innerHTML = `<h2>Notifications</h2><p class="muted">${NOTIF_SETUP_MSG}</p>`; return; }
-  const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3 };
+  const rank = { owner: 0, manager: 1, front_desk: 2, trainer: 3, phone: 4 };
   const people = (staff || []).filter(p => p.role !== 'worker').sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
   const set = Object.fromEntries((st || []).map(r => [r.kind, r]));
   const gets = (kind, p) => {

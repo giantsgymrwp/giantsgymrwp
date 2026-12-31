@@ -2,6 +2,7 @@
 
 const NAV = [
   { id: 'practice',   label: 'Training tasks', roles: ['front_desk'], ready: true, practice: true },   // only in a training account (099)
+  { id: 'phone',      label: 'Gym phone',     roles: ['phone'], ready: true },                       // 104
   { id: 'dashboard',  label: 'Dashboard',     roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true, logo: true },   // opened by the logo
   { id: 'members',    label: 'Members',       roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'online',     label: 'Online clients', roles: ['owner', 'manager', 'front_desk'], ready: true },
@@ -19,7 +20,7 @@ const NAV = [
   { id: 'training',   label: 'Training',      roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
   { id: 'workouts',   label: 'Workout Plans', roles: ['owner', 'manager', 'trainer'], ready: true },
   { id: 'nutrition',  label: 'Nutrition',     roles: ['owner', 'manager', 'trainer'], ready: true },
-  { id: 'messages',   label: 'Messages',      roles: ['owner', 'manager', 'front_desk', 'trainer'], ready: true },
+  { id: 'messages',   label: 'Messages',      roles: ['owner', 'manager', 'front_desk', 'trainer', 'phone'], ready: true },
   { id: 'myworkout',  label: 'My workout',    roles: ['owner'], ready: true },
   { id: 'plans',      label: 'Plans & Fees',  roles: ['owner', 'manager'], ready: true },
   { id: 'staff',      label: 'Staff',         roles: ['owner', 'manager'], ready: true },
@@ -33,6 +34,7 @@ function startOfMonth() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDat
 
 // Menu icons (simple line icons) and groups
 const NAV_ICON = {
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
   members: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   online: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M9.5 11v2M14.5 11v2M9.5 12h5M11 19h2"/>',
   requests: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 7h6M9 11h4"/>',
@@ -61,7 +63,7 @@ const NAV_ICON = {
 const NAV_GROUPS = [
   ['Personal', ['messages', 'myworkout']],
   ['Training', ['practice']],
-  ['Front desk', ['members', 'online', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
+  ['Front desk', ['phone', 'members', 'online', 'fees', 'requests', 'payments', 'shop', 'lockers', 'whatsapp', 'attendance']],
   ['Gym floor', ['tasks', 'mywork', 'inventory', 'workouts', 'nutrition', 'mvideos', 'training']],
   ['Manage', ['plans', 'staff', 'analysis', 'feedback', 'settings']],
 ];
@@ -118,6 +120,7 @@ async function route(force = false) {
   if (ME.closed && [...document.querySelectorAll('#nav .nav-item')].some(a => !CLOSED_OK.includes(a.dataset.view))) closedNav();
   const nav = NAV.find(n => n.id === view);
   if (!nav || !nav.ready || !nav.roles.includes(ME.role) || !VIEWS[view]) view = 'dashboard';
+  if (ME.role === 'phone' && view === 'dashboard') view = 'phone';
   if (ME.practice ? !PR_VIEWS.includes(view) : nav?.practice) view = ME.practice ? 'practice' : 'dashboard';
   if (view === currentView && !force) return;
   currentView = view;
@@ -518,7 +521,7 @@ async function fillME(me) {
   const [g, st] = await Promise.all([
     sb.from('gyms').select('*').eq('id', me.staff.gym_id).single(),
     sb.rpc('desk_status'),
-    loadTestIds(),
+    me.staff.role === 'phone' ? null : loadTestIds(),
   ]);
   ME.gymRow = g.data || {};
   if (!st.error && st.data) { ME.section = st.data.section; ME.closed = st.data.open === false; ME.desk = st.data; }
@@ -576,6 +579,7 @@ function trainingBadge() {
     const att = attFromScan(location.hash);
     // Opened by tapping a phone notification while the app was closed (…/app.html#go/task:ID)
     const go = location.hash.startsWith('#go/') ? decodeURIComponent(location.hash.slice(4)) : ''; if (go) history.replaceState(null, '', location.pathname);
+    if (ME.role === 'phone') { setupTopTools(); msLive(); msRefresh(); route(); if (go) goNotif({ link: go, read_at: 'x' }); return; }      // the gym phone only has its own screen and Messages
     updateTaskBadge(); watchTasks(); setupTopTools(); if (ME.role !== 'trainer') payBadges().catch(() => {}); invBadge().catch(() => {}); wkBadgeRefresh().catch(() => {}); if (typeof dtBadge === 'function') dtBadge().catch(() => {}); if (typeof msLive === 'function') { msLive(); msRefresh(); } fbBadgeRefresh().catch(() => {}); setTimeout(() => trnStartup().catch(() => {}), 1500); setTimeout(() => typeof mreqBadge === 'function' && mreqBadge().catch(() => {}), 1200);
     if (att) { history.replaceState(null, '', ME.closed ? '#mywork' : (isBossRole(ME.role) ? '#staff' : '#mywork')); route(); staffPunch(att); return; }
     route(); if (go) goNotif({ link: go, read_at: 'x' });

@@ -27,7 +27,7 @@ const taskWhen = iso => { const d = new Date(iso), t = new Date();
 async function taskPeople() {
   const { data } = await sb.from('staff').select('id, full_name, role, section, active, phone').eq('active', true).order('full_name');
   const rank = { owner: 3, manager: 0, front_desk: 1, trainer: 2 };
-  return (data || []).filter(p => p.role !== 'worker').filter(p => ME.role === 'owner' || p.id === ME.user.id || ['front_desk', 'trainer'].includes(p.role))
+  return (data || []).filter(p => p.role !== 'worker' && p.role !== 'phone').filter(p => ME.role === 'owner' || p.id === ME.user.id || ['front_desk', 'trainer'].includes(p.role))
     .sort((a, b) => rank[a.role] - rank[b.role] || a.full_name.localeCompare(b.full_name));
 }
 const TASK_SETUP = '<div class="panel narrow"><h2>One-time setup needed</h2><p class="muted">Tasks need <b>011_tasks.sql</b> run in Supabase (SQL Editor). Then reload the app.</p></div>';

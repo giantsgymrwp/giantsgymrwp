@@ -10,7 +10,7 @@ async function hrStaffAll() {
   const { data, error } = await sb.from('staff').select('*').order('full_name');
   if (error) throw error;
   const owner = ME.role === 'owner';
-  return data.filter(x => x.id !== ME.user.id && (owner ? x.role !== 'owner' : ['front_desk', 'trainer', 'worker'].includes(x.role)));
+  return data.filter(x => x.id !== ME.user.id && (owner ? !['owner', 'phone'].includes(x.role) : ['front_desk', 'trainer', 'worker'].includes(x.role)));
 }
 const yearsSince = iso => { if (!iso) return ''; const m = Math.floor((Date.now() - new Date(iso)) / (30.44 * 864e5)); return m < 1 ? 'new' : m < 12 ? `${m} month${m === 1 ? '' : 's'}` : `${Math.floor(m / 12)} yr${m >= 24 ? 's' : ''}${m % 12 ? ` ${m % 12} mo` : ''}`; };
 

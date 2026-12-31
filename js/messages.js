@@ -4,9 +4,9 @@
 //   tasks      one chat for each task: the person doing it, the one who gave it, managers and the administrator (092)
 //   training   members asking their trainer about a plan (087); reception never gets these
 const MS = { q: '', f: 'all', coach: [], desk: [], staff: [], task: [], open: null, err: {} };
-const msCoach = () => ['owner', 'manager', 'trainer'].includes(ME.role), msDesk = () => ['owner', 'manager', 'front_desk'].includes(ME.role), msBoss = () => ['owner', 'manager'].includes(ME.role);
+const msCoach = () => ['owner', 'manager', 'trainer'].includes(ME.role), msDesk = () => ['owner', 'manager', 'front_desk', 'phone'].includes(ME.role), msBoss = () => ['owner', 'manager'].includes(ME.role);
 const msMissing = e => /coach_|desk_|staff_room|staff_send|task_chat|task_say|schema cache|does not exist|could not find/i.test(e?.message || '');
-const MS_ROLE = { owner: 'Administrator', manager: 'Manager', front_desk: 'Reception', trainer: 'Trainer' };
+const MS_ROLE = { owner: 'Administrator', manager: 'Manager', front_desk: 'Reception', trainer: 'Trainer', phone: 'Gym phone' };
 const msRole = (r, sec) => [MS_ROLE[r] || '', sec ? SECTION_LABEL[sec] : ''].filter(Boolean).join(', ');
 const MS_TAG = { coach: 'Training', desk: 'Reception', staff: '', task: 'Task' };
 const MS_FILE = { coach: '087_diet_plans.sql', desk: '091_reception_staff_chat.sql', staff: '091_reception_staff_chat.sql', task: '092_task_chat.sql' }, MS_WHAT = { coach: 'trainer messages', desk: 'staff and reception chats', staff: 'staff and reception chats', task: 'task chats' };
@@ -18,7 +18,7 @@ function navBadge(view, n, title) {
 VIEWS.messages = {
   title: 'Messages',
   async render(el) {
-    const tabs = [['all', 'All'], ['staff', 'Staff'], ['task', 'Tasks'], msDesk() && ['desk', 'Reception'], msCoach() && ['coach', 'Training'], ['wait', 'Unread']].filter(Boolean);
+    const tabs = [['all', 'All'], ['staff', 'Staff'], ME.role !== 'phone' && ['task', 'Tasks'], msDesk() && ['desk', 'Reception'], msCoach() && ['coach', 'Training'], ['wait', 'Unread']].filter(Boolean);
     if (!tabs.some(t => t[0] === MS.f)) MS.f = 'all';
     MS.open = null;
     el.innerHTML = `<div class="cl-wrap"><div class="cl-side"><div class="cl-head"><input type="search" id="co-q" placeholder="Search" value="${esc(MS.q)}" aria-label="Search messages"><button class="cl-new" id="co-new" aria-label="New message" title="New message">${chIc('plus')}</button></div>
@@ -34,13 +34,13 @@ VIEWS.messages = {
 // every list at once; one that isn't set up yet doesn't stop the others
 async function msFetch() {
   const get = (k, on, fn) => on ? sb.rpc(fn).then(r => r, e => ({ error: e })).then(r => { MS.err[k] = r.error || null; if (!r.error) MS[k] = r.data || []; }) : null;
-  await Promise.all([get('coach', msCoach(), 'coach_threads'), get('desk', msDesk(), 'desk_threads'), get('staff', true, 'staff_rooms'), get('task', true, 'task_chats')]);
+  await Promise.all([get('coach', msCoach(), 'coach_threads'), get('desk', msDesk(), 'desk_threads'), get('staff', true, 'staff_rooms'), get('task', ME.role !== 'phone', 'task_chats')]);
 }
 async function msLoad() { await msFetch(); msDraw(); msBadge(); }
 // who is waiting for ME: staff messages; reception's own members; a trainer's members (or members without a trainer, for the administrator)
-const msMine = t => t.new > 0 && (t.kind === 'staff' || t.kind === 'task' || (t.kind === 'desk' ? ME.role === 'front_desk' : ME.role === 'trainer' || !t.trainer));
+const msMine = t => t.new > 0 && (t.kind === 'staff' || t.kind === 'task' || (t.kind === 'desk' ? ['front_desk', 'phone'].includes(ME.role) : ME.role === 'trainer' || !t.trainer));
 const msAll = () => [...MS.staff.map(t => ({ ...t, kind: 'staff', key: 'staff:' + t.room })), ...MS.task.map(t => ({ ...t, kind: 'task', key: 'task:' + t.task })), ...MS.desk.map(t => ({ ...t, kind: 'desk', key: 'desk:' + t.member_id })), ...MS.coach.map(t => ({ ...t, kind: 'coach', key: 'coach:' + t.member_id }))];
-const msBadge = () => navBadge('messages', msAll().filter(msMine).length, 'Chats with new messages');
+const msBadge = () => { const n = msAll().filter(msMine).length, g = $('gp-msgs'); navBadge('messages', n, 'Chats with new messages'); if (g) { g.hidden = !n; g.textContent = n; } };
 function msDraw() {
   const box = $('co-list'); if (!box) return;
   const q = MS.q.trim().toLowerCase(), A = msAll();
@@ -80,7 +80,7 @@ const msAvatar = t => t.kind === 'tasks' || t.kind === 'task' ? `<span class="wk
 /* ---------- new message ---------- */
 function msNew() {
   const opts = [['staff', 'Someone on the team', 'Private, or everyone together'], msDesk() && ['desk', 'A member, from reception', 'About fees, timings or their visit'], msCoach() && ['coach', 'A member, about training', 'About their workout or diet plan']].filter(Boolean);
-  const go = k => { if (k === 'staff') { closeModal(); MS.f = 'staff'; msDraw(); return; } memberSearch('Message to…', m => msOpen({ kind: k, id: m.id, name: m.full_name, section: m.section })); };
+  const go = k => { if (k === 'staff') { closeModal(); MS.f = 'staff'; msDraw(); return; } (ME.role === 'phone' ? f => gpPickMember(f) : f => memberSearch('Message to…', f))(m => msOpen({ kind: k, id: m.id, name: m.full_name, section: m.section })); };
   const body = openModal({ title: 'New message', body: `<div class="ms-pick">${opts.map(([k, l, d]) => `<button type="button" data-k="${k}"><b>${l}</b><small class="muted">${d}</small></button>`).join('')}</div>` });
   body.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => go(b.dataset.k)));
 }
@@ -135,8 +135,8 @@ async function msOpen(o) {
     chat = chatMount(host, { full: !side && matchMedia('(max-width: 640px)').matches, title: name,
       sub: task ? `${d.mine ? 'Your task' : `For ${d.who}`}${d.from && !d.from_me && !(d.mine && d.from === d.who) ? `, from ${d.from}` : ''}` : group ? d.people : team ? msRole(d.role, d.section) : [d.code, o.kind === 'desk' ? 'Reception chat' : row?.trainer ? `Trainer: ${row.trainer}` : 'Training chat'].filter(Boolean).join(', '),
       avatar: msAvatar({ kind: o.kind, status: d.status, room: o.id, name, section: d.section || o.section || row?.section }), onBack: side ? null : () => closeModal(),
-      people: !!d.members, strip: task, placeholder: task ? 'Message about this task' : '',
-      extra: team || (task && !d.member_id) ? '' : `<button type="button" class="ch-card" aria-label="Open member card" title="Member card">${chIc('person')}</button>`,
+      people: !!d.members && ME.role !== 'phone', strip: task, placeholder: task ? 'Message about this task' : '',
+      extra: ME.role === 'phone' || team || (task && !d.member_id) ? '' : `<button type="button" class="ch-card" aria-label="Open member card" title="Member card">${chIc('person')}</button>`,
       intro: task ? `${d.details ? `<b class="ti-d" dir="auto">${esc(d.details)}</b>` : ''}<small>Seen by ${d.mine ? 'you' : esc(d.who)}, who gave the task, managers and the administrator.</small>` : group ? 'Everyone on the team can read this group.' : team ? 'Only the two of you can read this chat.' : '',
       empty: task ? 'Ask a question, send a photo or say how it’s going.' : 'No messages yet. Say hello.', showBy: x => task ? !x.me : team ? group && !x.me : x.me && x.by && x.by !== ME.name,
       hint: task ? (d.status === 'done' ? 'This task is finished. Reopen it to write again.' : '') : team ? (d.active ? '' : 'This person no longer works here.') : d.plus && d.login ? '' : d.login ? 'This member doesn’t have Giants Plus, so they can’t read messages in the app.' : 'This member doesn’t have a member app login yet.',
@@ -235,7 +235,7 @@ function msLive() {
   let t; const go = () => { clearTimeout(t); t = setTimeout(msCatchUp, 150); }, f = `gym_id=eq.${ME.gym?.id || ME.gymRow?.id}`;
   try {
     const ch = (name, tables) => tables.reduce((c, table) => c.on('postgres_changes', { event: '*', schema: 'public', table, filter: f }, go), sb.channel(name)).subscribe();
-    window.__msCh = [ch('gym-taskchat', ['task_updates', 'task_reads', 'tasks']), msCoach() && ch('gym-coach', ['coach_messages']), ch('gym-talk', ['staff_messages', 'staff_reads', ...(msDesk() ? ['desk_messages'] : [])])];   // apart, so one missing SQL file doesn't stop the other
+    window.__msCh = [ME.role !== 'phone' && ch('gym-taskchat', ['task_updates', 'task_reads', 'tasks']), msCoach() && ch('gym-coach', ['coach_messages']), ch('gym-talk', ['staff_messages', 'staff_reads', ...(msDesk() ? ['desk_messages'] : [])])];   // apart, so one missing SQL file doesn't stop the other
   } catch (_) {}
 }
 function msCatchUp() {
