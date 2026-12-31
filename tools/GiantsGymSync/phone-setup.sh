@@ -6,9 +6,20 @@ main() {
   D="$HOME/GiantsGymSync"; SITE=https://giantsgymrwp.vercel.app
   case "$PREFIX" in *com.termux*) ;; *) echo "Open the Termux app on the gym phone and run this there."; return 1;; esac
   echo "Installing what the sync needs (a few minutes the first time)..."
-  yes "" | pkg update -y >/dev/null 2>&1
-  pkg install -y python python-pip procps </dev/null || { echo; echo "Could not install Python. Check the internet and run the command again."; return 1; }
-  python -m pip install --quiet --upgrade pyzk </dev/null || { echo; echo "Could not install the fingerprint-machine library. Run the command again."; return 1; }
+  # Updating Termux can stop to ask which version of a settings file to use. Nobody can answer here, so always take the
+  # new one (this phone has no hand-made Termux settings). The first line also finishes an install that stopped halfway.
+  export DEBIAN_FRONTEND=noninteractive
+  NEW="-o Dpkg::Options::=--force-confnew"
+  fail() { echo; echo "$1"; echo "Send a picture of the lines above to the administrator, or run the same command again."; }
+  dpkg --configure -a --force-confnew </dev/null
+  yes "" 2>/dev/null | pkg update -y >/dev/null 2>&1
+  pkg install -y $NEW python python-pip procps </dev/null || { fail "Could not install Python."; return 1; }
+  if ! python -c 'import ssl, socket, json, urllib.request' >/dev/null 2>&1; then
+    echo "Updating the rest of Termux as well (a few more minutes)..."
+    pkg upgrade -y $NEW </dev/null
+    python -c 'import ssl, socket, json, urllib.request' || { fail "Python is installed but does not start."; return 1; }
+  fi
+  python -m pip install --quiet --upgrade pyzk </dev/null && python -c 'from zk import ZK' || { fail "Could not install the fingerprint-machine library."; return 1; }
   mkdir -p "$D" "$HOME/.termux/boot" && cd "$D" || return 1
   curl -fsSL "$SITE/tools/GiantsGymSync/sync.py" -o sync.new && python -m py_compile sync.new && [ "$(grep -c setup_phone sync.new)" -gt 0 ] && mv sync.new sync.py \
     || { echo "Could not download the program. Check the internet and run the command again."; return 1; }
