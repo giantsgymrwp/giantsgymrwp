@@ -96,6 +96,9 @@ async function doInstall() {
 }
 
 /* ---------------- sign in ---------------- */
+// Opened from the staff app (its menu, or its icon's shortcut): show the way back there
+const FROM_STAFF = (() => { try { if (new URLSearchParams(location.search).get('from') === 'staff') sessionStorage.setItem('gg-from-staff', '1'); return sessionStorage.getItem('gg-from-staff') === '1'; } catch (_) { return false; } })();
+const staffBack = () => FROM_STAFF && !SELF ? '<a class="btn btn-ghost btn-block mb-staff" href="app.html">Back to the staff app</a>' : '';
 function drawLogin(msg) {
   liveStop();
   $('mb-tabs').hidden = true;
@@ -115,6 +118,7 @@ function drawLogin(msg) {
         <p class="muted small">Reception will send your PIN on WhatsApp.</p></div>
       <div data-install-slot="card"></div>
       <p class="small"><a href="gym.html">Visit our website: timings, WhatsApp and directions</a></p>
+      ${staffBack()}
     </section>`;
   refreshInstall();
   $('mb-req').addEventListener('click', () => {

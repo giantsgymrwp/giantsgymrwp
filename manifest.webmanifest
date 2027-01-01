@@ -37,5 +37,33 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Members app",
+      "short_name": "Members app",
+      "description": "The page members sign in to",
+      "url": "/member.html?from=staff",
+      "icons": [
+        {
+          "src": "assets/shortcut-member.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Website",
+      "short_name": "Website",
+      "description": "The gym's public website",
+      "url": "/gym.html",
+      "icons": [
+        {
+          "src": "assets/shortcut-web.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
