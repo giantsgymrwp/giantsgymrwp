@@ -102,7 +102,7 @@ function lfLibHTML(D) {
     ${list.length ? `<div class="lf-list">${list.slice(0, 120).map(e => {
       const v = vidFor(e.name)[0], best = by[e.id] ? lfBest(e.id) : null;
       return `<button class="lf-row" data-lfx="${e.id}">
-        <span class="lf-thumb ${e.video ? 'vid' : ''}" ${v?.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : ''}>${e.video ? '<i class="mv-play">▶</i>' : ic(LF_IC.dumbbell)}</span>
+        ${exPic(e.name, e.video) || `<span class="lf-thumb ${e.video ? 'vid' : ''}" ${v?.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : ''}>${e.video ? '<i class="mv-play">▶</i>' : ic(LF_IC.dumbbell)}</span>`}
         <span class="lf-txt"><b>${esc(e.name)}</b><small>${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}</small></span>
         ${best ? `<span class="lf-best">${lfBestText(e.load, best.top)}</span>` : e.video ? '<span class="lf-tag">Video</span>' : ''}</button>`;
     }).join('')}</div>` : '<p class="muted">No exercises match.</p>'}`;
@@ -119,6 +119,7 @@ function lfExerciseSheet(id) {
   const vids = !vlocked && vidFor(e.name).length ? howtoHTML(e.name) : e.video && vlocked ? '<p class="muted small">The video is part of Giants Plus.</p>' : '';
   const body = openModal({ title: esc(e.name), body: `
     <div class="lf-sheet">
+      ${exPhoto(e.name, 1) ? `<div class="ex-big"><img src="${exPhoto(e.name, 1)}" alt=""></div>` : ''}
       <p class="muted small">${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${e.load ? ` · ${lfHelp(e)}` : ''}</p>
       ${vids ? `<div class="lf-vids">${vids}</div>` : ''}
       ${(e.cues || []).length ? `<h3 class="lf-h3">Key points</h3><ul class="lf-cues">${e.cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>`
