@@ -13,7 +13,7 @@ const EX_PHOTO = new Set(`
   hack-squat hammer-curl hamstring-stretch hanging-knee-raise heel-taps high-knees
   hip-abduction-machine hip-circles hip-flexor-stretch hip-hinge hip-thrust incline-barbell-press
   incline-dumbbell-press jumping-jacks kettlebell-swing knee-push-up lat-pulldown lateral-raise
-  leg-extension leg-press lying-leg-curl lying-toe-tap machine-chest-press machine-shoulder-press
+  leg-extension leg-press lying-leg-curl lying-toe-tap mcgill-curl-up machine-chest-press machine-shoulder-press
   march-in-place one-arm-dumbbell-row overhead-triceps-extension pallof-press pec-deck pike-push-up
   plank preacher-curl pull-up push-up rear-delt-fly reverse-lunge
   romanian-deadlift rowing-machine seated-cable-row seated-calf-raise seated-leg-curl shadow-boxing
@@ -27,6 +27,6 @@ const EX_PHOTO = new Set(`
 const EX_ALIAS = { 'seated-row': 'seated-cable-row', 'tricep-pushdown': 'triceps-pushdown', 'barbell-back-squat': 'back-squat', 'barbell-romanian-deadlift': 'romanian-deadlift', 'bench-press': 'barbell-bench-press', 'incline-dumbbell-bench-press': 'incline-dumbbell-press',
   'pec-deck-fly': 'pec-deck', 'single-arm-dumbbell-row': 'one-arm-dumbbell-row', 'dumbbell-lateral-raise': 'lateral-raise', 'dumbbell-hammer-curl': 'hammer-curl', 'barbell-deadlift': 'deadlift', 'barbell-hip-thrust': 'hip-thrust', 'forearm-plank': 'plank' };
 // gents see the man, ladies the woman. An exercise with only one of the two keeps the plain look in the other section: name it here.
-const EX_ONLY = { man: [], woman: ['hip-abduction-machine', 't-bar-row'] };
+const EX_ONLY = { man: [], woman: [] };
 const exPhoto = (name, big) => { const s = String(name || '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), k = EX_ALIAS[s] || s, l = isLady(MB.data); return EX_PHOTO.has(k) && !EX_ONLY[l ? 'man' : 'woman'].includes(k) ? `assets/ex/${l ? 'l-' : ''}${k}${big ? '' : '-s'}.webp` : ''; };
 const exPic = (name, video) => { const u = exPhoto(name); return u ? `<span class="lf-thumb ex-pic"><img src="${u}" alt="" width="64" height="64" loading="lazy">${video ? '<i class="ex-play" aria-hidden="true"></i>' : ''}</span>` : ''; };
