@@ -39,11 +39,12 @@ function ladyTrainerHTML(D) {
   return `<section class="ll-coach"><i aria-hidden="true">${esc(first(n).slice(0, 1).toUpperCase())}</i><div><b>${esc(first(n))}, your trainer</b><span>Ask about your plan or a pain</span></div><button type="button" data-page="chat">Message</button></section>`;
 }
 
-// Giants Plus for members who have not paid for it: a card on Home that shows the app on a phone, and a full page that
+// Giants Plus for members who have not paid for it (ladies and gents, each in their own look): a card on Home that shows the app on a phone, and a full page that
 // shows what is inside before the payment form. The samples only show what the gym has switched on in Giants Plus.
 const ladyPromo = D => { const p = D.plus; return !!p && !plusBlocked(D) && plusKeys(p).length > 0 && !(p.on && p.paid_until); };
 const LL_TICK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>', LL_PLAY = '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>';
-const ladyPlusLine = p => (p.diet || p.nutrition) && p.coach ? 'Your workouts, meals and trainer in one app' : 'Get more from every workout';
+const llMen = () => !isLady(MB.data);      // the gents' version sells strength: best lifts, protein, videos
+const ladyPlusLine = p => llMen() && p.lifts ? 'Get stronger and see the proof' : (p.diet || p.nutrition) && p.coach ? 'Your workouts, meals and trainer in one app' : 'Get more from every workout';
 const ladyPerDay = p => Math.round(Number(p.price) / 30);
 const ladyWord = (D, chip) => { const w = plusName(D).split(' '), big = w.pop(); return `<p class="ll-word"><span>${esc(w.join(' '))}</span><b>${esc(big.replace(/^plus$/i, 'PLUS'))}<i aria-hidden="true">+</i></b>${chip ? `<em class="${D.plus.on ? '' : 'q'}">${chip}</em>` : ''}</p>`; };
 const ladyPlusChip = D => { const p = D.plus; return p.on ? 'Free for now' : plusWaiting(D) ? 'Request sent' : p.last_until ? `Ended ${dayFmt(p.last_until)}` : ''; };
@@ -52,20 +53,31 @@ const ladyFreeNote = p => p.free_until ? `<p class="ll-cost">${Number(p.price) ?
 const ladyFreeWorkout = () => (HW.data?.programs || []).find(x => x.free && x.open && x.audience === 'ladies') || (HW.data?.programs || []).find(x => x.free && x.open);
 const ladyTryHTML = (D, words) => D.plus.on || !hwOn(D) ? '' : `<button type="button" class="ll-try" data-ll-try ${ladyFreeWorkout() ? '' : 'hidden'}>${words}</button>`;
 
-function ladyPhoneHTML(p) {
+const LL_BARS = `<span class="ll-bars">${[44, 50, 58, 66, 80, 100].map(h => `<i style="height:${h}%"></i>`).join('')}</span>`;
+const LL_CUP = '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.8 4.8M16 6h3.5c0 3-1.5 4.5-3.8 4.8M12 13v4M8.5 20h7M10 17h4"/>';
+const ladyVideo = () => `assets/plus-video${llMen() ? '-men' : ''}.jpg`;
+function menPhoneHTML(p) {
   return `<div class="ll-phone" aria-hidden="true"><div class="ll-scr">
-      <div class="ll-scr-h"><span><small>Today</small><b>Leg day</b></span><span class="ll-ring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" class="v"/></svg><b>3/5</b></span></div>
-      ${p.videos ? `<div class="ll-vid"><img src="assets/plus-video.jpg" alt=""><i>${ic(LL_PLAY)}</i></div>` : '<div class="ll-rows"><span>Chair squat</span><span>Hip thrust</span><span>Lunges</span></div>'}
+      <div class="ll-scr-h"><span><small>My best lifts</small><b>Deadlift</b></span></div>
+      <div class="ll-lift"><b>140<i>kg</i></b><small>Started at 120 kg</small>${LL_BARS}</div><div class="ll-blank"></div></div></div>
+    <div class="ll-say" aria-hidden="true"><i>${ic(LL_CUP)}</i><span><b>New best!</b>Deadlift 140&nbsp;kg</span></div>
+    ${p.nutrition ? `<div class="ll-ate" aria-hidden="true"><i>${ic(LL_TICK)}</i>Protein 142 g</div>` : ''}`;
+}
+function ladyPhoneHTML(p) {
+  if (llMen() && p.lifts) return menPhoneHTML(p);
+  return `<div class="ll-phone" aria-hidden="true"><div class="ll-scr">
+      <div class="ll-scr-h"><span><small>Today</small><b>${llMen() ? 'Pull day' : 'Leg day'}</b></span><span class="ll-ring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" class="v"/></svg><b>3/5</b></span></div>
+      ${p.videos ? `<div class="ll-vid"><img src="${ladyVideo()}" alt=""><i>${ic(LL_PLAY)}</i></div>` : `<div class="ll-rows">${(llMen() ? ['Deadlift', 'Lat pulldown', 'Seated row'] : ['Chair squat', 'Hip thrust', 'Lunges']).map(x => `<span>${x}</span>`).join('')}</div>`}
       <div class="ll-blank"></div></div></div>
     ${p.coach ? `<div class="ll-say" aria-hidden="true"><i>${ic('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>')}</i><span>Well done! Add 2&nbsp;kg next time.</span></div>` : ''}
     ${p.diet || p.nutrition ? `<div class="ll-ate" aria-hidden="true"><i>${ic(LL_TICK)}</i>Lunch eaten</div>` : ''}`;
 }
 function ladyPlusHTML(D) {
   const p = D.plus, keys = plusKeys(p), waiting = !p.on && plusWaiting(D), W = !D.workout_locked && (D.workout || [])[0];
-  const quick = ['home', 'diet', 'nutrition', 'videos', 'workout', 'coach', 'lifts', 'consult', 'desk'].filter(k => keys.includes(k)).slice(0, 4);
+  const quick = [...(llMen() ? ['lifts'] : []), 'home', 'diet', 'nutrition', 'videos', 'workout', 'coach', 'lifts', 'consult', 'desk'].filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i).slice(0, 4);
   const pop = !MB.llPop; MB.llPop = true;       // the message and the tick pop in once per visit
   const inside = '<button type="button" class="ll-go" data-page="plus">See what’s inside</button>';
-  return `<section class="ll-plus ${pop ? 'pop' : ''}" aria-label="${esc(plusName(D))}">
+  return `<section class="ll-plus ${pop ? 'pop' : ''} ${llMen() ? 'll-men' : ''}" aria-label="${esc(plusName(D))}">
     <div class="ll-plus-top">${ladyPhoneHTML(p)}${ladyWord(D, ladyPlusChip(D))}<p class="ll-line">${ladyPlusLine(p)}</p></div>
     <div class="ll-plus-in">${p.on ? ladyFreeNote(p) : Number(p.price) ? `<p class="ll-price"><b>${money(p.price)}</b><span>a month</span><small>about Rs ${ladyPerDay(p)} a day</small></p>` : ''}
       ${waiting ? '<p class="ll-wait">✓ Request sent. Reception will confirm it.</p>' : ''}
@@ -80,20 +92,24 @@ function ladyPlusHTML(D) {
 function ladyPlusPage(D) {
   const p = D.plus, keys = plusKeys(p), waiting = !p.on && plusWaiting(D), price = Number(p.price) || 0, W = !D.workout_locked && (D.workout || [])[0];
   const meal = (n, f, on) => `<span class="ll-meal"><i class="${on ? 'on' : ''}">${on ? ic(LL_TICK) : ''}</i><span><b>${n}</b><small>${f}</small></span></span>`;
+  const men = llMen(), goal = (n, v, of, w) => `<span class="ll-goal"><span><b>${n}</b><small>${v} of ${of}</small></span><i><u style="width:${w}%"></u></i></span>`;
   const T = [
-    ['videos', 'See exercises done right', 'Clear videos with the setup, the tempo and the common mistakes.', `<img src="assets/plus-video.jpg" alt=""><i class="ll-pl">${ic(LL_PLAY)}</i>`],
-    [p.diet ? 'diet' : 'nutrition', p.diet ? 'Know what to eat today' : 'Keep a simple food diary', p.diet ? 'A diet plan made for you. Tick each meal as you eat it.' : 'Write down your meals and see your calories and protein.', `<span class="ll-meals">${meal('Breakfast', '2 eggs, 1 roti, tea', 1)}${meal('Lunch', 'Chicken, daal, salad', 1)}${meal('Dinner', 'Fish, rice, vegetables', 0)}</span>`],
-    ['home', 'Train at home, guided', 'The app times every exercise. No machines needed.', '<span class="ll-timer"><span class="ll-ring big"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" class="v"/></svg><b>28</b></span><span><b>Chair squat</b><small>Round 2 of 3</small><small>Next: glute bridge</small></span></span>'],
-    ['coach', 'Ask your trainer any time', 'Write from home and get the answer in the app.', '<span class="ll-chat"><span class="me">My knee hurts a little in squats. What should I do?</span><span>Use the chair squat this week, and go only halfway down.</span></span>'],
+    ...(men ? [
+      ['lifts', 'Watch your lifts go up', 'Log your sets in the gym. The app keeps your best and tells you when you beat it.', `<span class="ll-lift"><small>Deadlift</small><b>140<i>kg</i></b>${LL_BARS}</span>`],
+      ['nutrition', 'Hit your protein every day', 'Log your food, desi meals included, and see your protein and calories add up.', `<span class="ll-goals">${goal('Protein', '142 g', '160 g', 89)}${goal('Calories', '2,350', '2,600', 90)}${goal('Water', '8 glasses', '10', 80)}</span>`]] : []),
+    ['videos', 'See exercises done right', 'Clear videos with the setup, the tempo and the common mistakes.', `<img src="${ladyVideo()}" alt=""><i class="ll-pl">${ic(LL_PLAY)}</i>`],
+    [p.diet ? 'diet' : men ? '' : 'nutrition', p.diet ? 'Know what to eat today' : 'Keep a simple food diary', p.diet ? 'A diet plan made for you. Tick each meal as you eat it.' : 'Write down your meals and see your calories and protein.', `<span class="ll-meals">${meal('Breakfast', '2 eggs, 1 roti, tea', 1)}${meal('Lunch', 'Chicken, daal, salad', 1)}${meal('Dinner', 'Fish, rice, vegetables', 0)}</span>`],
+    ['home', 'Train at home, guided', 'The app times every exercise. No machines needed.', `<span class="ll-timer"><span class="ll-ring big"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" class="v"/></svg><b>28</b></span><span><b>${men ? 'Push-ups' : 'Chair squat'}</b><small>Round 2 of 3</small><small>Next: ${men ? 'split squat' : 'glute bridge'}</small></span></span>`],
+    ['coach', 'Ask your trainer any time', 'Write from home and get the answer in the app.', `<span class="ll-chat"><span class="me">${men ? 'My back feels tight after deadlifts. What should I do?' : 'My knee hurts a little in squats. What should I do?'}</span><span>${men ? 'Rest it, and see me before your next set.' : 'Use the chair squat this week, and go only halfway down.'}</span></span>`],
   ].filter(t => keys.includes(t[0]));
   const shown = T.map(t => t[0]), more = keys.filter(k => !shown.includes(k));
   const check = [p.workout && 'workout', p.diet && 'diet'].filter(Boolean).join(' and ');
   const save = price * 3 - plusCost(p, 3);
   const plan = (m, sub) => `<label class="ll-pl-row"><input type="radio" name="ll-months" value="${m}" ${m === 1 ? 'checked' : ''}><i></i><span><b>${m} month${m === 1 ? '' : 's'}</b><small>${sub}</small></span><em>${money(plusCost(p, m))}</em></label>`;
-  return `<div class="ll-pp">
-    <div class="ll-pp-top">${ladyWord(D, ladyPlusChip(D))}<div class="ll-shot"><span><img src="assets/ladies-plus.webp" width="1000" height="1081" alt=""></span><p>${ladyPlusLine(p)}</p></div></div>
+  return `<div class="ll-pp ${men ? 'll-men' : ''}">
+    <div class="ll-pp-top">${ladyWord(D, ladyPlusChip(D))}<div class="ll-shot"><span>${men ? '<img src="assets/men-plus.webp" width="1040" height="938" alt="">' : '<img src="assets/ladies-plus.webp" width="1000" height="1081" alt="">'}</span><p>${ladyPlusLine(p)}</p></div></div>
     ${p.on ? ladyFreeNote(p) : ''}
-    ${T.length ? `<h2>Look inside</h2><div class="ll-look" tabindex="0" role="group" aria-label="Look inside">${T.map(([k, t, s, x]) => `<button type="button" class="ll-tile" ${p.on ? `data-plus-go="${k}"` : 'data-ll-plans'}><span class="ll-tile-x" aria-hidden="true">${x}</span><b>${t}</b><small>${s}</small></button>`).join('')}</div>${p.diet || p.nutrition || p.coach ? '<p class="ll-eg">The meals and messages here are examples.</p>' : ''}` : ''}
+    ${T.length ? `<h2>Look inside</h2><div class="ll-look" tabindex="0" role="group" aria-label="Look inside">${T.map(([k, t, s, x]) => `<button type="button" class="ll-tile" ${p.on ? `data-plus-go="${k}"` : 'data-ll-plans'}><span class="ll-tile-x" aria-hidden="true">${x}</span><b>${t}</b><small>${s}</small></button>`).join('')}</div>${men ? '<p class="ll-eg">The numbers, meals and messages here are examples.</p>' : p.diet || p.nutrition || p.coach ? '<p class="ll-eg">The meals and messages here are examples.</p>' : ''}` : ''}
     ${ladyTryHTML(D, 'Try a free 15-minute workout')}
     ${check ? `<p class="ll-safe">${ic('<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>')}<span>Your ${check} ${p.workout && p.diet ? 'plans are' : 'plan is'} checked by our medical supervisor before you get ${p.workout && p.diet ? 'them' : 'it'}.</span></p>` : ''}
     ${more.length ? `<h2>${T.length ? 'You also get' : 'What you get'}</h2><ul class="ll-also">${more.map(k => `<li><i>${ic(PLUS_IC[k])}</i><span><b>${PLUS_ITEMS[k][1]}</b><small>${PLUS_ITEMS[k][2]}</small></span></li>`).join('')}</ul>` : ''}

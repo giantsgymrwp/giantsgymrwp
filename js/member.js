@@ -426,7 +426,7 @@ function brandsHTML(D) {
   return `${has ? plusPromoHTML(D) : ''}<div class="mb-brands one">${gear(true)}</div>`;
 }
 function plusPromoHTML(D) {
-  if (isLady(D)) return ladyPlusHTML(D);
+  if (!SELF && ladyPromo(D)) return ladyPlusHTML(D);
   const p = D.plus, waiting = !p.on && plusWaiting(D);
   const chip = p.on ? `<span class="px-chip gift">Free for now${p.free_until ? ` · until ${dayFmt(p.free_until)}` : ''}</span>`
     : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
@@ -468,7 +468,7 @@ function homeHTML(D) {
     ${isOnl(D) ? brandsHTML(D) : weekHTML(D)}`;
 }
 function wireHome(D) {
-  wirePlus(D); if (isLady(D)) wireLadyHome(D);
+  wirePlus(D); if (!SELF) wireLadyHome(D);
   wirePages();
   $('mb-note-on')?.addEventListener('click', () => noteTurnOn($('mb-note-on')));
   $('mb-note-later')?.addEventListener('click', () => { try { localStorage.setItem('gg-mnote-ask', String(Date.now())); } catch (_) {} $('mb-note-ask')?.remove(); });
@@ -1477,7 +1477,7 @@ ${x}</section>`;
     visits: () => weekHTML(D) + card(`<h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p>`),
-    plus: () => isLady(D) && !isOnl(D) && ladyPromo(D) ? ladyPlusPage(D) : plusCardHTML(D),
+    plus: () => !SELF && !isOnl(D) && ladyPromo(D) ? ladyPlusPage(D) : plusCardHTML(D),
     shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
     clinic: () => clinicCardHTML(D),
     desk: () => plusLocked(D, 'desk') || plusBlocked(D) ? lockedHTML(D, 'desk') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',
@@ -1515,7 +1515,7 @@ function wireMore(D) {
   if (MB.page === 'inbox') { wireInbox(); fillInbox(); }
   if (MB.page === 'shop') shopItems().then(items => { const b = $('mb-shop-page'); if (b) { b.innerHTML = shopListHTML(items); wireShop(b); } });
   fillNotes();
-  wirePlus(D); if (MB.page === 'plus' && isLady(D)) { wireLadyPlus(D); wireLadyPlan(D); }
+  wirePlus(D); if (MB.page === 'plus' && !SELF) { wireLadyPlus(D); wireLadyPlan(D); }
   $('mb-out')?.addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; MB.page = null; drawLogin(); });
   $('mb-fb')?.addEventListener('submit', async e => {
     e.preventDefault();
