@@ -209,7 +209,7 @@ function greet(D) {
 }
 
 /* ---------------- shell ---------------- */
-// ---------- the floating chat button, above the tabs, in reach of the thumb. It keeps out of the way: see fabPlace ----------
+// ---------- the floating chat button, above the tabs, in reach of the thumb. It stays in its place while scrolling ----------
 function drawFab() {
   const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = $('mb-fab');
   document.body.classList.toggle('has-fab', on);
@@ -218,7 +218,6 @@ function drawFab() {
     b = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
     b.innerHTML = `<span class="fab-say" aria-live="polite"></span><span class="fab-ic">${ic(PLUS_IC.coach)}</span><em></em>`;
     b.addEventListener('click', e => {
-      if (b.classList.contains('tuck') && e.detail) { b.classList.remove('tuck'); return; }   // a tap on the strip brings the button back (a keyboard opens the chat at once)
       MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general';                 // the question is filed under the plan they were looking at
       const L = myChats(MB.data), to = b.classList.contains('say') && L.includes(fabSay.page) ? fabSay.page : L.length === 1 ? L[0] : null;
       if (to && L.length > 1) { openPage('inbox'); openPage(to, true); } else openPage(to || 'inbox');
@@ -227,26 +226,7 @@ function drawFab() {
   }
   const n = MB.newChat || 0, em = b.querySelector('em'); em.hidden = !n; em.textContent = n > 9 ? '9+' : n || '';
   b.setAttribute('aria-label', n ? `Messages, ${n} new` : 'Messages');
-  const at = `${MB.tab}:${MB.sub || ''}`; if (fabPlace.at !== at) { fabPlace.at = at; fabPlace.down = false; fabPlace.y = scrollY; }   // a new screen starts with the button out
-  clearTimeout(fabPlace.t); fabPlace.t = setTimeout(fabPlace, 120);
 }
-// Out while the member looks around; a thin strip at the edge while he scrolls down to read, or when it would sit on something to tap or type in.
-const FAB_AVOID = '.btn, .ll-go, .ll-try, [data-fd-water], [data-set], [data-lftick], input, select, textarea';
-function fabPlace() {
-  const b = $('mb-fab'); if (!b || b.classList.contains('say')) return;
-  const w = innerWidth, r = w - Math.max(16, w / 2 - 264), up = parseFloat(getComputedStyle(b).bottom) || 92, y = innerHeight - up, top = y - 48, left = r - 48;
-  const first = MB.tab === 'home' && scrollY < 8;       // opening the app always shows it
-  const over = !first && [...root().querySelectorAll(FAB_AVOID)].some(x => { const q = x.getBoundingClientRect(); return q.width && q.right > left && q.left < r && q.bottom > top && q.top < y; });
-  b.classList.toggle('tuck', !first && (fabPlace.down || over));
-}
-addEventListener('scroll', () => {
-  const b = $('mb-fab'); if (!b) return;
-  const max = document.documentElement.scrollHeight - innerHeight, y = Math.max(0, Math.min(scrollY, max)), d = y - (fabPlace.y || 0);   // the bounce at either end is not a scroll
-  if (Math.abs(d) < 10) return;
-  fabPlace.y = y; fabPlace.down = d > 0;
-  if (d > 0) { if (!b.classList.contains('say')) b.classList.add('tuck'); }
-  clearTimeout(fabPlace.t); fabPlace.t = setTimeout(fabPlace, 140);
-}, { passive: true });
 // hidden altogether while resting or typing (css), so a message then comes as an ordinary note
 const fabHidden = () => { const b = $('mb-fab'); return !b || getComputedStyle(b).visibility === 'hidden'; };
 // a new message opens the button for a few seconds: who, and the first words
@@ -254,8 +234,8 @@ function fabSay(x) {
   const b = $('mb-fab'); if (!b) return;
   fabSay.page = CHAT_NOTE[x.kind];
   b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto">${esc(x.body || 'New message')}</small>`;
-  b.classList.remove('tuck'); b.classList.add('say'); buzz(10); fabPlace.down = false;
-  clearTimeout(fabSay.t); fabSay.t = setTimeout(() => { b.classList.remove('say'); setTimeout(fabPlace, 400); }, 4000);
+  b.classList.add('say'); buzz(10);
+  clearTimeout(fabSay.t); fabSay.t = setTimeout(() => b.classList.remove('say'), 4000);
 }
 function drawTabs() {
   drawFab();
