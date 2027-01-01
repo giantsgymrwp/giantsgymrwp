@@ -1,4 +1,4 @@
-// Member app: Training → Home (102_home_workouts.sql). Ready-made home programs with a guided screen:
+// Member app: Training → At home (102_home_workouts.sql). Ready-made home programs with a guided screen:
 // warm-up, rounds, rests and stretches run on a timer. Part of Giants Plus and the online packages; the 15-minute ones are free.
 const HW = { data: null, err: '', loading: false, prog: null, need: '', tried: false };
 const HW_NEED = { none: 'No equipment', bands: 'Resistance bands', dumbbells: 'Dumbbells' };
@@ -44,7 +44,7 @@ const hwMin = (day, rounds) => Math.round(hwSecs(hwSteps(day, rounds)) / 60);
 const hwDone = p => (HW.data?.done || []).filter(d => d.p === p.id);
 const hwNextDay = p => { const l = hwDone(p)[0]; return l ? l.day % p.days.length + 1 : 1; };
 
-/* ---------- Training → Home ---------- */
+/* ---------- Training → At home ---------- */
 function hwHTML(D) {
   if (plusBlocked(D)) return lockedHTML(D, 'home');
   if (HW.err) return `<section class="mb-card"><p class="muted">${HW.err === 'soon' ? 'Home workouts are coming soon.' : esc(HW.err)}</p></section>`;

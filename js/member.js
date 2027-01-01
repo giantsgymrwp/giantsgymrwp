@@ -209,21 +209,22 @@ function greet(D) {
 }
 
 /* ---------------- shell ---------------- */
-// ---------- the floating chat button, above the tabs: one tap to the trainer from any main page ----------
+// ---------- the chat button, in the header beside the bell: one tap to the trainer from any main page, and it covers nothing ----------
+let FAB = null;       // kept between redraws, so a message it is showing stays open
 function drawFab() {
-  const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = $('mb-fab');
+  const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = FAB;
   document.body.classList.toggle('has-fab', on);
-  if (!on) { b?.remove(); return; }
+  if (!on) { b?.remove(); FAB = null; return; }
   if (!b) {
-    b = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
+    b = FAB = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
     b.innerHTML = `<span class="fab-say" aria-live="polite"></span><span class="fab-ic">${ic(PLUS_IC.coach)}</span><em></em>`;
     b.addEventListener('click', () => {
       MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general';                 // the question is filed under the plan they were looking at
       const L = myChats(MB.data), to = b.classList.contains('say') && L.includes(fabSay.page) ? fabSay.page : L.length === 1 ? L[0] : null;
       if (to && L.length > 1) { openPage('inbox'); openPage(to, true); } else openPage(to || 'inbox');
     });
-    document.body.appendChild(b);
   }
+  const bell = $('mb-bell'); if (bell && bell.previousElementSibling !== b) bell.before(b);
   const n = MB.newChat || 0, em = b.querySelector('em'); em.hidden = !n; em.textContent = n > 9 ? '9+' : n || '';
   b.setAttribute('aria-label', n ? `Messages, ${n} new` : 'Messages');
 }
@@ -288,7 +289,7 @@ function draw(dir) {
     ${isLady(D) && MB.tab === 'home' ? ladyHeadHTML(D) : `<header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>`}
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
-  refreshInstall();
+  drawFab(); refreshInstall();
 }
 
 /* ---------------- home ---------------- */
@@ -890,7 +891,7 @@ async function fillInbox() {
 const wireInbox = () => root().querySelectorAll('[data-chat]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.chat, true)));
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
 let LIVE = null;
-function liveStop() { CHAT = null; $('mb-fab')?.remove(); document.body.classList.remove('has-fab'); (LIVE || []).forEach(c => { try { sb.removeChannel(c); } catch (_) {} }); LIVE = null; }
+function liveStop() { CHAT = null; FAB?.remove(); FAB = null; document.body.classList.remove('has-fab'); (LIVE || []).forEach(c => { try { sb.removeChannel(c); } catch (_) {} }); LIVE = null; }
 function goLive(D) {
   if (SELF || LIVE || !D.member?.id) return;
   let t; const chat = () => { clearTimeout(t); t = setTimeout(chatLook, 150); }, f = `member_id=eq.${D.member.id}`;
@@ -920,7 +921,7 @@ function planHTML(D) {
       ${W.precautions ? `<p class="mb-note" style="margin-top:0"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       ${workoutHTML(D, W)}
-      ${!plusLocked(D, 'lifts') ? '<button class="btn btn-ghost btn-block lf-from-plan" id="lf-plan2">Log weights for this day</button>' : ''}
+      ${!plusLocked(D, 'lifts') ? '<button class="btn btn-ghost btn-block lf-from-plan" id="lf-plan2">Open today’s log</button>' : ''}
       <details class="mb-about"><summary>About this plan</summary>
         <p><b>${esc(W.name)}</b></p>
         <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
@@ -937,6 +938,67 @@ const setsOf = i => Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3));
 const woKey = (D, W) => `gg-m-sets:${D.member.today || isoLocal(Date.now())}:${W.id || W.name}:${MB.planDay}`;
 const woLoad = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (_) { return new Set(); } };
 const woSave = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set])); } catch (_) {} };
+// The plan and the log are one: a set ticked in the plan is saved in the workout log with the weight and reps written above it,
+// and a set ticked in the log is ticked here. Without a weight the tick still counts, it is just not logged.
+const woEx = (D, i) => !i || plusLocked(D, 'lifts') || (SELF && !D.plus) ? null : lfExByName(i.exercise) || null;
+const woRow = (items, x, k) => items.slice(0, x).filter(i => i.exercise.toLowerCase() === items[x].exercise.toLowerCase()).reduce((n, i) => n + setsOf(i), 0) + k;    // the same exercise twice in a day
+function woVals(D, items, x) {     // what the boxes start with: typed now, else the last set today, else last time, else the plan
+  const i = items[x], e = woEx(D, i); if (!e) return null;
+  const typed = MB.woIn?.[`${MB.planDay}:${x}`]; if (typed) return typed;
+  const logged = (lfByEx()[e.id] || {})[lfToday()] || [], last = lfLast(e.id, lfToday())?.sets || [], s = logged[logged.length - 1] || last[0];
+  const fits = s && lfKind(s) === e.load ? s : {};
+  return { kg: fits.kg ?? i.kg ?? '', p: fits.p ?? '', r: fits.r ?? (parseInt(i.reps, 10) || ''), min: fits.min ?? (e.load === 'time' ? parseInt(i.reps, 10) || '' : '') };
+}
+function woInHTML(D, items, x, done) {
+  const v = woVals(D, items, x), e = v && woEx(D, items[x]); if (!v) return '';
+  const box = (k, l, mode) => `<label>${l}<input data-woin="${k}" inputmode="${mode}" value="${esc(v[k] === '' ? '' : String(k === 'kg' ? Number(v[k]) || v[k] : v[k]))}" placeholder="–" autocomplete="off"></label>`;
+  const was = lfLast(e.id, lfToday());
+  return `<div class="wo-in">${e.load === 'time' ? box('min', 'Minutes', 'decimal') : `${e.load === 'kg' ? box('kg', 'Weight, kg', 'decimal') : e.load === 'plate' ? box('p', 'Plate number', 'numeric') : ''}${box('r', 'Reps', 'numeric')}`}</div>
+    <p class="muted small wo-in-n">${was ? `Last time: ${was.sets.slice(0, 4).map(s => lfSetText(e.load, s)).join(', ')}.` : done.some(Boolean) ? '' : 'Write what you lift, then tick the set. It is saved in your log.'}</p>`;
+}
+let woQ = Promise.resolve();       // one save after the other, so quick ticks keep their order
+// no internet in the gym: the sets stay on this phone and are saved when it is back (up to 7 days, as the log allows)
+const woWaitKey = () => `gg-m-lift-wait:${MB.data?.member?.id}`;
+const woWait = () => { try { return JSON.parse(localStorage.getItem(woWaitKey()) || '{}'); } catch (_) { return {}; } };
+const woWaitSet = (id, day) => { const w = woWait(), k = `${day}|${id}`; if (day) w[k] = 1; try { localStorage.setItem(woWaitKey(), JSON.stringify(w)); } catch (_) {} };
+const woWaitDone = (id, day) => { const w = woWait(); delete w[`${day}|${id}`]; try { localStorage.setItem(woWaitKey(), JSON.stringify(w)); } catch (_) {} };
+const offline = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request/i.test(e?.message || '');
+function woSaveLater(id, day, undo) {
+  woQ = woQ.then(async () => {
+    if (!LF.data || !lfEx(id)) return;
+    const was = LF.day; LF.day = day; const rows = lfRowsOf(id), res = await lfSave(id, rows, true).catch(error => ({ error })); LF.day = was;
+    if (!res?.error) { woWaitDone(id, day); return res; }
+    if (offline(res.error)) { woWaitSet(id, day); if (!woSaveLater.told) { woSaveLater.told = true; toast('No internet. Your sets are kept on this phone and saved when it is back.'); } return; }
+    woWaitDone(id, day); toast(errText(res.error), 'bad'); undo?.();
+  }).catch(() => {});
+  return woQ;
+}
+function woFlush() {
+  if (!MB.data || !LF.data || !navigator.onLine || woFlush.on) return;
+  const t = lfToday(), L = Object.keys(woWait()); if (!L.length) return; woFlush.on = true;
+  L.forEach(k => { const [day, id] = k.split('|'); day < isoAdd(t, -7) || !lfEx(id) ? woWaitDone(id, day) : woSaveLater(id, day); });
+  woQ.then(() => { woFlush.on = false; if (!Object.keys(woWait()).length) { woSaveLater.told = false; toast('Back online. Your sets are saved.', 'good'); if (MB.tab === 'training') { const y = scrollY; draw(); scrollTo(0, y); } } });
+}
+addEventListener('online', () => setTimeout(woFlush, 800));
+function woLog(D, items, x, k, on) {
+  const e = woEx(D, items[x]), v = e && { ...woVals(D, items, x) }; if (!e || !LF.data) return;
+  const at = woRow(items, x, k), day = lfToday(); LF.day = day;
+  const rows = lfRowsOf(e.id).map(r => ({ ...r })); while (rows.length <= at) rows.push({ kg: '', p: '', r: '', min: '', done: false });
+  if (on && lfValid(e.load, v)) return toast(`${lfValid(e.load, v)}, to save this set in your log`);
+  if (!on && !rows[at].done) return;
+  rows[at] = on ? { ...v, done: true } : { ...rows[at], done: false }; lfSetRows(e.id, rows);
+  woSaveLater(e.id, day, () => { const r = lfRowsOf(e.id).map(q => ({ ...q })); if (r[at]) { r[at].done = !on; lfSetRows(e.id, r); } }).then(res => {
+    if (on && res?.pr) { LF.pr = { id: e.id, day, best: res.best, prev: res.prev }; toast(`New best! ${e.name}: ${lfBestText(e.load, res.best)}`, 'good'); buzz([40, 60, 40, 60, 140]); }
+    if (res) woFlush();
+  });
+}
+// the other way: a set ticked in the log is ticked in the plan
+function woFromLog(D, e, k, on) {
+  const W = (D.workout || [])[0]; if (!W || LF.day !== lfToday()) return;
+  const items = W.items.filter(i => i.day === MB.planDay), key = woKey(D, W), done = woLoad(key);
+  items.forEach((i, x) => { if (i.exercise.toLowerCase() !== e.name.toLowerCase()) return; const s = k - woRow(items, x, 0); if (s >= 0 && s < setsOf(i)) on ? done.add(`${x}-${s}`) : done.delete(`${x}-${s}`); });
+  woSave(key, done);
+}
 // how far today's workout is, for the chosen day
 function woProgress(D, W) {
   const items = W.items.filter(i => i.day === MB.planDay), done = woLoad(woKey(D, W));
@@ -970,7 +1032,7 @@ function workoutHTML(D, W) {
       <h3>${esc(i.exercise)}</h3>
       <p class="mb-now-st">${stat(i.sets, 'sets')}${stat(i.reps, 'reps')}${stat(i.kg, 'kg')}${stat(i.rest, 's rest')}</p>
       ${i.notes ? `<p class="ex-note">${esc(i.notes)}</p>` : ''}
-      <div class="ex-sets big" role="group" aria-label="Sets of ${esc(i.exercise)}">${sets[cur].map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${cur}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1} of ${n}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
+      ${woInHTML(D, items, cur, sets[cur])}<div class="ex-sets big" role="group" aria-label="Sets of ${esc(i.exercise)}">${sets[cur].map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${cur}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1} of ${n}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
       ${got ? '' : '<p class="muted small mb-wo-tip">Tap a set when you finish it. The rest timer starts by itself.</p>'}
       ${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
     </section>` : ''}
@@ -1020,6 +1082,7 @@ function wirePlan() {
       const done = woLoad(key), id = b.dataset.set, on = !done.has(id);
       on ? done.add(id) : done.delete(id); woSave(key, done); buzz(on ? 12 : 6);
       const it = W.items.filter(i => i.day === MB.planDay), ex = Number(id.split('-')[0]);
+      woLog(D, it, ex, Number(id.split('-')[1]), on);
       const finished = Array.from({ length: setsOf(it[ex]) }, (_, k) => done.has(`${ex}-${k}`)).every(Boolean);
       MB.exCur = on && finished ? null : { day: MB.planDay, x: ex };        // finished: move on to the next one
       if (on && it.every((i, x) => Array.from({ length: setsOf(i) }, (_, k) => done.has(`${x}-${k}`)).every(Boolean)))
@@ -1034,6 +1097,12 @@ function wirePlan() {
       if (on && SELF && exDone && !allDone) restStart(exRestMin() * 60, next ? next.exercise : 'the next exercise', true);   // finished an exercise
       else if (on && rest > 0 && !allDone) restStart(rest, exDone && next ? `Next: ${next.exercise}` : b.dataset.ex); else if (allDone) { restStop(); buzz([40, 60, 40, 60, 120]); }
     }));
+    root().querySelectorAll('[data-woin]').forEach(inp => inp.addEventListener('input', () => {
+      const x = Number(root().querySelector('[data-set]')?.dataset.set.split('-')[0]), items = W.items.filter(i => i.day === MB.planDay);
+      (MB.woIn ||= {})[`${MB.planDay}:${x}`] = { ...woVals(D, items, x), [inp.dataset.woin]: inp.value.replace(',', '.').trim() };
+    }));
+    if (!LF.data && !LF.err && !plusLocked(D, 'lifts')) lfLoad();
+    woFlush();
     $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); MB.exCur = null; restStop(); draw(); });
     root().querySelectorAll('[data-ex-go]').forEach(b => b.addEventListener('click', () => {
       MB.exCur = { day: MB.planDay, x: Number(b.dataset.exGo) }; draw();
@@ -1077,7 +1146,7 @@ function trainingHTML(D) {
   if (!MB.sub || MB.sub === 'videos') MB.sub = MB.sub === 'videos' ? 'lib' : hasPlan ? 'plan' : 'lib';
   const home = !plusBlocked(D) && (D.plus?.home || SELF);
   if (MB.sub === 'home' && !home) MB.sub = hasPlan ? 'plan' : 'lib';
-  const subs = [['plan', 'My plan'], ...(home ? [['home', 'Home']] : []), ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
+  const subs = [['plan', 'My plan'], ...(home ? [['home', 'At home']] : []), ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
   return `<h1 class="mb-h">Training</h1>${isLady(D) ? ladyHeroHTML(D) : ''}
     <div class="seg mb-sub mb-sub4 ${home ? 'mb-sub5' : ''}" role="tablist">${subs.map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
     ${MB.sub === 'plan' ? planHTML(D) : MB.sub === 'home' ? hwHTML(D) : MB.sub === 'log' ? lfLogHTML(D) : MB.sub === 'bests' ? lfBestsHTML(D) : lfLibHTML(D)}`;
@@ -1634,12 +1703,19 @@ const welcomeSeen = () => { try { return localStorage.getItem(WELCOME) === '1'; 
 function welcome() {
   if ($('mb-welcome')) return;
   const D = MB.data, clinic = !!D?.plus?.consult && !plusBlocked(D) && !notInPack(D, 'consult');
+  const W = (D?.workout || []).length, lifts = !plusLocked(D, 'lifts'), ask = clinic && !plusLocked(D, 'consult'), food = !plusLocked(D, 'nutrition');
+  // only what this member can use today: nothing here may end at a lock
+  const chart = `<div class="wl-chart"><svg viewBox="0 0 200 90" aria-hidden="true"><path d="M10 20 55 34 100 42 145 58 190 68"/><circle cx="190" cy="68" r="7"/></svg></div>`;
   const slides = [
     [`<div class="wl-pass"><b>24</b><span>days left</span><i>${Array.from({ length: 20 }, (_, i) => `<u class="${i < 5 ? 'used' : ''}"></u>`).join('')}</i></div>`,
       'See your days left', isOnl(D) ? 'Your package is on Home. Renew it there before the days run out.' : 'Your membership card is on Home. Tap it to show your QR code at reception.'],
     [`<div class="wl-sets"><span>Bench press</span><div><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b class="on">${ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</b><b>3</b></div></div>`,
-      'Log your workout', 'Open Training and tap each set as you finish it. The rest timer starts by itself.'],
-    clinic ? [`<div class="wl-doc">${clinicMark('icon')}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']
+      ...(W ? ['Log your workout', 'Open Training and tap each set as you finish it. The rest timer starts by itself.']
+        : lifts ? ['Log your workout', 'Open Training, then Log. Write your weight and tick each set. The rest timer starts by itself.']
+        : plTrial(D).can ? ['Log your lifts free for 7 days', 'Start it on Home or in Training, then Log. No payment now, and it stops by itself.']
+        : ['Learn each exercise', 'Open Training, then Exercises. See which muscle each one trains and the key points.'])],
+    ask ? [`<div class="wl-doc">${clinicMark('icon')}</div>`, 'Ask the doctor', 'Nutrition, training or pain advice from Dr Rasheed Wellness Clinic. Tap Ask the clinic.']
+      : !food ? [chart, 'Watch your weight change', 'Open Progress and write your weight once a week. The chart shows how far you have come.']
       : [`<div class="wl-doc food">${ic(ACT_IC.food)}</div>`, 'Track what you eat', 'Open Food and add your meals from a list of Pakistani foods.'],
   ];
   let k = 0;

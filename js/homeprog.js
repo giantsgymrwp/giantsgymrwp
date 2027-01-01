@@ -26,7 +26,7 @@ async function drawHomePrograms(body) {
   const owner = ME.role === 'owner', wait = HP.list.filter(p => !p.approved).length;
   const sec = (t, sub, L) => L.length ? `<h2 class="sub-h hp-h">${t} <span class="muted small">${sub}</span></h2><div class="wk-list">${L.map(p => `<button class="wk-card" data-hp="${p.id}"><span class="wk-main"><strong>${esc(p.name)}</strong><span class="muted small">${p.days.length} day${p.days.length === 1 ? '' : 's'}, ${p.per_week} times a week · ${HP_NEED[p.need]}${p.free ? ' · free to try' : ''}</span></span>
     <span class="pill ${p.approved ? 'pill-green' : 'pill-yellow'}">${p.approved ? 'Live' : 'Not approved'}</span></button>`).join('')}</div>` : '';
-  body.innerHTML = `<p class="muted">Ready-made programs for training at home, in the members app under Training → Home. Part of Giants Plus and every online package.</p>
+  body.innerHTML = `<p class="muted">Ready-made programs for training at home, in the members app under Training → At home. Part of Giants Plus and every online package.</p>
     ${wait ? `<p class="hint small">${owner ? `<b>${wait} waiting for you.</b> Open each one, read it, change what you want, then approve it.` : `${wait} waiting for the medical supervisor.`}</p>` : ''}
     ${sec('For everyone', '', HP.list.filter(p => p.audience === 'all'))}${sec('Ladies programs', 'only the ladies section sees these', HP.list.filter(p => p.audience === 'ladies'))}`;
   body.querySelectorAll('[data-hp]').forEach(b => b.addEventListener('click', () => openHomeProgram(b.dataset.hp)));

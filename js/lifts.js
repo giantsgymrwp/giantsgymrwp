@@ -181,12 +181,12 @@ function lfCardHTML(x) {
 }
 function lfRowsOf(id) { const d = lfDraft(); return (d[id] && lfFit(id, d[id])) || (lfDay().find(x => x.id === id) || {}).rows || []; }
 function lfSetRows(id, rows) { const d = lfDraft(); d._order = d._order || []; if (!d._order.includes(id)) d._order.push(id); d[id] = rows; lfDraftSave(d); }
-async function lfSave(id, rows) {
+async function lfSave(id, rows, quiet) {      // quiet: the caller deals with an error
   const e = lfEx(id), ld = e.load;
   const N = v => Number(v);
   const sets = rows.filter(r => r.done).map(r => ld === 'time' ? { min: N(r.min) } : ld === 'body' ? { r: N(r.r) } : ld === 'plate' ? { p: N(r.p), r: N(r.r) } : { kg: N(r.kg), r: N(r.r) });
   const { data, error } = await sb.rpc('member_lift_save', { p_exercise: id, p_day: LF.day, p_sets: sets });
-  if (error) { toast(errText(error), 'bad'); return null; }
+  if (error) { if (quiet) return { error }; toast(errText(error), 'bad'); return null; }
   // keep the local copy in step
   LF.data.logs = LF.data.logs.filter(l => !(l.e === id && l.d === LF.day)).concat(sets.map((s, i) => ({ e: id, d: LF.day, s: i + 1, kg: s.kg ?? null, p: s.p ?? null, r: s.r ?? null, min: s.min ?? null })));
   return data;
@@ -278,7 +278,7 @@ function lfWire(D) {
     r.done = !r.done; b.disabled = true;
     const res = await lfSave(id, rows);
     if (!res) { b.disabled = false; return; }
-    lfSetRows(id, rows); buzz(r.done ? 12 : 6);
+    lfSetRows(id, rows); buzz(r.done ? 12 : 6); woFromLog(MB.data, e, Number(k), r.done);
     if (res.pr && r.done) { LF.pr = { id, day: LF.day, best: res.best, prev: res.prev }; buzz([40, 60, 40, 60, 140]); }
     else if (LF.pr?.id === id && !res.pr) LF.pr = null;
     LF.flash = null;
@@ -289,5 +289,5 @@ function lfWire(D) {
     else if (allDone) { restStop(); toast('Workout logged. Well trained!', 'good'); }
   }));
   if (LF.flash) setTimeout(() => { root().querySelector(`[data-lfcard="${LF.flash}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); LF.flash = null; }, 60);
-  if (!LF.data && !LF.err) lfLoad();
+  if (!LF.data && !LF.err) lfLoad(); else woFlush();
 }
