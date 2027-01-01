@@ -209,31 +209,53 @@ function greet(D) {
 }
 
 /* ---------------- shell ---------------- */
-// ---------- the chat button, in the header beside the bell: one tap to the trainer from any main page, and it covers nothing ----------
-let FAB = null;       // kept between redraws, so a message it is showing stays open
+// ---------- the floating chat button, above the tabs, in reach of the thumb. It keeps out of the way: see fabPlace ----------
 function drawFab() {
-  const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = FAB;
+  const D = MB.data, L = D && !MB.page ? myChats(D) : [], on = L.length > 0; let b = $('mb-fab');
   document.body.classList.toggle('has-fab', on);
-  if (!on) { b?.remove(); FAB = null; return; }
+  if (!on) { b?.remove(); return; }
   if (!b) {
-    b = FAB = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
+    b = document.createElement('button'); b.type = 'button'; b.id = 'mb-fab';
     b.innerHTML = `<span class="fab-say" aria-live="polite"></span><span class="fab-ic">${ic(PLUS_IC.coach)}</span><em></em>`;
-    b.addEventListener('click', () => {
+    b.addEventListener('click', e => {
+      if (b.classList.contains('tuck') && e.detail) { b.classList.remove('tuck'); return; }   // a tap on the strip brings the button back (a keyboard opens the chat at once)
       MB.topic = { training: 'workout', food: 'diet' }[MB.tab] || 'general';                 // the question is filed under the plan they were looking at
       const L = myChats(MB.data), to = b.classList.contains('say') && L.includes(fabSay.page) ? fabSay.page : L.length === 1 ? L[0] : null;
       if (to && L.length > 1) { openPage('inbox'); openPage(to, true); } else openPage(to || 'inbox');
     });
+    document.body.appendChild(b);
   }
-  const bell = $('mb-bell'); if (bell && bell.previousElementSibling !== b) bell.before(b);
   const n = MB.newChat || 0, em = b.querySelector('em'); em.hidden = !n; em.textContent = n > 9 ? '9+' : n || '';
   b.setAttribute('aria-label', n ? `Messages, ${n} new` : 'Messages');
+  const at = `${MB.tab}:${MB.sub || ''}`; if (fabPlace.at !== at) { fabPlace.at = at; fabPlace.down = false; fabPlace.y = scrollY; }   // a new screen starts with the button out
+  clearTimeout(fabPlace.t); fabPlace.t = setTimeout(fabPlace, 120);
 }
+// Out while the member looks around; a thin strip at the edge while he scrolls down to read, or when it would sit on something to tap or type in.
+const FAB_AVOID = '.btn, .ll-go, .ll-try, [data-fd-water], [data-set], [data-lftick], input, select, textarea';
+function fabPlace() {
+  const b = $('mb-fab'); if (!b || b.classList.contains('say')) return;
+  const w = innerWidth, r = w - Math.max(16, w / 2 - 264), up = parseFloat(getComputedStyle(b).bottom) || 92, y = innerHeight - up, top = y - 48, left = r - 48;
+  const first = MB.tab === 'home' && scrollY < 8;       // opening the app always shows it
+  const over = !first && [...root().querySelectorAll(FAB_AVOID)].some(x => { const q = x.getBoundingClientRect(); return q.width && q.right > left && q.left < r && q.bottom > top && q.top < y; });
+  b.classList.toggle('tuck', !first && (fabPlace.down || over));
+}
+addEventListener('scroll', () => {
+  const b = $('mb-fab'); if (!b) return;
+  const max = document.documentElement.scrollHeight - innerHeight, y = Math.max(0, Math.min(scrollY, max)), d = y - (fabPlace.y || 0);   // the bounce at either end is not a scroll
+  if (Math.abs(d) < 10) return;
+  fabPlace.y = y; fabPlace.down = d > 0;
+  if (d > 0) { if (!b.classList.contains('say')) b.classList.add('tuck'); }
+  clearTimeout(fabPlace.t); fabPlace.t = setTimeout(fabPlace, 140);
+}, { passive: true });
+// hidden altogether while resting or typing (css), so a message then comes as an ordinary note
+const fabHidden = () => { const b = $('mb-fab'); return !b || getComputedStyle(b).visibility === 'hidden'; };
 // a new message opens the button for a few seconds: who, and the first words
 function fabSay(x) {
   const b = $('mb-fab'); if (!b) return;
   fabSay.page = CHAT_NOTE[x.kind];
   b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto">${esc(x.body || 'New message')}</small>`;
-  b.classList.add('say'); buzz(10); clearTimeout(fabSay.t); fabSay.t = setTimeout(() => b.classList.remove('say'), 7000);
+  b.classList.remove('tuck'); b.classList.add('say'); buzz(10); fabPlace.down = false;
+  clearTimeout(fabSay.t); fabSay.t = setTimeout(() => { b.classList.remove('say'); setTimeout(fabPlace, 400); }, 4000);
 }
 function drawTabs() {
   drawFab();
@@ -289,7 +311,7 @@ function draw(dir) {
     ${isLady(D) && MB.tab === 'home' ? ladyHeadHTML(D) : `<header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>`}
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
-  drawFab(); refreshInstall();
+  refreshInstall();
 }
 
 /* ---------------- home ---------------- */
@@ -891,7 +913,7 @@ async function fillInbox() {
 const wireInbox = () => root().querySelectorAll('[data-chat]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.chat, true)));
 // live: the trainer's message, "Seen" and the bell arrive at once (089); without it the checks still catch up
 let LIVE = null;
-function liveStop() { CHAT = null; FAB?.remove(); FAB = null; document.body.classList.remove('has-fab'); (LIVE || []).forEach(c => { try { sb.removeChannel(c); } catch (_) {} }); LIVE = null; }
+function liveStop() { CHAT = null; $('mb-fab')?.remove(); document.body.classList.remove('has-fab'); (LIVE || []).forEach(c => { try { sb.removeChannel(c); } catch (_) {} }); LIVE = null; }
 function goLive(D) {
   if (SELF || LIVE || !D.member?.id) return;
   let t; const chat = () => { clearTimeout(t); t = setTimeout(chatLook, 150); }, f = `member_id=eq.${D.member.id}`;
@@ -1362,7 +1384,7 @@ async function noteBadge() {
   MB.newChat = fresh.filter(x => CHAT_NOTE[x.kind]).length; drawFab();
   if (!isNew.length) return;
   const cp = CHAT_NOTE[isNew[0].kind];
-  if (cp && MB.page === cp) fillChat(true); else if (cp && MB.page === 'inbox') fillInbox(); else if (cp && $('mb-fab')) fabSay(isNew[0]); else toast(isNew[0].title, 'good');
+  if (cp && MB.page === cp) fillChat(true); else if (cp && MB.page === 'inbox') fillInbox(); else if (cp && !fabHidden()) fabSay(isNew[0]); else toast(isNew[0].title, 'good');
   const bell = $('mb-bell'); if (bell) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
   if (MB.page === 'notes') fillNotes();
 }

@@ -798,14 +798,19 @@ html[data-theme="light"] .sh-st.coming { color: #7a6000; }
 .mb-bell svg { width: 20px; height: 20px; } .mb-bell + .mb-theme { margin-left: 0; } .mb-bell:focus-visible { outline: 2px solid var(--mb-accent); outline-offset: 2px; }
 .mb-bell em, #mb-fab em { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: #e5342a; color: #fff; font: 800 .7rem/19px Montserrat, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--mb-bg); } .mb-bell em[hidden] { display: none; }
 .mb-bell.ring svg { animation: bellRing .9s ease; transform-origin: 50% 10%; } @media (prefers-reduced-motion: reduce) { .mb-bell.ring svg { animation: none; } }
-/* the chat button, in the header beside the bell */
-#mb-fab { position: relative; margin-left: auto; flex: none; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: #ffe600; color: #111; font-family: Montserrat, system-ui, sans-serif; cursor: pointer; transition: transform .15s; -webkit-tap-highlight-color: transparent; } #mb-fab + .mb-bell { margin-left: 0; } .mb-body.has-fab .mb-top { gap: .5rem; } .mb-body.has-fab .mb-top > div { flex: 1; }
-#mb-fab .fab-ic { width: 42px; height: 42px; display: grid; place-items: center; } #mb-fab svg { width: 21px; height: 21px; stroke: #111; }
-/* a new message opens under it for a few seconds: who, and the first words */
-#mb-fab .fab-say { position: absolute; top: calc(100% + 9px); right: -60px; width: min(272px, 76vw); display: grid; gap: .1rem; padding: .7rem 1rem; border-radius: 18px; background: #ffe600; color: #111; text-align: left; line-height: 1.3; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s, transform .2s, visibility .2s; } #mb-fab.say .fab-say { opacity: 1; visibility: visible; transform: none; }
-.fab-say b, .fab-say small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; } .fab-say small { font-size: .82rem; font-weight: 600; }
-#mb-fab em { font-style: normal; } #mb-fab em[hidden] { display: none; } #mb-fab:active { transform: scale(.94); } #mb-fab:focus-visible { outline: 3px solid var(--mb-chalk); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { #mb-fab, #mb-fab .fab-say { transition: none; } }
+/* floating chat button: 48px; .tuck is the thin strip at the edge, .say shows a new message */
+#mb-fab { font-family: Montserrat, system-ui, sans-serif; position: fixed; z-index: 22; right: max(1rem, calc(50vw - 264px)); bottom: calc(92px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: flex-end; height: 48px; padding: 0; border: 0; border-radius: 24px; background: #ffe600; color: #111; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .4), 0 0 0 3px var(--mb-bg); max-width: min(320px, calc(100vw - 2rem)); transition: bottom .25s, transform .25s, opacity .2s, visibility .2s; -webkit-tap-highlight-color: transparent; }
+#mb-fab .fab-ic { flex: none; width: 48px; height: 48px; display: grid; place-items: center; } #mb-fab svg { width: 22px; height: 22px; stroke: #111; }
+#mb-fab .fab-say { max-width: 0; min-width: 0; overflow: hidden; display: grid; text-align: left; line-height: 1.25; transition: max-width .35s cubic-bezier(.2, .9, .3, 1), padding .35s; } #mb-fab.say .fab-say { max-width: 272px; padding-left: 1.1rem; }
+.fab-say b, .fab-say small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; } .fab-say small { font-size: .82rem; font-weight: 600; }
+#mb-fab em { font-style: normal; } #mb-fab em[hidden] { display: none; } #mb-fab:active { transform: scale(.95); } #mb-fab:focus-visible { outline: 3px solid var(--mb-chalk); outline-offset: 3px; }
+#mb-fab.tuck { right: 0; width: 10px; height: 46px; border-radius: 10px 0 0 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); animation: fabTuck .22s ease-out; } #mb-fab.tuck .fab-ic, #mb-fab.tuck .fab-say { display: none; } #mb-fab.tuck::before { content: ""; position: absolute; inset: -5px 0 -5px -8px; }
+#mb-fab.tuck em { top: -5px; right: auto; left: -4px; min-width: 12px; width: 12px; height: 12px; padding: 0; font-size: 0; } #mb-fab:not(.tuck) { animation: fabOut .22s ease-out; }
+@keyframes fabTuck { from { transform: translateX(-14px); } } @keyframes fabOut { from { transform: translateX(40px); } }
+.mb-body:has(.mb-rest.show) #mb-fab, .mb-body:has(:is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"])):focus) #mb-fab { opacity: 0; visibility: hidden; }
+.mb-body.has-fab .mb-root { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+body:has(#upd-bar) #mb-fab { bottom: calc(160px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { #mb-fab, #mb-fab .fab-say { transition: none; animation: none !important; } }
 .mb-inbox { padding: .4rem .7rem !important; } .mb-inbox .ch-av { width: 50px; height: 50px; } .mb-inbox .cl-row { --surface-2: rgb(var(--mb-fg) / .06); } .mb-inbox .cl-last, .mb-inbox time { color: var(--mb-soft); } .mb-inbox time.new { color: var(--mb-accent); } .mb-inbox .cl-row:focus-visible { outline: 2px solid var(--mb-accent); }
 
 /* ---------- privacy notice at the first login ---------- */
