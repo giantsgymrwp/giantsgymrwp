@@ -695,7 +695,7 @@ function packSheet(D, want) {
 /* ---------------- Clinic consultation: in Dr Rasheed Wellness Clinic's own look ---------------- */
 const CLINIC = {
   name: 'Dr Rasheed Wellness Clinic', doctor: 'Dr Muhammad Hammad Rasheed',
-  creds: ['MBBS', 'Pain medicine', 'Certified nutritionist', 'Personal trainer'],
+  creds: ['MBBS', 'MCPS', 'Pain medicine', 'Certified nutritionist', 'Personal trainer'],
   topics: [['Nutrition', 'Nutrition', '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'],
     ['Training advice', 'Training', '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>'],
     ['Pain or injury', 'Pain / injury', '<path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.3 5.5 5.5 0 0 1 21.3 12C19 16.6 12 21 12 21z"/><path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>'],
