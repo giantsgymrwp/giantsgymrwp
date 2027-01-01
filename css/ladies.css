@@ -137,3 +137,5 @@ html.lady:not([data-theme="light"]) .ll-quick i { background: #fff6e2; color: #2
 
 /* the swipe cards on the Giants Plus page run to the edge of the screen, so the fixed header covers that edge too */
 html.lady .mb-top:has(+ .mb-page .ll-look) { box-shadow: 1rem 0 0 var(--mb-bg), -1rem 0 0 var(--mb-bg); }
+
+html.lady .lf-thumb.ex-pic, html.lady .ex-big { background: var(--ll-gold); } html.lady .ex-play { background: #2b2228; } html.lady .ex-play::after { border-left-color: var(--ll-gold); } html.lady .lf-thumb:not(.ex-pic) { width: 64px; height: 64px; border-radius: 14px; }

@@ -6,6 +6,7 @@ const EX_PHOTO = {
   'romanian-deadlift': ['romanian deadlift', 'barbell romanian deadlift'], 'leg-press': ['leg press'], 'lying-leg-curl': ['lying leg curl'], 'standing-calf-raise': ['standing calf raise'], 'hanging-knee-raise': ['hanging knee raise'],
 };
 const EX_BY = Object.fromEntries(Object.entries(EX_PHOTO).flatMap(([k, L]) => L.map(n => [n, k])));
-// the photos show a man, so the ladies' section keeps its own look until its photos are there
-const exPhoto = (name, big) => { const k = !isLady(MB.data) && EX_BY[String(name || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()]; return k ? `assets/ex/${k}${big ? '' : '-s'}.webp` : ''; };
+// gents see the man, ladies the woman (files starting with l-); an exercise without a woman's photo keeps the ladies' plain look
+const EX_LADY = new Set(['romanian-deadlift', 'back-squat', 'triceps-pushdown', 'seated-cable-row', 'lat-pulldown', 'dumbbell-shoulder-press', 'dumbbell-curl', 'dumbbell-bench-press']);
+const exPhoto = (name, big) => { const k = EX_BY[String(name || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()], l = isLady(MB.data); return k && (!l || EX_LADY.has(k)) ? `assets/ex/${l ? 'l-' : ''}${k}${big ? '' : '-s'}.webp` : ''; };
 const exPic = (name, video) => { const u = exPhoto(name); return u ? `<span class="lf-thumb ex-pic"><img src="${u}" alt="" width="64" height="64" loading="lazy">${video ? '<i class="ex-play" aria-hidden="true"></i>' : ''}</span>` : ''; };
