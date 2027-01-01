@@ -59,6 +59,7 @@ html.lady .pass-acts .hot { background: var(--ll-gold); color: var(--ll-ink); bo
 
 /* Giants Plus */
 .ll-plus { border-radius: 26px; overflow: hidden; background: var(--ll-wine); color: #fff6e2; margin: .9rem 0 .8rem; }
+.ll-plus { cursor: pointer; transition: transform .12s; -webkit-tap-highlight-color: transparent; } .ll-plus:active:not(:has(button:active)) { transform: scale(.985); }
 .ll-plus-top { position: relative; height: 282px; box-sizing: border-box; padding: 1.25rem 1.15rem 0; overflow: hidden; } .ll-plus p, .ll-pp p { margin: 0; }
 .ll-plus-top:has(em) { height: 316px; }
 .ll-word { position: relative; font-family: var(--mb-display); display: grid; justify-items: start; } .ll-word > span { font-weight: 700; font-size: 1.15rem; line-height: 1; }

@@ -121,6 +121,8 @@ function ladyPlusPage(D) {
 }
 function wireLadyPlus(D) {
   const r = root(), calm = reduceMotion() ? 'auto' : 'smooth';
+  // a tap anywhere on the Home card opens the Giants Plus page; its other buttons keep their own job
+  r.querySelector('.ll-plus')?.addEventListener('click', e => { if (!e.target.closest('button, a')) openPage('plus'); });
   $('ll-get')?.addEventListener('click', () => plusSheet(D, '', Number(r.querySelector('[name="ll-months"]:checked')?.value) || 1));
   r.querySelectorAll('[data-ll-plans]').forEach(b => b.addEventListener('click', () => { const h = $('ll-plans'); h ? h.scrollIntoView({ block: 'center', behavior: calm }) : $('ll-get')?.click(); }));
   const tries = r.querySelectorAll('[data-ll-try]');
