@@ -87,8 +87,12 @@ html.lady .pass-acts .hot { background: var(--ll-gold); color: var(--ll-ink); bo
 /* the Giants Plus page */
 .ll-pp { margin-top: .7rem; } .ll-pp h2 { font: 700 1.55rem/1.1 var(--mb-display); margin: 1.5rem 0 .75rem; }
 
-.ll-pp-top { position: relative; height: 334px; box-sizing: border-box; padding: 1.3rem 1.25rem 0; border-radius: 28px; overflow: hidden; background: var(--ll-wine); color: #fff6e2; container-type: inline-size; } .ll-pp-top img { position: absolute; right: -30px; bottom: max(-66px, calc(93px - 50cqw)); width: max(min(542px, calc(150cqw + 65px)), calc(100cqw + 124px)); height: auto; max-width: none; }
-.ll-pp-top .ll-word > span { font-size: 1.7rem; } .ll-pp-top .ll-word b { font-size: 4.5rem; } .ll-pp-top .ll-line { width: 148px; font-size: .97rem; } .ll-pp > .ll-cost { text-align: center; margin-top: 1rem; }
+.ll-pp-top { container-type: inline-size; } .ll-pp-top .ll-word { box-sizing: border-box; height: min(100px, 28cqw); align-content: start; padding-left: .2rem; } .ll-pp-top .ll-word:has(em) { height: 132px; }
+.ll-pp-top .ll-word em.q { background: var(--ll-rose); color: var(--ll-rosetx); } .ll-pp-top .ll-word > span { font-size: 1.5rem; } .ll-pp-top .ll-word b { font-size: min(4rem, 17.9cqw); color: var(--ll-gold); } html[data-theme="light"] .ll-pp-top .ll-word b { color: var(--ll-wine); }
+/* she steps out of the card: the picture is taller than the gold behind it */
+.ll-shot { --tall: min(95.5cqw, 440px); position: relative; height: calc(var(--tall) - 18.4cqw); border-radius: 28px; background: var(--ll-gold); } .ll-shot > span { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tall); border-radius: 0 0 28px 28px; overflow: hidden; }
+.ll-shot img { position: absolute; left: -2.2cqw; top: 0; width: 106.7cqw; height: auto; max-width: none; } .ll-shot p { position: absolute; left: 0; right: 0; bottom: 0; padding: .85rem 1.2rem; border-radius: 22px 22px 28px 28px; background: var(--ll-wine); color: #fff6e2; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.ll-pp > .ll-cost { text-align: center; margin-top: 1rem; }
 .ll-look { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -1rem; padding: 2px 1rem 6px; scroll-padding-left: 1rem; scrollbar-width: none; } .ll-look::-webkit-scrollbar { display: none; }
 .ll-tile { flex: none; width: min(292px, 82%); scroll-snap-align: start; display: flex; flex-direction: column; text-align: left; padding: 0 0 1rem; border: 0; box-shadow: inset 0 0 0 1px var(--mb-steel); border-radius: 24px; overflow: hidden; background: var(--mb-plate); color: var(--mb-chalk); font-family: Montserrat, sans-serif; cursor: pointer; }
 .ll-tile > b { font: 700 1.25rem/1.15 var(--mb-display); padding: .9rem 1rem 0; } .ll-tile > small { font-size: .88rem; line-height: 1.4; color: var(--mb-mid); padding: .3rem 1rem 0; }
@@ -128,7 +132,7 @@ html.lady .pass-face > * { flex-shrink: 0; } html.lady #mb-wo-prog { scroll-marg
 @media (max-width: 375px) { html.lady .pass-front .pass-fig { right: -76px; } html.lady .mb-pass .pass-card { min-height: 212px; } html.lady .pass-name { font-size: 1.3rem; } html.lady .pass-name.s { font-size: 1.15rem; } html.lady .pass-name.xs { font-size: 1rem; } html.lady .pass-big b { font-size: 2.7rem; } html.lady .pass-acts button { font-size: .78rem; } }
 html.lady:not([data-theme="light"]) .ll-quick i { background: #fff6e2; color: #2b2228; }
 @media (max-width: 384px) { .ll-phone { right: -40px; } .ll-scr-h { justify-content: flex-start; gap: 20px; } .ll-word b { font-size: 2.75rem; } }
-@media (max-width: 350px) { .ll-hero img { right: -92px; } html.lady .pass-front .pass-fig { right: -84px; } .ll-phone { right: -62px; } .ll-scr-h { justify-content: flex-start; gap: 12px; } .ll-word b { font-size: 2.35rem; } .ll-plus-top { padding-left: .95rem; } .ll-line { width: 108px; font-size: .82rem; } .ll-pp-top .ll-word b { font-size: 4rem; } .ll-say span { width: 122px; } }
+@media (max-width: 350px) { .ll-hero img { right: -92px; } html.lady .pass-front .pass-fig { right: -84px; } .ll-phone { right: -62px; } .ll-scr-h { justify-content: flex-start; gap: 12px; } .ll-word b { font-size: 2.35rem; } .ll-plus-top { padding-left: .95rem; } .ll-line { width: 108px; font-size: .82rem; } .ll-say span { width: 122px; } }
 
 /* the swipe cards on the Giants Plus page run to the edge of the screen, so the fixed header covers that edge too */
 html.lady .mb-top:has(+ .mb-page .ll-look) { box-shadow: 1rem 0 0 var(--mb-bg), -1rem 0 0 var(--mb-bg); }

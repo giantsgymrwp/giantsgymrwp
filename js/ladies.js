@@ -91,7 +91,7 @@ function ladyPlusPage(D) {
   const save = price * 3 - plusCost(p, 3);
   const plan = (m, sub) => `<label class="ll-pl-row"><input type="radio" name="ll-months" value="${m}" ${m === 1 ? 'checked' : ''}><i></i><span><b>${m} month${m === 1 ? '' : 's'}</b><small>${sub}</small></span><em>${money(plusCost(p, m))}</em></label>`;
   return `<div class="ll-pp">
-    <div class="ll-pp-top"><img src="assets/ladies-plus.svg" alt="">${ladyWord(D, ladyPlusChip(D))}<p class="ll-line">${ladyPlusLine(p)}</p></div>
+    <div class="ll-pp-top">${ladyWord(D, ladyPlusChip(D))}<div class="ll-shot"><span><img src="assets/ladies-plus.webp" width="1000" height="1081" alt=""></span><p>${ladyPlusLine(p)}</p></div></div>
     ${p.on ? ladyFreeNote(p) : ''}
     ${T.length ? `<h2>Look inside</h2><div class="ll-look" tabindex="0" role="group" aria-label="Look inside">${T.map(([k, t, s, x]) => `<button type="button" class="ll-tile" ${p.on ? `data-plus-go="${k}"` : 'data-ll-plans'}><span class="ll-tile-x" aria-hidden="true">${x}</span><b>${t}</b><small>${s}</small></button>`).join('')}</div>${p.diet || p.nutrition || p.coach ? '<p class="ll-eg">The meals and messages here are examples.</p>' : ''}` : ''}
     ${ladyTryHTML(D, 'Try a free 15-minute workout')}
