@@ -1,0 +1,42 @@
+/* The members app in Urdu (js/ur.js). html.ur is on only when the member picks Urdu; [data-u] marks text that was translated. */
+html.ur [data-u], html.ur .ur-seg [lang="ur"], .ur-seg [lang="ur"], .ur-ask [lang="ur"], .ur-row [lang] { font-family: 'GG Urdu', 'Montserrat', system-ui, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; font-stretch: normal !important; }
+html.ur [data-u] { line-height: 1.95 !important; }
+/* the switch */
+.ur-seg { direction: ltr; } .ur-seg button { min-width: 82px; min-height: 40px; justify-content: center; } .ur-seg [lang="ur"] { line-height: 1.6 !important; padding-top: 0; padding-bottom: .35rem; }
+.mb-login .ur-seg { align-self: center; margin-bottom: 1rem; }
+.ur-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1.1rem; padding: .7rem .8rem .7rem 1rem; border-radius: 20px; background: var(--mb-plate); font-weight: 600; } [dir="rtl"] .ur-row { padding: .7rem 1rem .7rem .8rem; } .mb-body .ur-row .ur-seg { width: auto !important; margin: 0; flex: none; }
+.ur-ask { display: flex; align-items: center; gap: .7rem; margin: 0 0 1rem; padding: .7rem .5rem .8rem 1rem; border-radius: 20px; background: var(--mb-plate); } .ur-ask-t { flex: 1; min-width: 0; } .ur-ask-t b { display: block; line-height: 2; text-align: left; } .ur-ask-t small { display: block; color: var(--mb-mid); line-height: 1.4; } .ur-ask .btn { flex: none; min-height: 44px; line-height: 1.6; padding: 0 1.1rem .35rem; } .ur-ask-x { flex: none; width: 40px; height: 44px; border: 0; background: none; color: var(--mb-mid); font-size: 1rem; cursor: pointer; }
+
+/* ---------- right to left ---------- */
+html.ur svg { direction: ltr; }
+html.ur .mb-body .mb-hello span[data-u] { font-size: 1rem; line-height: 1.8 !important; }
+html.ur .mb-body .mb-h[data-u] { font-size: 1.9rem; line-height: 1.7 !important; margin-bottom: .5rem; }
+html.ur .mb-tabs button span[data-u] { line-height: 1.8 !important; font-size: .74rem; margin-top: .1rem; }
+html.ur :is(.mb-bell, .mb-theme) { margin-left: 0; margin-right: 0; } html.ur .mb-top > .mb-bell, html.ur .mb-body .ll-top .mb-bell { margin-left: 0 !important; margin-right: auto !important; } html.ur .mb-top > .mb-theme:not(.mb-bell + .mb-theme) { margin-right: auto; }
+html.ur #mb-fab { right: auto; left: max(1rem, calc(50vw - 264px)); } html.ur #mb-fab .fab-say { text-align: right; } html.ur #mb-fab.say .fab-say { padding-left: 0; padding-right: 1.1rem; }
+html.ur .mb-body .pass-front .pass-fig { right: auto; left: -62px; transform: scaleX(-1); } html.ur.lady .mb-body .pass-front .pass-fig { left: -58px; }
+html.ur .pass-front .pass-sub [data-u], html.ur .pass-front small[data-u] { line-height: 1.8 !important; }
+html.ur .mb-now-st b, html.ur .mb-kg b { margin-right: 0; margin-left: .25rem; }
+html.ur .mb-body :is(.icon-btn svg, .mb-back svg) { transform: scaleX(-1); } html.ur .modal .icon-btn { transform: none; }
+html.ur .mb-body :is(th, td):not(.num) { text-align: right; } html.ur .mb-body :is(th, td).num { text-align: left; }
+html.ur .mb-body :is(.mb-today, .mb-brand, .hw-card, .hw-day, .hw-tease, .lf-row, .lf-name, .mm-list button, .mm-list a, .my-link, .px-tile, .sh-hit, .sh-mini, .mb-rest-list button, .ll-tile, .mb-list button, .mb-login form, .wl-pass, .wl-sets, .hw-tips, .hw-vid) { text-align: right; }
+html.ur .mb-brand.gear.slim small { text-align: left; }
+html.ur .mb-note { border-left: 0; border-right: 3px solid var(--mb-yellow); }
+html.ur .mb-wo li .ex-head b::before { margin-right: 0; margin-left: .45rem; }
+html.ur :is(.nu-perks, .px-ul, .hw-cues, .hw-safe) { padding-left: 0; padding-right: 1.1rem; }
+html.ur button.px-tile::after { right: auto; left: .75rem; transform: rotate(-135deg); }
+html.ur .mb-today-bar { left: auto; right: 0; }
+html.ur .mb-week li span { font-family: 'GG Urdu', serif; font-size: .66rem; line-height: 1.7; }
+html.ur input[type="tel"], html.ur .pin-input { direction: ltr; text-align: right; }
+html.ur .ch-m, html.ur .ch-text { unicode-bidi: isolate; }
+html.ur .btn[data-u], html.ur .btn [data-u], html.ur .ll-go[data-u] { line-height: 1.75 !important; padding-top: .15rem; padding-bottom: .4rem; }
+html.ur .seg button[data-u], html.ur .chip[data-u] { line-height: 1.6 !important; padding-top: .1rem; padding-bottom: .35rem; }
+/* drawn pictures keep their own left-to-right layout; the words in them are still Urdu */
+html.ur :is(.ll-phone, .ll-scr, .ll-plus-top, .ll-shot, .ll-tile-x, .ll-word, .px-word, .mb-brand .px-word) { direction: ltr; } html.ur :is(.ll-phone, .ll-scr, .ll-plus-top, .ll-shot, .ll-tile-x) [data-u] { direction: rtl; unicode-bidi: isolate; }
+html.ur .tz-tag { right: auto; left: 14px; } html.ur .mb-body .tz > h2[data-u] { font-size: 1.4rem; line-height: 1.9 !important; } html.ur .mb-welcome #wl-h[data-u] { font-size: 1.6rem; } html.ur .wl-pass b { margin-left: .5rem; }
+html.ur .mb-body .btn:not(.sm) { min-height: 50px; } html.ur .mb-body .btn.sm { min-height: 44px; } html.ur .mb-body .seg button { min-height: 40px; } html.ur .mb-body .chip { min-height: 40px; }
+.mb-body .mb-login .ur-seg { width: auto !important; }
+html.ur .mb-back { padding: 0 .2rem 0 .7rem; }
+html.ur .mb-sub-top { margin-bottom: .8rem; } html.ur .mb-back span[data-u] { line-height: 1.7 !important; }
+.ur-row { flex-wrap: wrap; } @media (max-width: 360px) { .ur-row .ur-seg button { min-width: 66px; } }
+html.ur .ll-hero img { right: auto; left: -56px; transform: scaleX(-1); } @media (max-width: 350px) { html.ur .ll-hero img { left: -92px; } }

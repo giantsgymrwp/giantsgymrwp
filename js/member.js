@@ -99,11 +99,19 @@ async function doInstall() {
 // Opened from the staff app (its menu, or its icon's shortcut): show the way back there
 const FROM_STAFF = (() => { try { if (new URLSearchParams(location.search).get('from') === 'staff') sessionStorage.setItem('gg-from-staff', '1'); return sessionStorage.getItem('gg-from-staff') === '1'; } catch (_) { return false; } })();
 const staffBack = () => FROM_STAFF && !SELF ? '<a class="btn btn-ghost btn-block mb-staff" href="app.html">Back to the staff app</a>' : '';
+// English or Urdu, for the whole app (js/ur.js)
+const langSegHTML = () => `<div class="seg ur-seg" data-en role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" data-lang-set="${k}" lang="${k}" aria-selected="${UR_ON === (k === 'ur')}">${l}</button>`).join('')}</div>`;
+const wireLangSeg = (r = document) => r.querySelectorAll('[data-lang-set]').forEach(b => b.addEventListener('click', () => { if ((b.dataset.langSet === 'ur') !== UR_ON) setAppLang(b.dataset.langSet); }));
+// once per phone: tell members the app is there in Urdu
+const langAskHTML = () => { try { if (UR_ON || SELF || localStorage.getItem('gg-m-langask')) return ''; } catch (_) { return ''; }
+  return `<section class="ur-ask" data-en><span class="ur-ask-t"><b lang="ur" dir="rtl">یہ ایپ اب اردو میں بھی ہے</b><small>The app is now in Urdu too. Change it any time in More.</small></span><button type="button" class="btn btn-primary" data-lang-set="ur" lang="ur">اردو</button><button type="button" class="ur-ask-x" aria-label="Keep English">✕</button></section>`; };
+function wireLangAsk() { const b = root().querySelector('.ur-ask'); if (!b) return; wireLangSeg(b); b.querySelector('.ur-ask-x').addEventListener('click', () => { try { localStorage.setItem('gg-m-langask', '1'); } catch (_) {} b.remove(); }); }
 function drawLogin(msg) {
   liveStop();
   $('mb-tabs').hidden = true; ladyLook(false);
   root().innerHTML = `
     <section class="mb-login">
+      ${langSegHTML()}
       <img src="assets/giants-gym-logo.jpg" alt="" class="mb-logo-big">
       <h1>Member login</h1>
       <p class="muted">See your days left, receipts and training plan.</p>
@@ -120,7 +128,7 @@ function drawLogin(msg) {
       <p class="small"><a href="gym.html">Visit our website: timings, WhatsApp and directions</a></p>
       ${staffBack()}
     </section>`;
-  refreshInstall();
+  refreshInstall(); wireLangSeg();
   $('mb-req').addEventListener('click', () => {
     const typed = document.querySelector('#mb-login [name=phone]')?.value || '';
     const body = openModal({ title: 'Request my login', body: `
@@ -233,7 +241,7 @@ const fabHidden = () => { const b = $('mb-fab'); return !b || getComputedStyle(b
 function fabSay(x) {
   const b = $('mb-fab'); if (!b) return;
   fabSay.page = CHAT_NOTE[x.kind];
-  b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto">${esc(x.body || 'New message')}</small>`;
+  b.querySelector('.fab-say').innerHTML = `<b>${esc(String(x.title || '').replace(/^Message from /, ''))}</b><small dir="auto" data-en>${esc(x.body || 'New message')}</small>`;
   b.classList.add('say'); buzz(10);
   clearTimeout(fabSay.t); fabSay.t = setTimeout(() => b.classList.remove('say'), 4000);
 }
@@ -372,7 +380,7 @@ function weekHTML(D) {
   return `<section class="mb-week" aria-label="Visits in the last 7 days">
     <div class="mb-week-head"><h2>Last 7 days</h2><span><b>${n}</b> of 7 · ${D.visits?.month ?? 0} this month</span></div>
     <ol>${days.map(d => `<li class="${went.has(d) ? 'on' : ''} ${d === today ? 'today' : ''}" title="${dayFmt(d)}${went.has(d) ? ': visited' : ''}">
-      <i aria-hidden="true">${went.has(d) ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : ''}</i><span>${new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'narrow' })}</span></li>`).join('')}</ol>
+      <i aria-hidden="true">${went.has(d) ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : ''}</i><span>${new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'narrow' }).replace(/^./, x => UR_ON ? ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'][new Date(d + 'T00:00:00').getDay()] : x)}</span></li>`).join('')}</ol>
   </section>`;
 }
 const ACT_IC = {
@@ -452,10 +460,10 @@ function homeHTML(D) {
   const askedPack = isOnl(D) && plusWaiting(D);
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
   const notes = `${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
-    ${askedPack ? '<p class="mb-note">✓ Package request sent. We will confirm your payment and tell you here.</p>' : ''}`;
+    ${askedPack ? '<p class="mb-note">✓ Package request sent. We will confirm your payment and tell you here.</p>' : ''}${langAskHTML()}`;
   const reply = `${lastReply ? (lastReply.kind === 'consult'
-      ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
-      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}`;
+      ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p data-en dir="auto">${esc(lastReply.reply)}</p></section>`
+      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p data-en dir="auto">${esc(lastReply.reply)}</p></section>`) : ''}`;
   if (isLady(D)) return ladyHomeHTML(D, { notes, reply });
   return `
     <div data-install-slot="banner"></div>
@@ -471,6 +479,7 @@ function homeHTML(D) {
     ${isOnl(D) ? brandsHTML(D) : weekHTML(D)}`;
 }
 function wireHome(D) {
+  wireLangAsk();
   wirePlus(D); if (!SELF) wireLadyHome(D);
   wirePages();
   $('mb-note-on')?.addEventListener('click', () => noteTurnOn($('mb-note-on')));
@@ -870,7 +879,7 @@ async function fillChat(quiet) {
     send: async (t, topic, photo, _, more) => { const r = await (c.tools ? chSend(k === 'desk' ? 'm_desk' : 'm_chat', null, t, photo, topic, null, more) : K.send(t, photo, topic)); if (!r.error) await fillChat(true); return r; } };
   const help = 'For chest pain, fainting or an emergency, don’t wait for a reply here. Get medical help.';
   CHAT = chatMount(box, k === 'desk' ? { ...common, title: 'Gym Reception', nameOf: x => x.me ? '' : 'Gym Reception', sub: deskName(MB.data), avatar: gymLogo, placeholder: 'Message reception',
-      quick: c.questions?.length ? c.questions : DESK_QUESTIONS, empty: 'Ask about your fee, the timings, a locker or anything else at the gym.',
+      quick: c.questions?.length ? c.questions : DESK_QUESTIONS.map(q => UR_ON ? urText(q) || q : q), empty: 'Ask about your fee, the timings, a locker or anything else at the gym.',
       intro: `Reception replies while the desk is open. ${help}<br>Only reception, the managers and the administrator can see this chat.` }
     : { ...common, title: c.trainer || 'Giants Gym', sub: c.trainer ? 'Your trainer' : 'Trainers', avatar: trainerAv(c.trainer),
       intro: `${help}${c.folder ? '<br>Only you, your trainer, the managers and the administrator can open this chat, its photos, files and voice messages.' : ''}`, empty: 'Ask about an exercise, a meal swap or how your plan is going.',
@@ -920,19 +929,19 @@ function planHTML(D) {
     if (!days.includes(MB.planDay)) MB.planDay = days[0] || 1;
     const name = d => (W.day_names || [])[d - 1] || `Day ${d}`;
     html += `<section class="mb-card">
-      ${W.precautions ? `<p class="mb-note" style="margin-top:0"><b>Take care:</b> ${esc(W.precautions)}</p>` : ''}
+      ${W.precautions ? `<p class="mb-note" style="margin-top:0"><b>Take care:</b> <bdi data-en>${esc(W.precautions)}</bdi></p>` : ''}
       <div class="seg seg-scroll mb-days-seg" role="tablist">${days.map(d => `<button data-day="${d}" aria-selected="${d === MB.planDay}">${esc(name(d))}</button>`).join('')}</div>
       ${workoutHTML(D, W)}
       ${!plusLocked(D, 'lifts') ? '<button class="btn btn-ghost btn-block lf-from-plan" id="lf-plan2">Open today’s log</button>' : ''}
       <details class="mb-about"><summary>About this plan</summary>
-        <p><b>${esc(W.name)}</b></p>
+        <p data-en dir="auto"><b>${esc(W.name)}</b></p>
         <p class="muted small">${[W.goal, W.level, W.days_per_week && `${W.days_per_week} days a week`, W.weeks && `${W.weeks} weeks`].filter(Boolean).map(esc).join(' · ')}</p>
-        ${W.notes ? `<p class="small">${esc(W.notes)}</p>` : ''}
+        ${W.notes ? `<p class="small" data-en dir="auto">${esc(W.notes)}</p>` : ''}
         <p class="muted small">Approved by the medical supervisor${W.approved_at ? ` · ${dayFmt(W.approved_at)}` : ''}</p></details>
     </section>${planPlusHTML(D, 'workout')}${coachBtnHTML(D, 'workout')}`;
   }
   if (dietNew) html += '<button class="mb-card my-link" data-go-diet><span><b>My diet plan</b><small>See your meals in the Food tab</small></span><span aria-hidden="true">›</span></button>';
-  html += diet.map(d => `<section class="mb-card"><h2>${esc(d.title)}</h2><p class="mb-diet" dir="auto">${esc(d.content || '')}</p><p class="muted small">Nutrition plan · ${dayFmt(d.date)}</p></section>`).join('');
+  html += diet.map(d => `<section class="mb-card"><h2 data-en dir="auto">${esc(d.title)}</h2><p class="mb-diet" data-en dir="auto">${esc(d.content || '')}</p><p class="muted small">Nutrition plan · ${dayFmt(d.date)}</p></section>`).join('');
   return html;
 }
 // ---------- today's workout: tick off sets, rest timer starts by itself ----------
@@ -1391,7 +1400,7 @@ async function fillNotes() {
         : perm === 'unsupported' ? '<p class="small muted">This browser can’t show notifications. Open the app in Chrome.</p>'
         : '<p class="small">Your trainer’s messages, reminders before your plan ends, your receipts and new videos.</p><button class="btn btn-primary sm" id="mb-note-turn">Turn on notifications</button>'}
     </div>
-    ${list.length ? `<ul class="mb-notes">${list.map(n => `<li class="${n.read_at ? '' : 'new'}" ${n.link ? `data-go="${esc(n.link)}"` : ''}><b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<small>${noteAgo(n.created_at)}</small></li>`).join('')}</ul>`
+    ${list.length ? `<ul class="mb-notes">${list.map(n => `<li class="${n.read_at ? '' : 'new'}" ${n.link ? `data-go="${esc(n.link)}"` : ''}><b>${esc(n.title)}</b>${n.body ? `<span ${CHAT_NOTE[n.kind] ? 'data-en dir="auto"' : ''}>${esc(n.body)}</span>` : ''}<small>${noteAgo(n.created_at)}</small></li>`).join('')}</ul>`
       : '<p class="muted small">No notifications yet.</p>'}`;
   box.querySelector('#mb-note-turn')?.addEventListener('click', e => noteTurnOn(e.currentTarget));
   box.querySelector('#mb-note-test')?.addEventListener('click', async e => {
@@ -1530,6 +1539,7 @@ function moreHTML(D) {
   const row = (k, l, sub = '', attr = `data-page="${k}"`, icon = ic(MORE_IC[k]), extra = '') => `<li><button type="button" ${attr}><span class="mm-ic ${k}">${icon}</span><span class="mm-t"><b>${l}</b>${sub ? `<small>${sub}</small>` : ''}</span>${extra}<span class="mm-go" aria-hidden="true">›</span></button></li>`;
   const group = (t, rows) => { const r = rows.filter(Boolean); return r.length ? `<section class="mm-group"><h2>${t}</h2><ul class="mm-list">${r.join('')}</ul></section>` : ''; };
   return `<h1 class="mb-h">More</h1>
+    ${SELF ? '' : `<div class="ur-row"><span lang="en" dir="auto">${UR_ON ? 'زبان / Language' : 'Language / زبان'}</span>${langSegHTML()}</div>`}
     ${group(isOnl(D) ? 'My account' : 'My membership', [
       row('receipts', 'Receipts', P.length ? `Last: ${money(P[0].amount)}, ${dayFmt(P[0].paid_at)}` : 'No payments yet'),
       !isOnl(D) && row('visits', 'My visits', `${D.visits?.last30 ?? 0} in the last 30 days`),
@@ -1588,6 +1598,7 @@ ${x}</section>`;
 }
 function wirePages() { root().querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.page))); }
 function wireMore(D) {
+  wireLangSeg(root());
   wirePages();
   $('mb-back')?.addEventListener('click', () => { if (history.state?.ggPage) history.back(); else closePage(); });
   root().querySelector('[data-more="pt"]')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? toast('Your request is already sent. The trainer will contact you.') : ptSheet());
@@ -1650,7 +1661,7 @@ function wireMore(D) {
   }, { passive: true });
   addEventListener('touchend', e => {
     if (!ok) return; ok = false;
-    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const t = e.changedTouches[0], dx = (t.clientX - sx) * (UR_ON ? -1 : 1), dy = t.clientY - sy;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - st > 800) return;
     if (window.getSelection && String(window.getSelection()).length) return;
     if (MB.page) { if (dx > 0) { buzz(6); $('mb-back')?.click(); } return; }
@@ -1681,10 +1692,12 @@ const PRIV_TXT = {
 const PRIV_IC = ['<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', '<path d="M12 20s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.6 12 20 12 20Z"/>', '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>', '<path d="M4 5h16v11H9l-5 4Z"/>'];
 function privacyNotice(next) {
   if ($('mb-privacy')) return;
-  const first = !privacySeen(), rest = [root(), $('mb-tabs')], id = PRIVACY(); let lang = 'en';
+  const first = !privacySeen(), rest = [root(), $('mb-tabs')], id = PRIVACY(); let lang = UR_ON ? 'ur' : 'en';
   const el = document.createElement('div'); el.id = 'mb-privacy'; el.className = 'mb-welcome mb-privacy';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pv-h');
-  const end = () => { try { localStorage.setItem(id, '1'); } catch (_) {} rest.forEach(x => { x.inert = false; }); removeEventListener('keydown', key); el.remove(); next?.(); };
+  const end = () => { try { localStorage.setItem(id, '1'); } catch (_) {} rest.forEach(x => { x.inert = false; }); removeEventListener('keydown', key); el.remove();
+    if (first && (lang === 'ur') !== UR_ON) return setAppLang(lang);      // the language chosen here is kept for the whole app
+    next?.(); };
   const key = e => { if (e.key === 'Escape' && !first) end(); };      // the first time it has to be answered
   const show = () => {
     const [h, t, L, foot, ok, close] = PRIV_TXT[lang], ur = lang === 'ur';

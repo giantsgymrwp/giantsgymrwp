@@ -42,3 +42,7 @@ and staff can send a form to the administrator to check.
 - Build the test database: run `supabase/test/loader.sql` in the TEST project's SQL Editor (it downloads `supabase/test/setup.sql`; stops on a project that already has a gym).
 - After adding a numbered SQL file: `python3 tools/build_test_setup.py`.
 - Release: push to `test`, check it on the test site, then merge `test` into `main` and run the new SQL on the live project.
+
+## Members app in Urdu
+
+`js/ur.js` holds the Urdu line for each English text in the members app, and `css/ur.css` the right-to-left layout. When you add or change a text in the members app, add or change its line there; a text without a line stays in English. Put `data-en` on anything a person typed, so it is never translated.
