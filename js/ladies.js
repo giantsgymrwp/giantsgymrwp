@@ -88,7 +88,8 @@ function ladyPlusPage(D) {
   ].filter(t => keys.includes(t[0]));
   const shown = T.map(t => t[0]), more = keys.filter(k => !shown.includes(k));
   const check = [p.workout && 'workout', p.diet && 'diet'].filter(Boolean).join(' and ');
-  const plan = (m, sub) => `<label class="ll-pl-row"><input type="radio" name="ll-months" value="${m}" ${m === 1 ? 'checked' : ''}><i></i><span><b>${m} month${m === 1 ? '' : 's'}</b><small>${sub}</small></span><em>${money(price * m)}</em></label>`;
+  const save = price * 3 - plusCost(p, 3);
+  const plan = (m, sub) => `<label class="ll-pl-row"><input type="radio" name="ll-months" value="${m}" ${m === 1 ? 'checked' : ''}><i></i><span><b>${m} month${m === 1 ? '' : 's'}</b><small>${sub}</small></span><em>${money(plusCost(p, m))}</em></label>`;
   return `<div class="ll-pp">
     <div class="ll-pp-top"><img src="assets/ladies-plus.svg" alt="">${ladyWord(D, ladyPlusChip(D))}<p class="ll-line">${ladyPlusLine(p)}</p></div>
     ${p.on ? ladyFreeNote(p) : ''}
@@ -96,7 +97,7 @@ function ladyPlusPage(D) {
     ${ladyTryHTML(D, 'Try a free 15-minute workout')}
     ${check ? `<p class="ll-safe">${ic('<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>')}<span>Your ${check} ${p.workout && p.diet ? 'plans are' : 'plan is'} checked by our medical supervisor before you get ${p.workout && p.diet ? 'them' : 'it'}.</span></p>` : ''}
     ${more.length ? `<h2>${T.length ? 'You also get' : 'What you get'}</h2><ul class="ll-also">${more.map(k => `<li><i>${ic(PLUS_IC[k])}</i><span><b>${PLUS_ITEMS[k][1]}</b><small>${PLUS_ITEMS[k][2]}</small></span></li>`).join('')}</ul>` : ''}
-    ${!p.on && !waiting && price ? `<h2 id="ll-plans">Choose your plan</h2><div class="ll-plans" role="radiogroup" aria-labelledby="ll-plans">${plan(1, `about Rs ${ladyPerDay(p)} a day`)}${plan(3, 'one payment')}</div>` : ''}
+    ${!p.on && !waiting && price ? `<h2 id="ll-plans">Choose your plan</h2><div class="ll-plans" role="radiogroup" aria-labelledby="ll-plans">${plan(1, `about Rs ${ladyPerDay(p)} a day`)}${plan(3, save ? `<strong>Save ${money(save)}</strong>` : 'one payment')}</div>` : ''}
     <div class="ll-bar">${waiting ? '<p class="ll-wait">✓ Request sent. Reception will confirm it.</p>'
       : p.on ? `<button type="button" class="ll-go" id="ll-plan">${W ? 'Open my plan' : 'Start training'}</button>`
       : `<button type="button" class="ll-go" id="ll-get">Get ${esc(plusName(D))}</button>`}</div>

@@ -530,6 +530,7 @@ const PLUS_IC = {
   nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>',
   lifts: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
 };
+const plusCost = (p, m) => { const a = Number(p.price) || 0, b = Number(p.price_3) || 0; return b && m >= 3 ? Math.floor(m / 3) * b + (m % 3) * a : a * m; };   // a lower price for 3 months (109)
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const isOnl = D => !!D?.online;                 // an online client (101): no gym membership, a package instead
 const notInPack = (D, k) => (D?.plus?.no || []).includes(k);
@@ -600,7 +601,7 @@ function plusSheet(D, want, months = 1) {
       <div class="px-sheet-head">${plusWordmark(D)}<div class="px-also">${plusKeys(p).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('')}</div></div>
       <span class="lbl">How long?</span>
       <div class="px-months">${[1, 3, 6, 12].map(m => `<label class="px-month"><input type="radio" name="months" value="${m}" ${m === months ? 'checked' : ''}>
-        <span><b>${m}</b><small>month${m === 1 ? '' : 's'}</small><em>${money(price * m)}</em></span></label>`).join('')}</div>
+        <span><b>${m}</b><small>month${m === 1 ? '' : 's'}</small><em>${money(plusCost(p, m))}${plusCost(p, m) < price * m ? `<u>Save ${money(price * m - plusCost(p, m))}</u>` : ''}</em></span></label>`).join('')}</div>
       <span class="lbl">How will you pay?</span>
       <div class="seg mb-seg">${[['cash', 'Cash at desk'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
       <div id="mb-pl-online" hidden>
@@ -611,6 +612,7 @@ function plusSheet(D, want, months = 1) {
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn px-btn" id="mb-pl-go">Send request</button></div>
     </form>` });
   const f = body.querySelector('#mb-plf');
+  setTimeout(() => f.querySelector('[name="months"]:checked')?.focus({ preventScroll: true }), 80);   // the chosen length, not the first one
   const sync = () => { $('mb-pl-online').hidden = f.method.value === 'cash'; };
   f.addEventListener('input', sync); sync();
   f.addEventListener('submit', async e => {

@@ -366,6 +366,7 @@ button.px-tile::after { content: ""; position: absolute; right: .75rem; top: .9r
 .px-month b { font-family: var(--mb-display); font-stretch: condensed; font-weight: 900; font-size: 1.9rem; line-height: .9; }
 .px-month small { font-weight: 700; color: var(--mb-mid); }
 .px-month em { grid-column: 1 / -1; font-style: normal; font-weight: 800; color: var(--mb-accent); margin-top: .2rem; font-variant-numeric: tabular-nums; }
+.px-month em u { display: table; margin: .2rem 0 0; text-decoration: none; font-size: .74rem; padding: .1rem .5rem; border-radius: 99px; background: var(--mb-yellow); color: var(--mb-ink); }
 .px-month input:checked + span { border-color: var(--mb-yellow); background: rgba(255, 230, 0, .08); box-shadow: 0 0 0 3px rgba(255, 230, 0, .12); }
 .px-month input:focus-visible + span { outline: 2px solid var(--mb-yellow); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .px-card.on::after { animation: none; display: none; } button.px-tile, .px-month > span { transition: none; } }

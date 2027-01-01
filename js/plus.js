@@ -14,6 +14,8 @@ const PLUS_BENEFITS = [
 const PLUS_SECS = [['gents', 'Gents'], ['ladies', 'Ladies']];
 const plusFree = (c, k) => (c['free_' + k] ?? c.free) !== false, plusUntil = (c, k) => ('free_until_' + k in c ? c['free_until_' + k] : c.free_until) || '';
 const PLUS_MONTHS = [1, 3, 6, 12];
+// what a number of months costs (109): a lower price for 3 months, and 6 and 12 months count as 2 and 4 of those
+const plusCost = (p, p3, m) => p3 > 0 && m >= 3 ? Math.floor(m / 3) * p3 + (m % 3) * p : p * m;
 const plusName = g => (g?.plus?.name || 'Giants Plus');
 
 // ---------- Settings > Giants Plus ----------
@@ -37,6 +39,7 @@ async function drawPlusPanel(box) {
     <div class="grid2">
       <label>Package name<input name="name" maxlength="40" value="${esc(c.name || 'Giants Plus')}"></label>
       <label>Price per month (Rs)<input name="price" type="number" inputmode="numeric" min="0" step="50" value="${Number(c.price || 0) || ''}" placeholder="e.g. 1000"></label>
+      <label>Price for 3 months (Rs) <span class="muted small">(optional)</span><input name="price3" type="number" inputmode="numeric" min="0" step="1" value="${Number(c.price_3 || 0) || ''}" placeholder="Lower than 3 single months"></label>
     </div>
     <p class="muted small plus-prices"></p>
     ${paidN ? `<p class="small">${paidN} member${paidN === 1 ? ' has' : 's have'} a paid ${esc(plusName(g))} running.</p>` : ''}
@@ -48,22 +51,24 @@ async function drawPlusPanel(box) {
   drawClinicLink(box.querySelector('#clinic-link'));
   const f = box.querySelector('#plus-form');
   const prices = () => {
-    const p = Number(f.price.value || 0);
-    f.querySelector('.plus-prices').textContent = p ? `Members pay ${PLUS_MONTHS.map(m => `${m} month${m === 1 ? '' : 's'} Rs ${(p * m).toLocaleString('en-PK')}`).join(' · ')} (reception can change the amount, e.g. for a discount).` : 'Set a price for when the free offer ends.';
+    const p = Number(f.price.value || 0), p3 = Number(f.price3.value || 0);
+    f.querySelector('.plus-prices').textContent = p ? `Members pay ${PLUS_MONTHS.map(m => `${m} month${m === 1 ? '' : 's'} Rs ${plusCost(p, p3, m).toLocaleString('en-PK')}`).join(' · ')} (reception can change the amount, e.g. for a discount).` : 'Set a price for when the free offer ends.';
     PLUS_SECS.forEach(([k]) => { const on = f['free_' + k].checked, d = f['until_' + k].value; f['until_' + k].closest('label').hidden = !on; f.querySelector(`[data-pl="${k}"]`).textContent = !on ? 'Off: they pay for it' : d && d < todayISO() ? `Ended ${fmtDay(d)}: they pay for it` : d ? `On until ${fmtDay(d)}` : 'On'; });
   };
-  f.price.addEventListener('input', prices); PLUS_SECS.forEach(([k]) => { f['free_' + k].addEventListener('change', prices); f['until_' + k].addEventListener('change', prices); }); prices();
+  f.price.addEventListener('input', prices); f.price3.addEventListener('input', prices); PLUS_SECS.forEach(([k]) => { f['free_' + k].addEventListener('change', prices); f['until_' + k].addEventListener('change', prices); }); prices();
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    const v = { name: f.name.value.trim(), price: Number(f.price.value || 0) };
+    const v = { name: f.name.value.trim(), price: Number(f.price.value || 0), price_3: Number(f.price3.value || 0) || null };
+    if (v.price_3 > v.price * 3) return toast('The 3-month price is more than 3 single months', 'bad');
     PLUS_SECS.forEach(([k]) => { v['free_' + k] = f['free_' + k].checked; v['free_until_' + k] = v['free_' + k] ? f['until_' + k].value || null : null; });
     const same = v.free_gents === v.free_ladies && v.free_until_gents === v.free_until_ladies;
     Object.assign(v, { free: v.free_gents && v.free_ladies, free_until: same ? v.free_until_gents : null });
     PLUS_BENEFITS.forEach(([k]) => { v[k] = f['b_' + k].checked; });
     await busy($('plus-save'), 'Saving…', async () => {
       if (!same && (await sb.rpc('plus_by_section').then(x => x.error, x => x))) return toast('Run 095_launch_and_app_usage.sql in Supabase first, to set Gents and Ladies separately.', 'bad');
-      const { error: e2 } = await sb.rpc('plus_settings', { p: v });
+      const { data: saved, error: e2 } = await sb.rpc('plus_settings', { p: v });
       if (e2) return toast(errText(e2), 'bad');
+      if (v.price_3 && !saved?.price_3) return toast('Saved, but not the 3-month price. Run 109_plus_three_months.sql in Supabase first.', 'bad');
       const on = PLUS_SECS.filter(([k]) => v['free_' + k]).map(x => x[1]); toast(on.length ? `Launch offer on for ${on.join(' and ')}` : 'Launch offer off. It’s now a paid extra', 'good');
       drawPlusPanel(box);
     });
@@ -160,13 +165,13 @@ function plusModeForm(mem, s) {
 }
 
 function plusSellForm(mem, s, opts = {}) {
-  const price = Number(s.price || 0), m0 = opts.months || 1;
+  const price = m => plusCost(Number(s.price || 0), Number(s.price_3 || 0), m), m0 = opts.months || 1;
   const body = openModal({ title: `${esc(s.name)} · ${esc(mem.full_name)}`, body: `
     <form id="plus-sell-form" class="form" novalidate>
       ${s.free ? `<p class="hint small">${esc(s.name)} is free for ${mem.section ? SECTION_LABEL[mem.section] : 'everyone'} right now${s.free_until ? ' until ' + fmtDay(s.free_until) : ''}. A paid period you add now starts today and carries on after the free offer ends.</p>` : ''}
       <div><span class="lbl">How long</span><div class="seg">${PLUS_MONTHS.map(m => `<label><input type="radio" name="months" value="${m}" ${m === m0 ? 'checked' : ''}><span>${m} month${m === 1 ? '' : 's'}</span></label>`).join('')}</div></div>
       <div class="grid2">
-        <label>Amount (Rs)<input name="amount" type="number" inputmode="numeric" min="0" step="50" value="${opts.amount ?? price * m0}"></label>
+        <label>Amount (Rs)<input name="amount" type="number" inputmode="numeric" min="0" step="50" value="${opts.amount ?? price(m0)}"></label>
         <label>Paid by<select name="method">${Object.entries(METHOD_LABEL).map(([k, l]) => `<option value="${k}" ${k === (opts.method || 'cash') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div>
       <label>Transaction ID <span class="muted small">(JazzCash / Easypaisa / bank)</span><input name="txn" maxlength="60" value="${esc(opts.txn || '')}"></label>
@@ -179,7 +184,7 @@ function plusSellForm(mem, s, opts = {}) {
     const d = new Date(st + 'T00:00:00'); d.setMonth(d.getMonth() + m); d.setDate(d.getDate() - 1);
     body.querySelector('#plus-when').textContent = `Runs ${fmtDay(st)} – ${fmtDay(d.toLocaleDateString('en-CA'))}. Shows in Other income as ${s.name}.`;
   };
-  f.querySelectorAll('[name=months]').forEach(r => r.addEventListener('change', () => { f.amount.value = price * Number(f.months.value); when(); }));
+  f.querySelectorAll('[name=months]').forEach(r => r.addEventListener('change', () => { f.amount.value = price(Number(f.months.value)); when(); }));
   when();
   f.addEventListener('submit', async e => {
     e.preventDefault();
