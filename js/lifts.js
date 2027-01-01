@@ -146,7 +146,7 @@ function lfLogHTML(D) {
   if (!LF.data) return '<section class="mb-card"><p class="muted">Loading your log…</p></section>';
   const t = lfToday(), items = lfDay(), W = (D.workout || [])[0];
   const doneSets = items.reduce((n, x) => n + x.rows.filter(r => r.done).length, 0), allSets = items.reduce((n, x) => n + x.rows.length, 0);
-  return `<div class="lf-dayrow">
+  return `${trStripHTML(D)}<div class="lf-dayrow">
       <button class="btn btn-ghost sm" data-lfday="-1" ${LF.day <= isoAdd(t, -7) ? 'disabled' : ''} aria-label="Day before">‹</button>
       <b>${lfDayLabel(LF.day)}</b>
       <button class="btn btn-ghost sm" data-lfday="1" ${LF.day >= t ? 'disabled' : ''} aria-label="Next day">›</button></div>
@@ -229,7 +229,7 @@ function lfBestsHTML(D) {
   const month = [...days].filter(d => d.slice(0, 7) === t.slice(0, 7)).length;
   const weekSets = (LF.data.logs || []).filter(l => l.d > isoAdd(t, -7)).length;
   const rows = ids.map(id => ({ e: lfEx(id), h: lfHistory(id), b: lfBest(id) })).sort((a, b) => b.h[0].day.localeCompare(a.h[0].day));
-  return `<div class="lf-sum"><div><b>${month}</b><small>workouts this month</small></div><div><b>${weekSets}</b><small>sets in 7 days</small></div><div><b>${ids.length}</b><small>exercises</small></div></div>
+  return `${trStripHTML(D)}<div class="lf-sum"><div><b>${month}</b><small>workouts this month</small></div><div><b>${weekSets}</b><small>sets in 7 days</small></div><div><b>${ids.length}</b><small>exercises</small></div></div>
     <div class="lf-list">${rows.map(({ e, h, b }) => {
       const pts = h.filter(x => x.top != null).slice(0, 8).reverse(), mx = Math.max(...pts.map(p => p.top)) || 1;
       return `<button class="lf-row" data-lfhist="${e.id}"><span class="lf-txt"><b>${esc(e.name)}</b><small>${b ? `Best ${lfBestText(e.load, b.top)} · ${dayFmt(b.day)}` : `Last ${dayFmt(h[0].day)}`}</small></span>

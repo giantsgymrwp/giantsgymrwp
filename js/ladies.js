@@ -47,7 +47,7 @@ const llMen = () => !isLady(MB.data);      // the gents' version sells strength:
 const ladyPlusLine = p => llMen() && p.lifts ? 'Get stronger and see the proof' : (p.diet || p.nutrition) && p.coach ? 'Your workouts, meals and trainer in one app' : 'Get more from every workout';
 const ladyPerDay = p => Math.round(Number(p.price) / 30);
 const ladyWord = (D, chip) => { const w = plusName(D).split(' '), big = w.pop(); return `<p class="ll-word"><span>${esc(w.join(' '))}</span><b>${esc(big.replace(/^plus$/i, 'PLUS'))}<i aria-hidden="true">+</i></b>${chip ? `<em class="${D.plus.on ? '' : 'q'}">${chip}</em>` : ''}</p>`; };
-const ladyPlusChip = D => { const p = D.plus; return p.on ? 'Free for now' : plusWaiting(D) ? 'Request sent' : p.last_until ? `Ended ${dayFmt(p.last_until)}` : ''; };
+const ladyPlusChip = D => { const p = D.plus; return p.on ? 'Free for now' : plusWaiting(D) ? 'Request sent' : plTrialOn(D) ? trLeft(plTrial(D).left) : p.last_until ? `Ended ${dayFmt(p.last_until)}` : ''; };
 const ladyFreeNote = p => p.free_until ? `<p class="ll-cost">${Number(p.price) ? `<b>${money(p.price)}</b> a month, ` : ''}<strong>free until ${dayFmt(p.free_until)}</strong></p>` : '';
 // the free 15-minute home workout: shown only when one is approved and open to her
 const ladyFreeWorkout = () => (HW.data?.programs || []).find(x => x.free && x.open && x.audience === 'ladies') || (HW.data?.programs || []).find(x => x.free && x.open);
@@ -76,7 +76,8 @@ function ladyPlusHTML(D) {
   const p = D.plus, keys = plusKeys(p), waiting = !p.on && plusWaiting(D), W = !D.workout_locked && (D.workout || [])[0];
   const quick = [...(llMen() ? ['lifts'] : []), 'home', 'diet', 'nutrition', 'videos', 'workout', 'coach', 'lifts', 'consult', 'desk'].filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i).slice(0, 4);
   const pop = !MB.llPop; MB.llPop = true;       // the message and the tick pop in once per visit
-  const inside = '<button type="button" class="ll-go" data-page="plus">See what’s inside</button>';
+  const t = plTrial(D), can = t.can && !waiting;      // the 7-day free trial of the workout log (js/plustrial.js)
+  const inside = can ? `${trStartHTML()}<button type="button" class="ll-try" data-page="plus">See what’s inside</button>` : t.on ? '<button type="button" class="ll-go" data-plus-go="lifts">Open my log</button><button type="button" class="ll-try" data-page="plus">See what’s inside</button>' : '<button type="button" class="ll-go" data-page="plus">See what’s inside</button>';
   return `<section class="ll-plus ${pop ? 'pop' : ''} ${llMen() ? 'll-men' : ''}" aria-label="${esc(plusName(D))}">
     <div class="ll-plus-top">${ladyPhoneHTML(p)}${ladyWord(D, ladyPlusChip(D))}<p class="ll-line">${ladyPlusLine(p)}</p></div>
     <div class="ll-plus-in">${p.on ? ladyFreeNote(p) : Number(p.price) ? `<p class="ll-price"><b>${money(p.price)}</b><span>a month</span><small>about Rs ${ladyPerDay(p)} a day</small></p>` : ''}
@@ -84,8 +85,17 @@ function ladyPlusHTML(D) {
       ${p.on && (W || keys.includes('home')) ? `<button type="button" class="ll-go" id="ll-plan">${W ? 'Open my plan' : 'Start my plan'}</button>
         <div class="ll-quick">${quick.map(k => `<button type="button" data-plus-go="${k}"><span>${ic(PLUS_IC[k])}</span>${PLUS_ITEMS[k][1]}</button>`).join('')}</div>
         <button type="button" class="ll-more" data-page="plus">See what’s inside</button>` : inside}
-      ${ladyTryHTML(D, 'Try a free 15-minute workout')}</div>
+      ${can || t.on ? '' : ladyTryHTML(D, 'Try a free 15-minute workout')}</div>
   </section>`;
+}
+
+// what no ordinary gym has: our own clinic and its doctor behind the plans
+function llClinicHTML(p) {
+  const plans = [p.workout && 'workout', p.diet && 'diet'].filter(Boolean).join(' and '); if (!plans && !p.consult) return '';
+  const li = x => `<li><i>${ic(LL_TICK)}</i><span>${x}</span></li>`;
+  return `<section class="ll-clinic" aria-label="Our clinic"><div class="ll-clinic-h">${clinicMark()}<span><b>A doctor behind your training</b><small>${CLINIC.name}</small></span></div>
+    <ul>${plans ? li(`Your ${plans} plan${p.workout && p.diet ? 's are' : ' is'} checked by a doctor before you get ${p.workout && p.diet ? 'them' : 'it'}`) : ''}${plans ? li('Your injuries and health problems are considered in the plan') : ''}${p.consult ? li('Ask the doctor about food, training or pain, from the app') : ''}</ul>
+    <p><b>${CLINIC.doctor}</b><small>${CLINIC.creds.join(', ')}</small></p></section>`;
 }
 
 /* the Giants Plus page */
@@ -103,15 +113,14 @@ function ladyPlusPage(D) {
     ['coach', 'Ask your trainer any time', 'Write from home and get the answer in the app.', `<span class="ll-chat"><span class="me">${men ? 'My back feels tight after deadlifts. What should I do?' : 'My knee hurts a little in squats. What should I do?'}</span><span>${men ? 'Rest it, and see me before your next set.' : 'Use the chair squat this week, and go only halfway down.'}</span></span>`],
   ].filter(t => keys.includes(t[0]));
   const shown = T.map(t => t[0]), more = keys.filter(k => !shown.includes(k));
-  const check = [p.workout && 'workout', p.diet && 'diet'].filter(Boolean).join(' and ');
   const save = price * 3 - plusCost(p, 3);
   const plan = (m, sub) => `<label class="ll-pl-row"><input type="radio" name="ll-months" value="${m}" ${m === 1 ? 'checked' : ''}><i></i><span><b>${m} month${m === 1 ? '' : 's'}</b><small>${sub}</small></span><em>${money(plusCost(p, m))}</em></label>`;
   return `<div class="ll-pp ${men ? 'll-men' : ''}">
     <div class="ll-pp-top">${ladyWord(D, ladyPlusChip(D))}<div class="ll-shot"><span>${men ? '<img src="assets/men-plus.webp" width="1040" height="938" alt="">' : '<img src="assets/ladies-plus.webp" width="1000" height="1081" alt="">'}</span><p>${ladyPlusLine(p)}</p></div></div>
     ${p.on ? ladyFreeNote(p) : ''}
     ${T.length ? `<h2>Look inside</h2><div class="ll-look" tabindex="0" role="group" aria-label="Look inside">${T.map(([k, t, s, x]) => `<button type="button" class="ll-tile" ${p.on ? `data-plus-go="${k}"` : 'data-ll-plans'}><span class="ll-tile-x" aria-hidden="true">${x}</span><b>${t}</b><small>${s}</small></button>`).join('')}</div>${men ? '<p class="ll-eg">The numbers, meals and messages here are examples.</p>' : p.diet || p.nutrition || p.coach ? '<p class="ll-eg">The meals and messages here are examples.</p>' : ''}` : ''}
-    ${ladyTryHTML(D, 'Try a free 15-minute workout')}
-    ${check ? `<p class="ll-safe">${ic('<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>')}<span>Your ${check} ${p.workout && p.diet ? 'plans are' : 'plan is'} checked by our medical supervisor before you get ${p.workout && p.diet ? 'them' : 'it'}.</span></p>` : ''}
+    ${plTrial(D).can && !waiting ? trStartHTML().replace('ll-go', 'll-try') : ladyTryHTML(D, 'Try a free 15-minute workout')}
+    ${llClinicHTML(p)}
     ${more.length ? `<h2>${T.length ? 'You also get' : 'What you get'}</h2><ul class="ll-also">${more.map(k => `<li><i>${ic(PLUS_IC[k])}</i><span><b>${PLUS_ITEMS[k][1]}</b><small>${PLUS_ITEMS[k][2]}</small></span></li>`).join('')}</ul>` : ''}
     ${!p.on && !waiting && price ? `<h2 id="ll-plans">Choose your plan</h2><div class="ll-plans" role="radiogroup" aria-labelledby="ll-plans">${plan(1, `about Rs ${ladyPerDay(p)} a day`)}${plan(3, save ? `<strong>Save ${money(save)}</strong>` : 'one payment')}</div>` : ''}
     <div class="ll-bar">${waiting ? '<p class="ll-wait">✓ Request sent. Reception will confirm it.</p>'

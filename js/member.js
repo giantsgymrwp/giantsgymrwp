@@ -426,7 +426,7 @@ function brandsHTML(D) {
   return `${has ? plusPromoHTML(D) : ''}<div class="mb-brands one">${gear(true)}</div>`;
 }
 function plusPromoHTML(D) {
-  if (!SELF && ladyPromo(D)) return ladyPlusHTML(D);
+  if (!SELF && ladyPromo(D)) return trRecapHTML(D) || ladyPlusHTML(D);
   const p = D.plus, waiting = !p.on && plusWaiting(D);
   const chip = p.on ? `<span class="px-chip gift">Free for now${p.free_until ? ` · until ${dayFmt(p.free_until)}` : ''}</span>`
     : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
@@ -534,7 +534,7 @@ const plusCost = (p, m) => { const a = Number(p.price) || 0, b = Number(p.price_
 const plusName = D => D?.plus?.name || 'Giants Plus';
 const isOnl = D => !!D?.online;                 // an online client (101): no gym membership, a package instead
 const notInPack = (D, k) => (D?.plus?.no || []).includes(k);
-const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && (!D.plus.on || notInPack(D, k)));
+const plusLocked = (D, k) => !!(D?.plus && D.plus[k] && (!D.plus.on || notInPack(D, k))) && !(k === 'lifts' && plTrialOn(D));
 const plusBlocked = D => !!D?.plus?.blocked;   // the administrator blocked it (084): nothing to buy, nothing to show
 const plusWaiting = D => (D.requests || []).some(r => (r.kind === 'plus' || r.kind === 'online') && r.status === 'new');
 const plusKeys = p => Object.keys(PLUS_ITEMS).filter(k => p?.[k] && !(p.no || []).includes(k));
@@ -566,6 +566,7 @@ function plusCardHTML(D) {
 function lockedHTML(D, k) {
   if (isOnl(D)) return packLockedHTML(D, k);
   if (plusBlocked(D)) return `<section class="mb-card mb-blocked"><h2>${PLUS_ITEMS[k][1]}</h2><p class="muted" style="margin:0">This isn’t available on your account. Please ask at reception.</p></section>`;
+  if (!SELF && ladyPromo(D)) { const x = (k === 'lifts' && trRecapHTML(D)) || lockedLook(D, k); if (x) return x; }
   const p = D.plus || {}, waiting = plusWaiting(D);
   return `<section class="px-card px-locked" aria-label="${PLUS_ITEMS[k][1]} is locked">
     <span class="px-lockic">${ic(PLUS_IC[k])}<i aria-hidden="true">${ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</i></span>
@@ -579,6 +580,7 @@ function lockedHTML(D, k) {
   </section>`;
 }
 function wirePlus(D) {
+  if (!SELF) wireTrial(D);
   root().querySelectorAll('[data-plus-get]').forEach(b => b.addEventListener('click', () => plusSheet(D, b.dataset.plusGet)));
   root().querySelectorAll('[data-plus-go]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.plusGo;
@@ -592,6 +594,7 @@ function wirePlus(D) {
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
+const payNumber = n => /^03\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4)}` : n.replace(/(.{4})(?=.)/g, '$1 ');
 function plusSheet(D, want, months = 1) {
   if (isOnl(D)) return packSheet(D, want);
   if (plusBlocked(D)) return toast('This isn’t available on your account. Please ask at reception.');
@@ -605,15 +608,25 @@ function plusSheet(D, want, months = 1) {
       <span class="lbl">How will you pay?</span>
       <div class="seg mb-seg">${[['cash', 'Cash at desk'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
       <div id="mb-pl-online" hidden>
+        <div id="mb-pay-to"></div>
         <label>Transaction ID <span class="muted small">(optional)</span><input name="txn" maxlength="60"></label>
         <label>Payment screenshot<input type="file" name="proof" accept="image/*,application/pdf"></label>
-        <p class="muted small">Ask reception for the gym's account number before you send money.</p>
       </div>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn px-btn" id="mb-pl-go">Send request</button></div>
     </form>` });
   const f = body.querySelector('#mb-plf');
   setTimeout(() => f.querySelector('[name="months"]:checked')?.focus({ preventScroll: true }), 80);   // the chosen length, not the first one
-  const sync = () => { $('mb-pl-online').hidden = f.method.value === 'cash'; };
+  let acc = null;       // Giants Plus has its own accounts (110), not the ones for the membership fee
+  const payTo = () => {
+    const a = acc?.[f.method.value], amount = plusCost(p, Number(f.months.value));
+    $('mb-pay-to').innerHTML = f.method.value === 'cash' ? '' : !acc ? '<p class="muted small">Loading the account…</p>' : a?.number
+      ? `<div class="pay-to"><span class="lbl">Send ${amount ? money(amount) : 'the amount'} to</span><p><small>${f.method.value === 'bank_transfer' ? esc(a.bank || 'Bank account') : f.method.value === 'jazzcash' ? 'JazzCash' : 'Easypaisa'}</small><b>${esc(payNumber(a.number))}</b><span>${esc(a.title)}</span></p>
+          <button type="button" class="btn btn-ghost sm" id="mb-pay-copy">Copy</button></div><p class="muted small">This account is only for ${esc(plusName(D))}, not for your membership fee. Check the name before you send.</p>`
+      : '<p class="muted small">Ask reception for the account number before you send money.</p>';
+    $('mb-pay-copy')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(a.number); e.target.textContent = 'Copied ✓'; } catch (_) { toast('Press and hold the number to copy it'); } });
+  };
+  sb.rpc('plus_pay_info').then(x => { acc = x.data || {}; if ($('mb-pay-to')) payTo(); }, () => { acc = {}; if ($('mb-pay-to')) payTo(); });
+  const sync = e => { $('mb-pl-online').hidden = f.method.value === 'cash'; if (!e || ['method', 'months'].includes(e.target.name)) payTo(); };
   f.addEventListener('input', sync); sync();
   f.addEventListener('submit', async e => {
     e.preventDefault();

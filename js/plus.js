@@ -45,8 +45,10 @@ async function drawPlusPanel(box) {
     ${paidN ? `<p class="small">${paidN} member${paidN === 1 ? ' has' : 's have'} a paid ${esc(plusName(g))} running.</p>` : ''}
     <div class="btn-row end"><button class="btn btn-primary" id="plus-save">Save</button></div>
   </form>
-  ${ME.role === 'owner' ? '<div class="panel" id="plus-block"></div>' : ''}
+  ${ME.role === 'owner' ? '<div class="panel" id="plus-pay"></div><div class="panel" id="plus-trial"></div><div class="panel" id="plus-block"></div>' : ''}
   <div class="panel" id="clinic-link"></div>`;
+  if (ME.role === 'owner') drawPlusPay(box.querySelector('#plus-pay'));
+  if (ME.role === 'owner') drawPlusTrial(box.querySelector('#plus-trial'));
   if (ME.role === 'owner') drawPlusBlock(box.querySelector('#plus-block'), plusName(g));
   drawClinicLink(box.querySelector('#clinic-link'));
   const f = box.querySelector('#plus-form');
@@ -73,6 +75,50 @@ async function drawPlusPanel(box) {
       drawPlusPanel(box);
     });
   });
+}
+
+// ---------- where Giants Plus payments go (110): only the administrator can change it ----------
+const PLUS_PAY = [['jazzcash', 'JazzCash', '03001234567'], ['easypaisa', 'Easypaisa', '03001234567'], ['bank_transfer', 'Bank', 'Account number or IBAN']];
+const payNumber = n => /^03\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4)}` : String(n).replace(/(.{4})(?=.)/g, '$1 ');
+async function drawPlusPay(box) {
+  const name = plusName(ME.gym), { data, error } = await sb.rpc('plus_pay_info');
+  if (error) { box.innerHTML = `<h2>${esc(name)} accounts</h2><p class="hint">Run <b>110_plus_trial_and_accounts.sql</b> in Supabase to use this.</p>`; return; }
+  const c = data || {};
+  box.innerHTML = `<form id="plus-pay-form" class="form" novalidate><h2>${esc(name)} accounts</h2>
+    <p class="muted small">Members send ${esc(name)} payments here, not to the membership fee account. They see it when they pay, and reception sees it too. Only you, the administrator, can change it. Leave a part empty to hide it.</p>
+    ${PLUS_PAY.map(([k, l, ph]) => `<h3 class="sub-h">${l}</h3><div class="grid2">${k === 'bank_transfer' ? `<label>Bank name<input name="${k}_bank" maxlength="60" value="${esc(c[k]?.bank || '')}" placeholder="e.g. Meezan Bank"></label>` : ''}
+      <label>Account name<input name="${k}_title" maxlength="60" value="${esc(c[k]?.title || '')}" autocomplete="off"></label>
+      <label>Number<input name="${k}_number" maxlength="40" ${k === 'bank_transfer' ? '' : 'inputmode="numeric"'} value="${esc(c[k]?.number || '')}" placeholder="${ph}" autocomplete="off"></label></div>`).join('')}
+    <div class="btn-row end"><button class="btn btn-primary" id="plus-pay-save">Save accounts</button></div></form>`;
+  const f = box.querySelector('#plus-pay-form');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = {}; PLUS_PAY.forEach(([k]) => { v[k] = { title: f[k + '_title'].value.trim(), number: f[k + '_number'].value.trim(), ...(k === 'bank_transfer' && { bank: f[k + '_bank'].value.trim() }) }; });
+    await busy($('plus-pay-save'), 'Saving…', async () => {
+      const { data: s, error: e2 } = await sb.rpc('plus_pay_set', { p: v });
+      if (e2) return toast(errText(e2), 'bad');
+      const on = PLUS_PAY.filter(([k]) => s[k]).map(x => x[1]);
+      toast(on.length ? `Saved: ${on.join(', ')}. Check the numbers once more.` : 'No accounts shown. Members will be told to ask reception.', 'good'); drawPlusPay(box);
+    });
+  });
+}
+
+// ---------- 7-day free trial of the workout log (110): only the administrator sees this ----------
+async function drawPlusTrial(box) {
+  const { data: d, error } = await sb.rpc('plus_trial_stats');
+  if (error) { box.innerHTML = '<h2>7-day free trial</h2><p class="hint">Run <b>110_plus_trial_and_accounts.sql</b> in Supabase to use this.</p>'; return; }
+  const row = ([k, l]) => { const r = d.rows?.[k] || {}; return `<tr><th scope="row">${l}</th><td>${r.started || 0}</td><td>${r.running || 0}</td><td>${r.logged || 0}</td><td><b>${r.paid || 0}</b></td></tr>`; };
+  box.innerHTML = `<h2>7-day free trial</h2>
+    <p class="muted small">Members without ${esc(plusName(ME.gym))} can use the workout log free for 7 days, once. The rest stays paid. Only you, the administrator, can see and change this.</p>
+    <div class="plus-launch">${PLUS_SECS.map(([k, l]) => `<div class="plus-sec"><label class="switch plus-free"><input type="checkbox" data-trial="${k}" ${d.set?.[k] ? 'checked' : ''}><span class="track"></span><span><strong>Free trial for ${l}</strong></span></label></div>`).join('')}</div>
+    <div class="table-wrap"><table class="trial-tab"><thead><tr><th></th><th>Started</th><th>Running</th><th>Logged a lift</th><th>Paid after</th></tr></thead><tbody>${PLUS_SECS.map(row).join('')}</tbody></table></div>
+    <p class="muted small">While the launch offer is free for a section, its members don’t see the trial. Turning it off here doesn’t stop trials that have started.</p>`;
+  box.querySelectorAll('[data-trial]').forEach(i => i.addEventListener('change', async () => {
+    const v = k => box.querySelector(`[data-trial="${k}"]`).checked;
+    const { error: e } = await sb.rpc('plus_trial_set', { p_gents: v('gents'), p_ladies: v('ladies') });
+    if (e) { i.checked = !i.checked; return toast(errText(e), 'bad'); }
+    toast(`Free trial ${i.checked ? 'on' : 'off'} for ${i.dataset.trial === 'gents' ? 'Gents' : 'Ladies'}`, 'good');
+  }));
 }
 
 // ---------- Block Giants Plus (084): only the administrator sees this ----------
@@ -127,6 +173,7 @@ async function memberPlusBlock(mem, body) {
     : s.off ? `<span class="bio-need">Off</span> <span class="muted small">${owner ? '' : 'by the administrator. '}They can still ask for it or buy it</span>`
     : s.free ? `<span class="bio-ok">Free for now</span> <span class="muted small">(launch offer${s.free_until ? ' until ' + fmtDay(s.free_until) : ''})</span>`
     : s.last_until && s.last_until > todayISO() ? `<span class="muted small">Starts later, runs until ${fmtDay(s.last_until)}</span>`
+    : s.trial?.on ? `<span class="bio-ok">Free trial</span> <span class="muted small">(workout log only, until ${fmtDay(s.trial.ends)})</span>`
     : `<span class="bio-need">Not active</span>${s.last_until ? ` <span class="muted small">(ended ${fmtDay(s.last_until)})</span>` : ''}`;
   box.innerHTML = `<span><strong>${esc(s.name)}</strong> <span class="muted small">${PLUS_BENEFITS.filter(([k]) => s[k]).map(([, l]) => l.toLowerCase()).join(', ')}</span><br>${state}</span>
     <span class="btn-row">${s.blocked ? '' : `<button class="btn btn-ghost sm" id="plus-sell">${s.paid_until ? 'Add months' : 'Add ' + esc(s.name)}</button>`}${owner && 'off' in s && s.blocked !== 'group' ? '<button class="btn btn-ghost sm" id="plus-blk">On / Off</button>' : ''}</span>`;
@@ -174,6 +221,7 @@ function plusSellForm(mem, s, opts = {}) {
         <label>Amount (Rs)<input name="amount" type="number" inputmode="numeric" min="0" step="50" value="${opts.amount ?? price(m0)}"></label>
         <label>Paid by<select name="method">${Object.entries(METHOD_LABEL).map(([k, l]) => `<option value="${k}" ${k === (opts.method || 'cash') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div>
+      <p class="hint small" id="plus-acc" hidden></p>
       <label>Transaction ID <span class="muted small">(JazzCash / Easypaisa / bank)</span><input name="txn" maxlength="60" value="${esc(opts.txn || '')}"></label>
       <p class="muted small" id="plus-when"></p>
       <div class="btn-row end"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="plus-go">Add ${esc(s.name)}</button></div>
@@ -186,6 +234,11 @@ function plusSellForm(mem, s, opts = {}) {
   };
   f.querySelectorAll('[name=months]').forEach(r => r.addEventListener('change', () => { f.amount.value = price(Number(f.months.value)); when(); }));
   when();
+  // Giants Plus has its own accounts: show reception where this payment should have arrived
+  sb.rpc('plus_pay_info').then(({ data: acc }) => {
+    const el = body.querySelector('#plus-acc'), show = () => { const a = acc?.[f.method.value]; el.hidden = !a?.number; if (a?.number) el.innerHTML = `${esc(s.name)} account: <b>${esc(a.bank || METHOD_LABEL[f.method.value])} ${esc(payNumber(a.number))}</b>, ${esc(a.title)}. Check the payment arrived there.`; };
+    f.method.addEventListener('change', show); show();
+  }, () => {});
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const amount = Number(f.amount.value);

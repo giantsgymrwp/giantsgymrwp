@@ -2806,3 +2806,6 @@ button.ch-add { border: 0; background: none; padding: 0; } .ch-plus svg { transi
 .nt-task { display: inline-block; margin: .45rem 0 0; align-self: flex-start; width: fit-content; padding: .35rem .8rem; min-height: 32px; border: 1px solid var(--border); border-radius: 99px; background: none; color: var(--brand-text); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
 .nt-task:hover { border-color: var(--brand-text); }
 .nt-made { display: inline-block; margin: .45rem 0 0; color: var(--green); font-size: .78rem; font-weight: 700; }
+
+/* Settings > Giants Plus: results of the free trial */
+.trial-tab { width: 100%; border-collapse: collapse; margin: .6rem 0; font-size: .92rem; } .trial-tab th, .trial-tab td { padding: .55rem .5rem; text-align: center; border-bottom: 1px solid var(--border); } .trial-tab thead th { font-size: .78rem; font-weight: 600; color: var(--muted); } .trial-tab th[scope="row"] { text-align: left; }
