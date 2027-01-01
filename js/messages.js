@@ -174,10 +174,10 @@ function msQuickEdit(kind, now, sheet, after) {
   s.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const p = e.target.q.value.split('\n').map(x => x.trim()).filter(Boolean); if (p.length > 12) return toast('Please keep it to 12', 'bad');
     await busy(e.target.querySelector('.btn-primary'), 'Saving…', async () => { const { error } = await sb.rpc('set_quick_replies', { p_kind: kind, p }); if (error) return toast(errText(error), 'bad'); s.close(); toast(p.length ? 'Quick replies saved' : 'Back to the usual ones', 'good'); after(); }); });
 }
-async function msMakeTask(x, sheet, { member, from }) {
+async function msMakeTask(x, sheet, { member, from, title: given, source, done }) {
   const people = await taskPeople().catch(() => []); if (!people.length) return toast('Couldn’t load the team. Check your internet.', 'bad');
-  const body = (x.body || '').trim(), line = body.split('\n')[0], title = line.length > 80 ? line.slice(0, 77).replace(/\s+\S*$/, '') + '…' : line, more = body !== title ? body : '', att = chSecs(x) ? 'a voice message' : CH_PDF.test(x.photo || '') ? 'a PDF file' : x.photo ? 'a photo' : '';
-  const s = sheet(`<h3>Make a task</h3><form class="form" novalidate autocomplete="off"><label>Task<input name="title" maxlength="200" dir="auto" value="${esc(title)}" placeholder="What needs to be done?"></label>
+  const body = (x.body || '').trim(), line = body.split('\n')[0], title = line.length > 80 ? line.slice(0, 77).replace(/\s+\S*$/, '') + '…' : line, more = given != null || body !== title ? body : '', att = chSecs(x) ? 'a voice message' : CH_PDF.test(x.photo || '') ? 'a PDF file' : x.photo ? 'a photo' : '';
+  const s = sheet(`<h3>Make a task</h3><form class="form" novalidate autocomplete="off"><label>Task<input name="title" maxlength="200" dir="auto" value="${esc(given ?? title)}" placeholder="What needs to be done?"></label>
     <label>Details <span class="muted small">(optional)</span><textarea name="details" rows="2" dir="auto">${esc(more)}</textarea></label>
     <label>Who does it?<select name="who"><option value="">Choose</option>${people.map(p => `<option value="${p.id}">${esc(p.full_name)} (${p.id === ME.user.id ? 'me' : ROLE_LABELS[p.role]}${p.section ? ' · ' + SECTION_LABEL[p.section] : ''})</option>`).join('')}</select></label>
     <div class="grid2"><label>Due<input type="date" name="due" value="${todayISO()}" min="${todayISO()}"></label><label class="check urgent-check"><input type="checkbox" name="urgent"> Urgent</label></div>
@@ -187,9 +187,10 @@ async function msMakeTask(x, sheet, { member, from }) {
     e.preventDefault(); const f = e.target.elements, err = t => { const p = s.querySelector('.error'); p.textContent = t; p.hidden = !t; };
     if (!f.title.value.trim()) return err('Write what needs to be done.'); if (!f.who.value) return err('Choose who does it.');
     await busy(s.querySelector('.btn-primary'), 'Saving…', async () => {
-      const row = { title: f.title.value.trim(), details: [f.details.value.trim(), `From a message by ${from}`].filter(Boolean).join('\n'), assigned_to: f.who.value, due_date: f.due.value || todayISO(), urgent: f.urgent.checked, created_by: ME.user.id, status: 'open', ...(f.mem?.checked && { member_id: member.id }) };
+      const row = { title: f.title.value.trim(), details: [f.details.value.trim(), source || `From a message by ${from}`].filter(Boolean).join('\n'), assigned_to: f.who.value, due_date: f.due.value || todayISO(), urgent: f.urgent.checked, created_by: ME.user.id, status: 'open', ...(f.mem?.checked && { member_id: member.id }) };
       const { error } = await sb.from('tasks').insert(row); if (error) return err(errText(error));
-      s.close(); toast(`Task given to ${f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}`, 'good'); updateTaskBadge();
+      const whoName = f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '');
+      s.close(); done?.(whoName); toast(`Task given to ${f.who.selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '')}`, 'good'); updateTaskBadge();
     });
   });
 }

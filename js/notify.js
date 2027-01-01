@@ -204,6 +204,7 @@ const NOTIF_KINDS = {
   task_done:        ['Task done', 'A task is marked done (with any note)', 'The person who gave the task'],
   leave_request:    ['Leave request', 'A staff member asks for leave'],
   leave_decided:    ['Leave approved or declined', 'A leave request is decided', 'The person who asked'],
+  staff_in:         ['Staff checked in', 'Someone on the staff checks in on time or early (late arrivals have their own alert below)'],
   staff_late:       ['Staff arrived late', 'Someone checks in after their shift start plus the grace minutes'],
   staff_not_in:     ['Not checked in yet', 'Someone rostered hasn’t checked in 30 minutes after their shift started'],
   shift_closed:     ['Day closed', 'A receptionist closes the day (says if the cash is short or extra)'],
@@ -236,7 +237,7 @@ const NOTIF_KINDS = {
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], fee_edited: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], phone_pin: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], phone_pin: ['owner'], staff_in: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
@@ -345,6 +346,24 @@ function closeNotifs() {
   document.removeEventListener('click', outsideNotif); document.removeEventListener('keydown', escNotif);
 }
 
+// Notifications that somebody has to act on can become a task (administrator and managers)
+const ntWho = n => String(n.body || '').split(' · ')[0];      // most of these start with the person's name
+const NT_TASK = {
+  renewals_due: () => 'Call members whose plan is ending', member_expired_in: n => `Renewal to collect: ${ntWho(n)}`, new_member: n => `Welcome call: ${ntWho(n)}`, pending_approval: n => `Check registration: ${ntWho(n)}`,
+  staff_late: n => `Talk to ${ntWho(n)} about coming late`, staff_not_in: n => `Call ${ntWho(n)}: not checked in`, shop_low: n => `Restock: ${n.title.replace(/ running low$/i, '')}`, inventory_issue: n => n.title,
+  feedback: n => `Follow up: ${n.title.toLowerCase()}`, member_request: n => `${n.title}: ${ntWho(n)}`, member_pt_request: n => `${n.title}: ${ntWho(n)}`, pt_request: n => n.title,
+  bio_down: n => n.title, phone_pin: n => n.title, scan_to_check: n => n.title, payment_to_verify: n => n.title, waiver_request: n => n.title, cancel_request: n => n.title, desk_message: n => n.title, coach_message: n => n.title,
+  shift_closed: n => `Check: ${n.title}`, discount_other: n => `Check: ${n.title}`, shop_price: n => `Check: ${n.title}`, locker_price: n => `Check: ${n.title}`, fee_edited: n => `Check: ${n.title}`, name_fixed: n => `Check: ${n.title}`,
+};
+const ntMade = (id, who) => { let m = {}; try { m = JSON.parse(localStorage.getItem('gg-nt-task') || '{}'); if (who) { m[id] = who; localStorage.setItem('gg-nt-task', JSON.stringify(Object.fromEntries(Object.entries(m).slice(-150)))); } } catch (_) {} return m[id]; };
+function ntTask(n) {
+  closeNotifs();
+  const mid = /^member:([\w-]+)$/.exec(n.link || '')?.[1];
+  const sheet = (html, title) => { const b = openModal({ title, body: html.replace(/^<h3>.*?<\/h3>/, '') }); b.addEventListener('click', e => { if (e.target.closest('[data-shut]')) closeModal(); }); b.close = closeModal; return b; };
+  msMakeTask({ body: n.body || '' }, sheet, { title: NT_TASK[n.kind](n).slice(0, 200), member: mid && { id: mid, name: 'this member' }, source: `From a notification, ${new Date(n.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}`,
+    done: who => { ntMade(n.id, who); if (!n.read_at) { n.read_at = new Date().toISOString(); drawBell(); sb.from('notifications').update({ read_at: n.read_at }).eq('id', n.id).then(() => {}); } } });
+}
+
 function drawNotifList() {
   const ul = $('notif-list'); if (!ul) return;
   if (NOTIF.ok === false) { ul.innerHTML = `<li class="notif-empty">${ME.role === 'owner' ? NOTIF_SETUP_MSG : 'Notifications aren’t set up yet.'}</li>`; return; }
@@ -352,15 +371,16 @@ function drawNotifList() {
   ul.innerHTML = NOTIF.list.map(n => `
     <li class="notif ${n.read_at ? '' : 'unread'}" data-id="${n.id}" tabindex="0">
       <span class="dot"></span>
-      <div class="notif-text"><strong>${esc(n.title)}</strong>${n.body ? `<p>${esc(n.body)}</p>` : ''}<time datetime="${n.created_at}">${notifAgo(n.created_at)}</time></div>
+      <div class="notif-text"><strong>${esc(n.title)}</strong>${n.body ? `<p>${esc(n.body)}</p>` : ''}<time datetime="${n.created_at}">${notifAgo(n.created_at)}</time>${!isBossRole(ME.role) || !NT_TASK[n.kind] ? '' : ntMade(n.id) ? `<span class="nt-made">✓ Task given to ${esc(ntMade(n.id))}</span>` : `<button type="button" class="nt-task" data-nt="${n.id}">Make a task</button>`}</div>
       <button class="notif-x" data-x="${n.id}" aria-label="Remove">×</button>
     </li>`).join('');
   ul.querySelectorAll('.notif').forEach(li => {
     const n = NOTIF.list.find(x => x.id === li.dataset.id);
-    const go = e => { if (e.target.closest('[data-x]')) return; goNotif(n); };
+    const go = e => { if (e.target.closest('[data-x], [data-nt]')) return; goNotif(n); };
     li.addEventListener('click', go);
     li.addEventListener('keydown', e => { if (e.key === 'Enter') go(e); });
   });
+  ul.querySelectorAll('[data-nt]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ntTask(NOTIF.list.find(x => x.id === b.dataset.nt)); }));
   ul.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', async () => {
     NOTIF.list = NOTIF.list.filter(x => x.id !== b.dataset.x); drawBell(); drawNotifList();
     await sb.from('notifications').delete().eq('id', b.dataset.x);
