@@ -99,7 +99,7 @@ function lfLibHTML(D) {
     .sort((a, b) => (b.video - a.video) || a.name.localeCompare(b.name));
   return `<input class="mb-search" id="lf-q" type="search" placeholder="Search exercises, e.g. press" value="${esc(LF.q)}">
     <div class="chips lf-chips">${chips.map(c => `<button class="chip ${LF.grp === c ? 'on' : ''}" data-lfg="${c}" aria-pressed="${LF.grp === c}">${c}</button>`).join('')}</div>
-    ${list.length ? `<div class="lf-list">${list.slice(0, 120).map(e => {
+    ${list.length ? `<div class="lf-list">${list.slice(0, 400).map(e => {
       const v = vidFor(e.name)[0], best = by[e.id] ? lfBest(e.id) : null;
       return `<button class="lf-row" data-lfx="${e.id}">
         ${exPic(e.name, e.video) || `<span class="lf-thumb ${e.video ? 'vid' : ''}" ${v?.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : ''}>${e.video ? '<i class="mv-play">▶</i>' : ic(LF_IC.dumbbell)}</span>`}
