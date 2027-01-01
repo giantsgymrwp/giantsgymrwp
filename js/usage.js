@@ -12,7 +12,7 @@ const USE_TAP = [
   ['nutr', 'See nutrients', '#fd-nutr'], ['fweek', 'See the food week', '#fd-week'], ['goals', 'Set food goals', '#fd-goals, #fd-goals1'],
   ['qr', 'Show the membership QR', '#pass-qr-btn'], ['renew', 'Renew', '#mb-renew'], ['invite', 'Invite a friend', '#pass-invite'],
   ['sc.videos', 'Home shortcut: Exercise videos', '[data-act="videos"]'], ['sc.food', 'Home shortcut: Food diary', '[data-act="food"]'], ['sc.clinic', 'Home shortcut: Ask the clinic', '[data-act="clinic"]'], ['sc.weight', 'Home shortcut: Log weight', '[data-act="weight"]'], ['sc.today', 'Today’s workout on Home', '[data-act="workout"]'],
-  ['fab', 'Chat button', '#mb-fab'], ['bell', 'Notification bell', '#mb-bell'], ['theme', 'Light or dark look', '#mb-theme'],
+  ['fab', 'Chat button', '#mb-fab'], ['bell', 'Notification bell', '#mb-bell'], ['lang', 'Urdu or English', '[data-lang-set]'], ['theme', 'Light or dark look', '#mb-theme'],
   ['gear', 'Giants Gear banner on Home', '.mb-brand.gear'], ['plusget', 'Ask for Giants Plus', '[data-plus-get]'], ['plus', 'Giants Plus card on Home', '.mb-brand.plus, .px-btn[data-page="plus"], .px-more[data-page="plus"]'],
   ['pt', 'Ask for personal training', '#mb-pt, [data-more="pt"]'], ['askcoach', 'Ask the trainer, from a plan', '[data-coach]'],
   ['item', 'Open an item in Giants Gear', '[data-shk]'], ['itemask', 'Ask about an item on WhatsApp', '.sh-ask'], ['weight', 'Save my weight', '#mb-log-go'],

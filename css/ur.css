@@ -40,3 +40,7 @@ html.ur .mb-back { padding: 0 .2rem 0 .7rem; }
 html.ur .mb-sub-top { margin-bottom: .8rem; } html.ur .mb-back span[data-u] { line-height: 1.7 !important; }
 .ur-row { flex-wrap: wrap; } @media (max-width: 360px) { .ur-row .ur-seg button { min-width: 66px; } }
 html.ur .ll-hero img { right: auto; left: -56px; transform: scaleX(-1); } @media (max-width: 350px) { html.ur .ll-hero img { left: -92px; } }
+.mb-langb { display: grid; place-items: center; padding: 0; font: 800 .82rem Montserrat, system-ui, sans-serif; } .mb-bell + .mb-langb, .mb-langb + .mb-theme { margin-left: 0 !important; } html.ur .mb-langb + .mb-theme { margin-right: 0 !important; }
+.mb-langb[lang="ur"] { font: 700 .86rem/1.5 'GG Urdu', serif; padding-bottom: .4rem; }
+.mb-top > div { min-width: 0; } @media (max-width: 360px) { .mb-body .mb-top { gap: .4rem; } .mb-body .mb-top :is(.mb-bell, .mb-theme) { width: 40px; height: 40px; } }
+.mb-top > div strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

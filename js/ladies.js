@@ -15,7 +15,7 @@ function ladyLook(on) {
   setMbTheme(t || (on ? 'light' : 'dark'), true);
 }
 
-const ladyHeadHTML = D => `<header class="mb-top ll-top"><div class="ll-hi"><span>Assalam-o-Alaikum</span><h1>${esc(first(D.member.name))}</h1></div>${bellHTML()}${themeBtnHTML()}</header>`;
+const ladyHeadHTML = D => `<header class="mb-top ll-top"><div class="ll-hi"><span>Assalam-o-Alaikum</span><h1>${esc(first(D.member.name))}</h1></div>${bellHTML()}${langBtnHTML()}${themeBtnHTML()}</header>`;
 
 function ladyHomeHTML(D, x) {
   const W = !D.workout_locked && (D.workout || [])[0], promo = !isOnl(D) && ladyPromo(D);

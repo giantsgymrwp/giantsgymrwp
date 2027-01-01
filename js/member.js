@@ -1,6 +1,6 @@
 // Giants Gym — member app (member.html). Members sign in with phone + 6-digit PIN.
 // Everything comes from member_home() (039_member_app.sql); the member only ever sees their own data.
-const MB = { data: null, tab: 'home', planDay: 1, sub: null, videos: null, vcat: 'All', vq: '', vlang: (() => { try { return localStorage.getItem('gg-m-vlang') || 'all'; } catch (_) { return 'all'; } })() };
+const MB = { data: null, tab: 'home', planDay: 1, sub: (() => { try { const k = sessionStorage.getItem('gg-m-sub'); sessionStorage.removeItem('gg-m-sub'); return k || null; } catch (_) { return null; } })(), videos: null, vcat: 'All', vq: '', vlang: (() => { try { return localStorage.getItem('gg-m-vlang') || 'all'; } catch (_) { return 'all'; } })() };
 const root = () => $('mb-root');
 
 // Same rules as the gym-member-admin function — keep them in step
@@ -102,10 +102,12 @@ const staffBack = () => FROM_STAFF && !SELF ? '<a class="btn btn-ghost btn-block
 // English or Urdu, for the whole app (js/ur.js)
 const langSegHTML = () => `<div class="seg ur-seg" data-en role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" data-lang-set="${k}" lang="${k}" aria-selected="${UR_ON === (k === 'ur')}">${l}</button>`).join('')}</div>`;
 const wireLangSeg = (r = document) => r.querySelectorAll('[data-lang-set]').forEach(b => b.addEventListener('click', () => { if ((b.dataset.langSet === 'ur') !== UR_ON) setAppLang(b.dataset.langSet); }));
+// the same switch in the top bar: it shows the language you change to
+const langBtnHTML = () => SELF ? '' : `<button type="button" class="mb-theme mb-langb" id="mb-langb" data-en data-lang-set="${UR_ON ? 'en' : 'ur'}" lang="${UR_ON ? 'en' : 'ur'}" aria-label="${UR_ON ? 'Change to English' : 'اردو میں دیکھیں'}">${UR_ON ? 'EN' : 'اردو'}</button>`;
 // once per phone: tell members the app is there in Urdu
 const langAskHTML = () => { try { if (UR_ON || SELF || localStorage.getItem('gg-m-langask')) return ''; } catch (_) { return ''; }
   return `<section class="ur-ask" data-en><span class="ur-ask-t"><b lang="ur" dir="rtl">یہ ایپ اب اردو میں بھی ہے</b><small>The app is now in Urdu too. Change it any time in More.</small></span><button type="button" class="btn btn-primary" data-lang-set="ur" lang="ur">اردو</button><button type="button" class="ur-ask-x" aria-label="Keep English">✕</button></section>`; };
-function wireLangAsk() { const b = root().querySelector('.ur-ask'); if (!b) return; wireLangSeg(b); b.querySelector('.ur-ask-x').addEventListener('click', () => { try { localStorage.setItem('gg-m-langask', '1'); } catch (_) {} b.remove(); }); }
+function wireLangAsk() { const b = root().querySelector('.ur-ask'); if (!b) return; b.querySelector('.ur-ask-x').addEventListener('click', () => { try { localStorage.setItem('gg-m-langask', '1'); } catch (_) {} b.remove(); }); }
 function drawLogin(msg) {
   liveStop();
   $('mb-tabs').hidden = true; ladyLook(false);
@@ -296,10 +298,10 @@ addEventListener('popstate', () => { if (MB.data && MB.page && history.state?.gg
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, more: MB.page ? pageHTML : moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = SELF ? `<div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>` : `
-    ${isLady(D) && MB.tab === 'home' ? ladyHeadHTML(D) : `<header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>`}
+    ${isLady(D) && MB.tab === 'home' ? ladyHeadHTML(D) : `<header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${langBtnHTML()}${themeBtnHTML()}</header>`}
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
-  refreshInstall();
+  wireLangSeg(root()); refreshInstall();
 }
 
 /* ---------------- home ---------------- */
@@ -1598,7 +1600,6 @@ ${x}</section>`;
 }
 function wirePages() { root().querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => openPage(b.dataset.page))); }
 function wireMore(D) {
-  wireLangSeg(root());
   wirePages();
   $('mb-back')?.addEventListener('click', () => { if (history.state?.ggPage) history.back(); else closePage(); });
   root().querySelector('[data-more="pt"]')?.addEventListener('click', () => (D.requests || []).some(r => r.kind === 'pt' && r.status === 'new') ? toast('Your request is already sent. The trainer will contact you.') : ptSheet());

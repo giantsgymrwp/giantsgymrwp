@@ -5,7 +5,8 @@
 const UR_ON = (() => { try { return localStorage.getItem('gg-m-lang') === 'ur' && !/[?&]self/.test(location.search); } catch (_) { return false; } })();
 function setAppLang(l) {
   try { localStorage.setItem('gg-m-lang', l); localStorage.setItem('gg-m-dietlang', l); localStorage.setItem('gg-m-langask', '1'); } catch (_) {}
-  if (MB.data) location.hash = MB.tab;       // opens on the same tab
+  try { if (MB.tab === 'training' && MB.sub) sessionStorage.setItem('gg-m-sub', MB.sub); } catch (_) {}
+  if (MB.data) location.hash = MB.page || MB.tab;       // opens on the same screen
   location.reload();
 }
 const UR_LINES = `
