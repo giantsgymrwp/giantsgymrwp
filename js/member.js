@@ -101,7 +101,7 @@ const FROM_STAFF = (() => { try { if (new URLSearchParams(location.search).get('
 const staffBack = () => FROM_STAFF && !SELF ? '<a class="btn btn-ghost btn-block mb-staff" href="app.html">Back to the staff app</a>' : '';
 function drawLogin(msg) {
   liveStop();
-  $('mb-tabs').hidden = true;
+  $('mb-tabs').hidden = true; ladyLook(false);
   root().innerHTML = `
     <section class="mb-login">
       <img src="assets/giants-gym-logo.jpg" alt="" class="mb-logo-big">
@@ -170,6 +170,7 @@ async function load() {
   }
   MB.data = data; MB.weeks = undefined; FD.diet = undefined; HW.data = null; HW.tried = false;   // look again: Giants Plus or the plan may have changed
   ME.gym = { name: data.gym?.name };
+  if (!SELF) ladyLook(isLady(data));   // the ladies' section has its own look (js/ladies.js)
   const want = (location.hash || '').slice(1);
   if (isPlace(want)) { if (PAGES[want]) { MB.tab = 'more'; MB.page = want; MB.from = 'home'; } else MB.tab = want; history.replaceState(null, '', location.pathname + location.search); }
   if (SELF && !TABS.some(t => t[0] === MB.tab)) MB.tab = 'training';
@@ -284,7 +285,7 @@ addEventListener('popstate', () => { if (MB.data && MB.page && history.state?.gg
 function draw(dir) {
   const D = MB.data, page = { home: homeHTML, training: trainingHTML, food: foodHTML, progress: progressHTML, more: MB.page ? pageHTML : moreHTML }[MB.tab] || homeHTML;
   root().innerHTML = SELF ? `<div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>` : `
-    <header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>
+    ${isLady(D) && MB.tab === 'home' ? ladyHeadHTML(D) : `<header class="mb-top"><img src="assets/giants-gym-logo.jpg" alt=""><div><strong>${esc(D.gym?.name || 'Giants Gym')}</strong><span>${esc(D.member.name)} · ${esc(D.member.code || '')}</span></div>${bellHTML()}${themeBtnHTML()}</header>`}
     <div class="mb-page ${dir ? (dir > 0 ? 'in-r' : 'in-l') : ''}">${page(D)}</div>`;
   ({ home: wireHome, training: wireTraining, food: wireFood, progress: wireProgress, more: wireMore }[MB.tab] || (() => {}))(D);
   refreshInstall();
@@ -320,7 +321,7 @@ function passHTML(D) {
   return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" ${isOnl(D) ? `aria-label="Your package"` : `role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}"`}>
     <div class="pass-card">
       <div class="pass-face pass-front">
-        <img class="pass-fig" src="assets/gear-bust.svg" alt="">
+        <img class="pass-fig" src="assets/${isLady(D) ? 'ladies-card' : 'gear-bust'}.svg" alt="">
         <div class="pass-chips">${isOnl(D) ? '<span class="pass-plus">ONLINE</span>' : D.plus?.on && !plusBlocked(D) ? '<span class="pass-plus">PLUS+</span>' : '<img src="assets/giants-gym-logo.jpg" alt="">'}${chip ? `<span class="pass-status">${chip}</span>` : ''}</div>
         <div class="pass-name ${size}">${esc(name)}</div>
         <p class="pass-sub"><span>${[m.code, M.plan || SECTION_LABEL[m.section]].filter(Boolean).map(esc).join(', ')}</span>${since ? `<span>${isOnl(D) ? 'With us' : 'Member'} since ${since}</span>` : ''}</p>
@@ -382,13 +383,13 @@ const ACT_IC = {
 };
 // four shortcuts in one row; Renew is left out while the big Renew button is showing
 // Renew and Receipts are under the membership card
-function actionsHTML(D) {
+function actionsHTML(D, skip = []) {
   const acts = [
     D.plus?.videos !== false && !(plusBlocked(D) && D.plus.videos) && ['videos', 'Exercise videos'],
     D.plus?.nutrition !== false && !(plusBlocked(D) && D.plus.nutrition) && ['food', 'Food diary'],
     D.plus?.consult && !plusBlocked(D) && ['clinic', 'Ask the clinic'],
     ['weight', 'Log weight'],
-  ].filter(Boolean).slice(0, 4);
+  ].filter(a => a && !skip.includes(a[0])).slice(0, 4);
   return `<nav class="mb-acts" aria-label="Quick actions">${acts.map(([k, l]) => `<button data-act="${k}" ${k === 'clinic' ? 'class="cl-act"' : ''}><span class="mb-act-ic">${k === 'clinic' ? clinicMark('icon') : ic(ACT_IC[k])}</span><span>${l}</span></button>`).join('')}</nav>`;
 }
 // "Open now until 11:00 pm", from today's timings for the member's section
@@ -425,6 +426,7 @@ function brandsHTML(D) {
   return `${has ? plusPromoHTML(D) : ''}<div class="mb-brands one">${gear(true)}</div>`;
 }
 function plusPromoHTML(D) {
+  if (isLady(D)) return ladyPlusHTML(D);
   const p = D.plus, waiting = !p.on && plusWaiting(D);
   const chip = p.on ? `<span class="px-chip gift">Free for now${p.free_until ? ` · until ${dayFmt(p.free_until)}` : ''}</span>`
     : waiting ? '<span class="px-chip">Request sent</span>' : p.last_until ? `<span class="px-chip off">Ended ${dayFmt(p.last_until)}</span>` : '';
@@ -446,24 +448,27 @@ function homeHTML(D) {
   const waitingRenew = (D.requests || []).find(r => r.kind === 'renewal' && r.status === 'new');
   const askedPack = isOnl(D) && plusWaiting(D);
   const lastReply = (D.requests || []).find(r => r.status !== 'new' && r.reply && Date.now() - new Date(r.created_at) < 14 * 864e5);
+  const notes = `${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
+    ${askedPack ? '<p class="mb-note">✓ Package request sent. We will confirm your payment and tell you here.</p>' : ''}`;
+  const reply = `${lastReply ? (lastReply.kind === 'consult'
+      ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
+      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}`;
+  if (isLady(D)) return ladyHomeHTML(D, { notes, reply });
   return `
     <div data-install-slot="banner"></div>
     <div class="mb-hello-row"><h1 class="mb-hello"><span>Assalam-o-Alaikum,</span> ${esc(first(m.name))}</h1>${isOnl(D) ? '' : openNow(D)}</div>
     ${passHTML(D)}
-    ${waitingRenew ? `<p class="mb-note">✓ Renewal request sent (${esc(waitingRenew.plan || '')}). Reception will confirm it.</p>` : ''}
-    ${askedPack ? '<p class="mb-note">✓ Package request sent. We will confirm your payment and tell you here.</p>' : ''}
+    ${notes}
     ${isOnl(D) ? '' : brandsHTML(D)}
     ${noteAskHTML()}
-    ${lastReply ? (lastReply.kind === 'consult'
-      ? `<section class="mb-card mb-reply cl-reply"><span class="cl-from">${clinicMark()} Reply from ${CLINIC.name}</span><p>${esc(lastReply.reply)}</p></section>`
-      : `<section class="mb-card mb-reply"><span class="muted small">Reply from the gym about your ${{ pt: 'personal training', plus: plusName(D), online: 'package' }[lastReply.kind] || 'renewal'} request</span><p>${esc(lastReply.reply)}</p></section>`) : ''}
+    ${reply}
     ${todayHTML(D)}
     ${hwTeaserHTML(D)}
     ${actionsHTML(D)}
     ${isOnl(D) ? brandsHTML(D) : weekHTML(D)}`;
 }
 function wireHome(D) {
-  wirePlus(D);
+  wirePlus(D); if (isLady(D)) wireLadyHome(D);
   wirePages();
   $('mb-note-on')?.addEventListener('click', () => noteTurnOn($('mb-note-on')));
   $('mb-note-later')?.addEventListener('click', () => { try { localStorage.setItem('gg-mnote-ask', String(Date.now())); } catch (_) {} $('mb-note-ask')?.remove(); });
@@ -1058,7 +1063,7 @@ function trainingHTML(D) {
   const home = !plusBlocked(D) && (D.plus?.home || SELF);
   if (MB.sub === 'home' && !home) MB.sub = hasPlan ? 'plan' : 'lib';
   const subs = [['plan', 'My plan'], ...(home ? [['home', 'Home']] : []), ['lib', 'Exercises'], ['log', 'Log'], ['bests', 'Bests']];
-  return `<h1 class="mb-h">Training</h1>
+  return `<h1 class="mb-h">Training</h1>${isLady(D) ? ladyHeroHTML(D) : ''}
     <div class="seg mb-sub mb-sub4 ${home ? 'mb-sub5' : ''}" role="tablist">${subs.map(([k, l]) => `<button data-sub="${k}" aria-selected="${MB.sub === k}">${l}</button>`).join('')}</div>
     ${MB.sub === 'plan' ? planHTML(D) : MB.sub === 'home' ? hwHTML(D) : MB.sub === 'log' ? lfLogHTML(D) : MB.sub === 'bests' ? lfBestsHTML(D) : lfLibHTML(D)}`;
 }
@@ -1093,7 +1098,7 @@ async function playVideo(id) {
 }
 function wireTraining(D) {
   wireCoach(root()); root().querySelector('[data-go-diet]')?.addEventListener('click', () => { FD.view = 'plan'; go('food'); });
-  wirePlus(D);
+  wirePlus(D); if (isLady(D)) wireLadyHero();
   root().querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { MB.sub = b.dataset.sub; draw(); }));
   if (MB.sub === 'plan') wirePlan(D); else if (MB.sub === 'home') hwWire(D); else lfWire(D);
   root().querySelectorAll('[data-vlang]').forEach(b => b.addEventListener('click', () => { MB.vlang = b.dataset.vlang; try { localStorage.setItem('gg-m-vlang', MB.vlang); } catch (_) {} draw(); }));
@@ -1330,12 +1335,12 @@ function themeBtnHTML() {
     <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>`;
 }
-function setMbTheme(t) {
-  const h = document.documentElement;
+function setMbTheme(t, auto) {   // auto: the starting look, not the member's own choice
+  const h = document.documentElement, bg = ladyOn() ? { light: '#fbf7ef', dark: '#191216' } : { light: '#f4f4f1', dark: '#000000' };
   if (t === 'light') h.dataset.theme = 'light'; else delete h.dataset.theme;
-  h.style.background = t === 'light' ? '#f4f4f1' : '#000';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f4f4f1' : '#000000');
-  try { localStorage.setItem('gg-member-theme', t); } catch (_) {}
+  h.style.background = bg[t] || bg.dark;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg[t] || bg.dark);
+  if (!auto) try { localStorage.setItem('gg-member-theme', t); } catch (_) {}
   const b = $('mb-theme');
   if (b) { const l = t === 'light'; b.setAttribute('aria-label', l ? 'Switch to dark mode' : 'Switch to light mode'); b.title = l ? 'Dark mode' : 'Light mode'; }
 }

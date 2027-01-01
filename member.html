@@ -13,11 +13,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Giants Gym">
-  <script>try{var t=localStorage.getItem("gg-member-theme");if(t==="light"){document.documentElement.dataset.theme="light";document.querySelector('meta[name="theme-color"]').content="#f4f4f1";}document.documentElement.style.background=t==="light"?"#f4f4f1":"#000";}catch(e){}</script>
+  <script>try{var h=document.documentElement,L=localStorage.getItem("gg-m-look")==="ladies"&&!/[?&]self/.test(location.search),t=localStorage.getItem("gg-member-theme")||(L?"light":"dark"),l=t==="light",c=L?(l?"#fbf7ef":"#191216"):(l?"#f4f4f1":"#000000");if(L)h.classList.add("lady");if(l)h.dataset.theme="light";document.querySelector('meta[name="theme-color"]').content=c;h.style.background=c;if(L)document.head.insertAdjacentHTML("beforeend",'<link id="lady-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;700;800&display=swap">');}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@800;900&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/member.css">
+  <link rel="stylesheet" href="css/ladies.css">
 </head>
 <body class="mb-body">
   <!-- opening animation: a knurled yellow plate sweeps across with the logo, once per app open -->
@@ -82,6 +83,7 @@
   <script src="js/food.js"></script>
   <script src="js/lifts.js"></script>
   <script src="js/home.js"></script>
+  <script src="js/ladies.js"></script>
   <script src="js/member.js"></script>
   <script src="js/usage.js"></script>
 </body>

@@ -1,0 +1,100 @@
+/* The ladies' section look (member.html only, after member.css). Everything is under html.lady, which js/ladies.js
+   adds from the member's section, so nothing here reaches the gents' app. Cream, ink and gold; maroon for Giants Plus. */
+html.lady, html.lady .mb-body {
+  --ll-gold: #f3c63a; --ll-ink: #2b2228; --ll-wine: #6a1c30; --ll-rose: #5b2435; --ll-rosetx: #ffc2cc; --ll-black: #000;
+  --brand: #f3c63a; --brand-ink: #2b2228; --brand-text: #f3c63a; --bg: #191216; --surface: #2b2228; --surface-2: #362b32; --border: #46373f; --text: #fff6e2; --muted: #c3b4b0;
+}
+html.lady .mb-body {
+  --mb-yellow: #f3c63a; --mb-ink: #2b2228; --mb-accent: #f3c63a; --mb-bg: #191216; --mb-plate: #2b2228; --mb-plate-rgb: 43 34 40; --mb-steel: #46373f; --mb-iron: #5a4752;
+  --mb-chalk: #fff6e2; --mb-soft: #c3b4b0; --mb-dim: #a39592; --mb-mid: #e2d6cd; --mb-deep: #211a1e; --mb-green: #55c585; --mb-red: #ff8a80; --mb-display: 'Gabarito', 'Montserrat', sans-serif;
+}
+html.lady[data-theme="light"], html.lady[data-theme="light"] .mb-body {
+  --ll-rose: #f6dfe1; --ll-rosetx: #7c2438; --ll-black: #2b2228; --brand-text: #7d5a0b; --bg: #fbf7ef; --surface: #ffffff; --surface-2: #f6efe2; --border: #eadfcb; --text: #2b2228; --muted: #6b5f63;
+}
+html.lady[data-theme="light"] .mb-body {
+  --mb-accent: #7d5a0b; --mb-bg: #fbf7ef; --mb-plate: #ffffff; --mb-plate-rgb: 255 255 255; --mb-steel: #eadfcb; --mb-iron: #d9cbb3;
+  --mb-chalk: #2b2228; --mb-soft: #6b5f63; --mb-dim: #7d7175; --mb-mid: #4f4449; --mb-deep: #f6efe2; --mb-green: #1f7a47; --mb-red: #b3263a;
+}
+
+/* type: friendly and round, no capitals */
+html.lady .mb-body :is(h1, h2, h3, .mb-hello, .mb-h, .pass-name, .px-word, .lf-dayrow b, .mb-greet .g2, .mb-top strong) { text-transform: none !important; letter-spacing: 0; }
+html.lady .mb-body .mb-h { font-weight: 700; font-size: 2rem; line-height: 1.1; }
+html.lady .mb-body :is(.mb-card h2, .mb-week h2, .mm-group h2) { font-family: var(--mb-display); font-weight: 700; font-size: 1.15rem; }
+html.lady .mb-body :is(.hw-ladies h2, .hw-title, .px-locked h2) { font-family: var(--mb-display) !important; font-weight: 700 !important; }
+html.lady .mb-top img { border-color: var(--ll-gold); }
+
+/* top of Home */
+html.lady .ll-top { padding-top: 1rem; } html.lady .ll-hi { flex: 1; } html.lady .ll-hi span { font-size: .88rem; color: var(--mb-soft); }
+html.lady .ll-hi h1 { font: 700 2rem/1.05 var(--mb-display); color: var(--mb-chalk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .1em; }
+html.lady .ll-top .mb-bell { margin-left: auto; } html.lady .ll-top .mb-theme { margin-left: 0; }
+html.lady .mb-open { font-size: .88rem; color: var(--mb-chalk); min-height: 40px; margin: 0 0 .35rem; } html.lady .mb-open.on i { box-shadow: none; }
+
+/* surfaces */
+html.lady .mb-body :is(.mb-card, .mb-week, .lf-row) { box-shadow: inset 0 0 0 1px var(--mb-steel); } html.lady .mb-body .cl-card, html.lady .mb-body .cl-reply { box-shadow: none; }
+html.lady .mb-body .btn-primary, html.lady .mb-body .px-btn { background: var(--ll-gold) !important; color: var(--ll-ink) !important; border-radius: 99px; box-shadow: none; }
+
+/* today's program: gold */
+html.lady .mb-today, html.lady .ll-first .hw-tease { background: var(--ll-gold); color: var(--ll-ink); border-radius: 24px; padding: 1.15rem 1.2rem; }
+html.lady .mb-today-t small, html.lady .mb-today-t > span { color: var(--ll-ink); font-weight: 600; } html.lady .mb-today-t b { font-weight: 700; font-size: 1.6rem; line-height: 1.1; }
+html.lady .mb-today-go, html.lady .mb-today.done .mb-today-go { border: 0; background: var(--ll-ink); color: #fff6e2; border-radius: 99px; }
+html.lady .mb-today-bar { background: var(--ll-ink); height: 5px; }
+html.lady .hw-tease { border-radius: 22px; box-shadow: inset 0 0 0 1px var(--mb-steel); } html.lady .hw-ti { background: var(--ll-gold); color: var(--ll-ink); }
+html.lady .ll-first .hw-tease { box-shadow: none; margin-top: 0; } html.lady .ll-first .hw-tease .hw-t b { font: 700 1.35rem/1.15 var(--mb-display); }
+html.lady .ll-first .hw-tease .hw-t span { color: var(--ll-ink); } html.lady .ll-first .hw-tease .hw-ti { background: var(--ll-ink); color: var(--ll-gold); }
+
+/* membership card */
+html.lady .mb-pass { margin-bottom: .8rem; } html.lady .mb-pass .pass-card { min-height: 192px; }
+html.lady .pass-front { --edge: transparent; background: var(--ll-black); color: #fff6e2; border-radius: 24px; padding: 1.1rem 1.2rem 1rem; }
+html.lady:not([data-theme="light"]) .pass-front { --edge: #5a4450; }
+html.lady .pass-front .pass-fig { right: -30px; bottom: -14px; height: 190px; -webkit-mask-image: none; mask-image: none; }
+html.lady .pass-chips { order: 3; min-height: 0; margin-top: .45rem; flex-wrap: wrap; max-width: 52%; } html.lady .pass-chips img { display: none; }
+html.lady .pass-name { order: 1; margin: 0; max-width: 54%; font-weight: 700; font-size: 1.5rem; line-height: 1.1; } html.lady .pass-name.s { font-size: 1.3rem; } html.lady .pass-name.xs { font-size: 1.12rem; }
+html.lady .pass-sub { order: 2; margin-top: .25rem; color: #dccfc0; text-shadow: none; font-weight: 500; } html.lady .pass-sub span { max-width: 52%; } html.lady .pass-sub span + span { display: none; }
+html.lady .pass-big { order: 4; max-width: 62%; } html.lady .mb-pass:is(.bad, .none) .pass-big { max-width: 50%; } html.lady .pass-big b { font-weight: 700; font-size: 3.3rem; color: var(--ll-gold); } html.lady .pass-big span { font-size: .88rem; text-shadow: 0 0 5px var(--ll-black), 0 0 5px var(--ll-black); } html.lady .pass-big small { color: #dccfc0; }
+html.lady .pass-plus { background: var(--ll-gold); color: var(--ll-ink); border-radius: 99px; font-weight: 700; } html.lady .pass-status { border-radius: 99px; background: var(--ll-black); color: var(--ll-gold); }
+html.lady .pass-ticks { display: none; } html.lady .pass-back { border-radius: 24px; border-color: var(--ll-gold); padding: .9rem 1.1rem; }
+html.lady .mb-pass.bad .pass-front, html.lady .mb-pass.warn .pass-front { --edge: #ff8a80; } html.lady .mb-pass:is(.bad, .warn) :is(.pass-big b, .pass-status) { color: #ff9d94; }
+html.lady .pass-acts svg { display: none; } html.lady .pass-acts button { min-height: 50px; font-size: .84rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--mb-steel); } html.lady #mb-renew { order: -1; }
+html.lady .pass-acts .hot { background: var(--ll-gold); color: var(--ll-ink); box-shadow: none; }
+
+/* Giants Plus */
+.ll-plus { border-radius: 24px; overflow: hidden; background: linear-gradient(var(--ll-wine) 230px, var(--mb-plate) 230px); color: #fff6e2; margin: .9rem 0 .8rem; }
+.ll-plus-top { position: relative; min-height: 192px; padding: 1.1rem 1.25rem 0; overflow: hidden; } .ll-plus-top img { position: absolute; right: -6px; bottom: -18px; width: 360px; height: 174px; max-width: none; }
+.ll-plus-top p { position: relative; margin: 0; } .ll-word { font-family: var(--mb-display); } .ll-word > span { display: flex; align-items: center; gap: .55rem; font-weight: 600; font-size: 1.2rem; line-height: 1.15; }
+.ll-word em { font-style: normal; font-size: .75rem; font-weight: 700; padding: .2rem .6rem; border-radius: 99px; background: var(--ll-gold); color: var(--ll-ink); } .ll-word em.q { background: #fff6e2; }
+.ll-word b { display: block; font-weight: 800; font-size: 2.8rem; line-height: 1; color: var(--ll-gold); } .ll-word i { font-style: normal; }
+.ll-line { width: 142px; margin-top: .45rem !important; font-size: .88rem; font-weight: 600; line-height: 1.3; }
+.ll-plus-in { position: relative; background: var(--mb-plate); color: var(--mb-chalk); border-radius: 22px 22px 0 0; padding: 1rem .9rem .5rem; display: grid; gap: .75rem; } .ll-plus-in p { margin: 0; text-align: center; }
+.ll-go { min-height: 50px; border: 0; border-radius: 99px; padding: 0 1.3rem; background: var(--ll-gold); color: var(--ll-ink); font: 700 1rem Montserrat, sans-serif; cursor: pointer; } .ll-go:active, .ll-quick button:active { transform: scale(.98); }
+.ll-cost { font-size: .9rem; font-weight: 500; } .ll-cost b { font-family: var(--mb-display); font-weight: 700; font-size: 1.15rem; } .ll-cost strong { white-space: nowrap; } .ll-cost.big b { font-size: 1.65rem; }
+.ll-every { font-size: .82rem; font-weight: 500; color: var(--mb-mid); } .ll-wait { font-weight: 700; color: var(--mb-green); padding: .6rem 0; }
+.ll-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .15rem; } .ll-quick button { display: flex; flex-direction: column; align-items: center; gap: .4rem; border: 0; background: none; padding: 0; color: inherit; font: 600 .76rem/1.25 Montserrat, sans-serif; cursor: pointer; }
+.ll-quick button > span { position: relative; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--ll-rose); color: var(--ll-rosetx); } .ll-quick svg { width: 23px; height: 23px; }
+.ll-quick i { position: absolute; right: -5px; bottom: -4px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #2b2228; color: #fff6e2; box-shadow: 0 0 0 2px var(--mb-plate); } .ll-quick i svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.ll-more { min-height: 44px; border: 0; background: none; color: var(--mb-accent); font: 700 .84rem Montserrat, sans-serif; cursor: pointer; } .ll-plus .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.lady .mb-brand.plus { background: var(--ll-wine); color: #fff6e2; } html.lady .mb-brand.plus small, html.lady .mb-brand.plus .px-word small { color: #fff6e2; } html.lady .mb-brand.plus .px-word :is(b, i) { color: var(--ll-gold); }
+html.lady .mb-brand.gear { background: #2b2228; box-shadow: none; } html.lady .px-word b { font-weight: 800; }
+html.lady .px-card { background: var(--mb-plate); } html.lady .px-card::before { background: var(--mb-steel); } html.lady .px-card.on::after { display: none; }
+html.lady .px-chip.gift { background: var(--ll-gold); color: var(--ll-ink); } html.lady .px-ic, html.lady .px-lockic { background: var(--ll-rose); color: var(--ll-rosetx); }
+
+/* her trainer, and the privacy line */
+.ll-coach { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; margin: 0 0 .9rem; border-radius: 22px; background: var(--mb-plate); box-shadow: inset 0 0 0 1px var(--mb-steel); } .ll-coach > i { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ll-rose); color: var(--ll-rosetx); font: 700 1.2rem var(--mb-display); }
+.ll-coach div { flex: 1; min-width: 0; display: grid; line-height: 1.35; overflow-wrap: anywhere; } .ll-coach span { font-size: .84rem; color: var(--mb-soft); } .ll-coach button { flex: none; min-height: 44px; border: 0; border-radius: 99px; padding: 0 1rem; background: var(--ll-rose); color: var(--ll-rosetx); font: 700 .86rem Montserrat, sans-serif; cursor: pointer; }
+.ll-priv { display: flex; gap: .6rem; margin: 1.1rem 4.6rem 0 .3rem; font-size: .8rem; line-height: 1.45; color: var(--mb-soft); } .ll-priv svg { flex: none; width: 18px; height: 18px; margin-top: .1rem; color: var(--ll-rosetx); }
+
+/* Training */
+.ll-hero { position: relative; overflow: hidden; min-height: 184px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; border-radius: 24px; background: var(--ll-black); color: #fff6e2; padding: 1.1rem 1.2rem; margin: 0 0 1rem; } html.lady:not([data-theme="light"]) .ll-hero { box-shadow: inset 0 0 0 1px #5a4450; }
+.ll-hero img { position: absolute; right: -56px; bottom: -4px; width: 244px; height: 173px; } .ll-hero > :not(img) { position: relative; } .ll-hero small { font-size: .84rem; color: #dccfc0; } .mb-body .ll-hero h2 { margin: .2rem 0 0; max-width: 142px; font: 700 1.5rem/1.1 var(--mb-display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ll-hero .ll-go { margin-top: auto; min-height: 46px; } .ll-hero p { margin: auto 0 0; max-width: 142px; font-size: .88rem; font-weight: 600; }
+html.lady .hw-ladies { background: none; color: var(--mb-chalk); padding: 0; } html.lady .mb-body .hw-ladies h2 { margin: 0; font-size: 1.4rem; color: inherit; } html.lady .hw-ladies > p { margin: .1rem 0 .7rem; font-weight: 500; color: var(--mb-soft); }
+html.lady :is(.hw-card, .hw-day) { background: var(--mb-plate); color: var(--mb-chalk); box-shadow: inset 0 0 0 1px var(--mb-steel); border-radius: 20px; } html.lady .hw-card .hw-t b { font: 700 1.15rem/1.2 var(--mb-display); } html.lady .hw-ladies .hw-t :is(span, small), html.lady .hw-ladies .hw-card em.q, html.lady .hw-ladies .hw-lock { color: var(--mb-soft); }
+html.lady .hw-card em:not(.q) { background: var(--ll-rose); color: var(--ll-rosetx); } html.lady .hw-day.next { outline-color: var(--ll-gold); } html.lady .hw-day.next em, html.lady .hw-main { background: var(--ll-gold); color: var(--ll-ink); }
+
+/* menu and chat button */
+html.lady .mb-body .mb-tabs, html.lady[data-theme="light"] .mb-body .mb-tabs { box-shadow: 0 8px 26px rgba(43, 34, 40, .2); } html.lady #mb-fab { background: var(--ll-gold); color: var(--ll-ink); box-shadow: 0 5px 18px rgba(43, 34, 40, .3), 0 0 0 3px var(--mb-bg); } html.lady #mb-fab .fab-ic svg { stroke: var(--ll-ink); }
+html.lady .mb-tab-ind { border-radius: 99px; } html.lady .mb-body .mb-slots span.open, html.lady .mb-week li.on i { color: var(--ll-ink); } html.lady .mb-body .mb-slots span.open { color: var(--mb-green); }
+html.lady[data-theme="light"] #mb-tabs [data-tab].has-dot::after { box-shadow: 0 0 0 2px #fff; }
+html.lady .mb-body :focus-visible { outline-color: var(--mb-accent); }
+@media (max-width: 350px) { .ll-hero img { right: -92px; } html.lady .pass-front .pass-fig { right: -44px; } .ll-plus-top img { right: -40px; } }
+html.lady .pass-face > * { flex-shrink: 0; } html.lady #mb-wo-prog { scroll-margin-top: 92px; } html.lady #hw-play :is(h2, .hw-now) { font-family: var(--mb-display); text-transform: none; }
+@media (max-width: 375px) { html.lady .mb-pass .pass-card { min-height: 212px; } html.lady .pass-name { font-size: 1.3rem; } html.lady .pass-name.s { font-size: 1.15rem; } html.lady .pass-name.xs { font-size: 1rem; } html.lady .pass-big b { font-size: 2.7rem; } html.lady .pass-acts button { font-size: .78rem; } }
