@@ -856,3 +856,4 @@ body.hw-on { overflow: hidden; } #hw-play { position: fixed; inset: 0; z-index: 
 /* the weight and reps above the sets of the current exercise */
 .wo-in { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .6rem; margin: .8rem 0 .35rem; } .wo-in label { margin: 0; font-size: .8rem; font-weight: 600; color: var(--mb-mid); } .wo-in input { width: 100%; box-sizing: border-box; min-height: 50px; margin-top: .25rem; text-align: center; font: 700 1.25rem Montserrat, sans-serif; } .mb-now .wo-in-n { margin: 0 0 .7rem; }
 .wl-chart { width: 240px; padding: 1.3rem 1.2rem; border-radius: 24px; background: var(--mb-plate); } .wl-chart svg { display: block; width: 100%; } .wl-chart path { fill: none; stroke: var(--mb-yellow); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; } .wl-chart circle { fill: var(--mb-yellow); }
+.hw-gap { height: .9rem; } .hw-card + .hw-h { margin-top: 1.3rem; }

@@ -52,13 +52,15 @@ function hwHTML(D) {
   const all = HW.data.programs || [], P = all.find(p => p.id === HW.prog);
   if (!all.length) return '<section class="mb-card"><h2>Coming soon</h2><p class="muted" style="margin:0">Our medical supervisor is checking the home programs. They appear here once approved.</p></section>';
   if (P) return hwProgHTML(D, P);
-  const needs = [...new Set(all.map(p => p.need))], list = all.filter(p => !HW.need || p.need === HW.need), la = list.filter(p => p.audience === 'ladies'), rest = list.filter(p => p.audience !== 'ladies');
+  const needs = [...new Set(all.map(p => p.need))], list = all.filter(p => !HW.need || p.need === HW.need), lady = p => p.audience === 'ladies';
+  const fr = HW.data.open ? [] : list.filter(p => p.free).sort((a, b) => lady(b) - lady(a)), la = list.filter(p => lady(p) && !fr.includes(p)), rest = list.filter(p => !lady(p) && !fr.includes(p));   // what he can start today comes first
   const wk = (HW.data.done || []).filter(d => d.on > isoAdd(D.member.today || isoLocal(Date.now()), -7)).length;
   const card = p => `<button type="button" class="hw-card ${p.open ? '' : 'locked'}" data-hwp="${p.id}"><span class="hw-t"><b>${esc(p.audience === 'ladies' ? p.name.replace(/^ladies:\s*/i, '').replace(/^./, c => c.toUpperCase()) : p.name)}</b><span>${esc(p.about || '')}</span>
       <small>${p.per_week} days a week, ${HW_NEED[p.need].toLowerCase()}</small></span>
       ${p.open ? p.free && !HW.data.open ? '<em>Free</em>' : hwDone(p).length ? `<em class="q">${hwDone(p).length} done</em>` : '' : `<i class="hw-lock">${ic(HW_IC.lock)}</i>`}</button>`;
   return `<p class="hw-intro">Train without machines. The app times each exercise and tells you what comes next.${wk ? ` <b>${wk} home workout${wk === 1 ? '' : 's'} in the last 7 days.</b>` : ''}</p>
     ${needs.length > 1 ? `<div class="chips hw-chips">${['', ...needs].map(n => `<button class="chip ${HW.need === n ? 'on' : ''}" data-hwn="${n}" aria-pressed="${HW.need === n}">${n ? HW_NEED[n] : 'All'}</button>`).join('')}</div>` : ''}
+    ${fr.length ? `<h2 class="hw-h">Free to start now</h2>${fr.map(card).join('')}${la.length ? '<div class="hw-gap"></div>' : rest.length ? '<h2 class="hw-h">More programs</h2>' : ''}` : ''}
     ${la.length ? `<section class="hw-ladies"><h2>Ladies programs</h2><p>Made for training at home, with no jumping.</p>${la.map(card).join('')}</section>${rest.length ? '<h2 class="hw-h">For everyone</h2>' : ''}` : ''}
     ${rest.map(card).join('')}`;
 }
