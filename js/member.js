@@ -591,7 +591,7 @@ function wirePlus(D) {
   }));
   root().querySelectorAll('[data-consult]').forEach(b => b.addEventListener('click', () => consultSheet(D)));
 }
-function plusSheet(D, want) {
+function plusSheet(D, want, months = 1) {
   if (isOnl(D)) return packSheet(D, want);
   if (plusBlocked(D)) return toast('This isn’t available on your account. Please ask at reception.');
   const p = D.plus || {}, price = Number(p.price || 0);
@@ -599,7 +599,7 @@ function plusSheet(D, want) {
     <form id="mb-plf" class="form px-form" novalidate>
       <div class="px-sheet-head">${plusWordmark(D)}<div class="px-also">${plusKeys(p).map(k => `<span>${ic(PLUS_IC[k])}${PLUS_ITEMS[k][1]}</span>`).join('')}</div></div>
       <span class="lbl">How long?</span>
-      <div class="px-months">${[1, 3, 6, 12].map((m, i) => `<label class="px-month"><input type="radio" name="months" value="${m}" ${i === 0 ? 'checked' : ''}>
+      <div class="px-months">${[1, 3, 6, 12].map(m => `<label class="px-month"><input type="radio" name="months" value="${m}" ${m === months ? 'checked' : ''}>
         <span><b>${m}</b><small>month${m === 1 ? '' : 's'}</small><em>${money(price * m)}</em></span></label>`).join('')}</div>
       <span class="lbl">How will you pay?</span>
       <div class="seg mb-seg">${[['cash', 'Cash at desk'], ['jazzcash', 'JazzCash'], ['easypaisa', 'Easypaisa'], ['bank_transfer', 'Bank']].map(([v, l], i) => `<label><input type="radio" name="method" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
@@ -1475,7 +1475,7 @@ ${x}</section>`;
     visits: () => weekHTML(D) + card(`<h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p>`),
-    plus: () => plusCardHTML(D),
+    plus: () => isLady(D) && !isOnl(D) && ladyPromo(D) ? ladyPlusPage(D) : plusCardHTML(D),
     shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
     clinic: () => clinicCardHTML(D),
     desk: () => plusLocked(D, 'desk') || plusBlocked(D) ? lockedHTML(D, 'desk') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',
@@ -1513,7 +1513,7 @@ function wireMore(D) {
   if (MB.page === 'inbox') { wireInbox(); fillInbox(); }
   if (MB.page === 'shop') shopItems().then(items => { const b = $('mb-shop-page'); if (b) { b.innerHTML = shopListHTML(items); wireShop(b); } });
   fillNotes();
-  wirePlus(D);
+  wirePlus(D); if (MB.page === 'plus' && isLady(D)) { wireLadyPlus(D); wireLadyPlan(D); }
   $('mb-out')?.addEventListener('click', async () => { await sb.auth.signOut(); MB.data = null; MB.tab = 'home'; MB.page = null; drawLogin(); });
   $('mb-fb')?.addEventListener('submit', async e => {
     e.preventDefault();
