@@ -92,10 +92,10 @@ function ladyPlusHTML(D) {
 // what no ordinary gym has: our own clinic and its doctor behind the plans
 function llClinicHTML(p) {
   const plans = [p.workout && 'workout', p.diet && 'diet'].filter(Boolean).join(' and '); if (!plans && !p.consult) return '';
-  const li = x => `<li><i>${ic(LL_TICK)}</i><span>${x}</span></li>`;
-  return `<section class="ll-clinic" aria-label="Our clinic"><div class="ll-clinic-h">${clinicMark()}<span><b>A doctor behind your training</b><small>${CLINIC.name}</small></span></div>
-    <ul>${plans ? li(`Your ${plans} plan${p.workout && p.diet ? 's are' : ' is'} checked by a doctor before you get ${p.workout && p.diet ? 'them' : 'it'}`) : ''}${plans ? li('Your injuries and health problems are considered in the plan') : ''}${p.consult ? li('Ask the doctor about food, training or pain, from the app') : ''}</ul>
-    <p><b>${CLINIC.doctor}</b><small>${CLINIC.creds.join(', ')}</small></p></section>`;
+  const pic = (d, t) => `<li>${ic(d)}<b>${t}</b></li>`;
+  return `<section class="ll-clinic" aria-label="${CLINIC.name}"><div class="ll-clinic-h">${clinicLogoAnim('wait')}<h2>A doctor behind your training</h2><p>${plans ? `Your ${plans} plan${p.workout && p.diet ? 's are' : ' is'} checked by our clinic’s doctor before you get ${p.workout && p.diet ? 'them' : 'it'}.` : 'Our clinic’s doctor answers your questions in the app.'}</p></div>
+    <ul>${plans ? pic('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2.2 2.2 4.3-4.2"/>', 'Plans checked') : ''}${plans ? pic('<path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6.3 5.5 5.5 0 0 1 21.3 12C19 16.6 12 21 12 21z"/><path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>', 'Injuries considered') : ''}${p.consult ? pic('<path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/><path d="M13 8.5v7M9.5 12h7"/>', 'Ask the doctor') : ''}</ul>
+    <div class="ll-clinic-d"><h3><i></i>${CLINIC.doctor}</h3><p>${CLINIC.creds.map(c => `<span>${c}</span>`).join('')}</p></div></section>`;
 }
 
 /* the Giants Plus page */

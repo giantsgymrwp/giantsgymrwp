@@ -38,7 +38,7 @@ function lockedLook(D, k) {
     : `${price ? `<span><b>${money(price)}</b>a month</span>` : ''}<button type="button" class="${can ? 'll-try' : 'll-go'}" data-plus-get="${k}">Get ${esc(plusName(D))}</button>`;
   return `<section class="tz ${men ? 'll-men' : ''}" aria-label="${esc(X[0])}"><h2>${X[0]}</h2><p>${X[1]}</p>
     <div class="tz-box ${sub}" role="img" aria-label="Example"><em class="tz-tag">Example</em>${X[2]()}</div>
-    ${k === 'workout' || k === 'diet' ? `<p class="tz-clinic">${clinicMark()}<span>Checked by <b>${CLINIC.doctor}</b>, ${CLINIC.name}</span></p>` : ''}${can ? trStartHTML() : ''}<div class="tz-buy">${buy}</div></section>`;
+    ${k === 'workout' || k === 'diet' ? `<p class="tz-clinic"><img src="assets/clinic-logo-on-dark.png" alt="${CLINIC.name}" width="900" height="378"><span>Checked by<b>${CLINIC.doctor}</b></span></p>` : ''}${can ? trStartHTML() : ''}<div class="tz-buy">${buy}</div></section>`;
 }
 const trStartHTML = () => '<button type="button" class="ll-go" data-trial-start>Log my lifts free for 7 days</button><p class="ll-note">No payment now. It stops by itself after 7 days.</p>';
 
