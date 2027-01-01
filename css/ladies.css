@@ -46,11 +46,11 @@ html.lady .ll-first .hw-tease .hw-t span { color: var(--ll-ink); } html.lady .ll
 html.lady .mb-pass { margin-bottom: .8rem; } html.lady .mb-pass .pass-card { min-height: 192px; }
 html.lady .pass-front { --edge: transparent; background: var(--ll-black); color: #fff6e2; border-radius: 24px; padding: 1.1rem 1.2rem 1rem; }
 html.lady:not([data-theme="light"]) .pass-front { --edge: #5a4450; }
-html.lady .pass-front .pass-fig { right: -30px; bottom: -14px; height: 190px; -webkit-mask-image: none; mask-image: none; }
+html.lady .pass-front .pass-fig { right: -58px; bottom: -14px; height: 184px; width: auto; -webkit-mask-image: none; mask-image: none; }
 html.lady .pass-chips { order: 3; min-height: 0; margin-top: .45rem; flex-wrap: wrap; max-width: 52%; } html.lady .pass-chips img { display: none; }
 html.lady .pass-name { order: 1; margin: 0; max-width: 54%; font-weight: 700; font-size: 1.5rem; line-height: 1.1; } html.lady .pass-name.s { font-size: 1.3rem; } html.lady .pass-name.xs { font-size: 1.12rem; }
 html.lady .pass-sub { order: 2; margin-top: .25rem; color: #dccfc0; text-shadow: none; font-weight: 500; } html.lady .pass-sub span { max-width: 52%; } html.lady .pass-sub span + span { display: none; }
-html.lady .pass-big { order: 4; max-width: 62%; } html.lady .mb-pass:is(.bad, .none) .pass-big { max-width: 50%; } html.lady .pass-big b { font-weight: 700; font-size: 3.3rem; color: var(--ll-gold); } html.lady .pass-big span { font-size: .88rem; text-shadow: 0 0 5px var(--ll-black), 0 0 5px var(--ll-black); } html.lady .pass-big small { color: #dccfc0; }
+html.lady .pass-big { order: 4; max-width: 56%; } html.lady .mb-pass:is(.bad, .none) .pass-big { max-width: 50%; } html.lady .pass-big b { font-weight: 700; font-size: 3.3rem; color: var(--ll-gold); } html.lady .pass-big span { font-size: .88rem; text-shadow: 0 0 5px var(--ll-black), 0 0 5px var(--ll-black); } html.lady .pass-big small { color: #dccfc0; }
 html.lady .pass-plus { background: var(--ll-gold); color: var(--ll-ink); border-radius: 99px; font-weight: 700; } html.lady .pass-status { border-radius: 99px; background: var(--ll-black); color: var(--ll-gold); }
 html.lady .pass-ticks { display: none; } html.lady .pass-back { border-radius: 24px; border-color: var(--ll-gold); padding: .9rem 1.1rem; }
 html.lady .mb-pass.bad .pass-front, html.lady .mb-pass.warn .pass-front { --edge: #ff8a80; } html.lady .mb-pass:is(.bad, .warn) :is(.pass-big b, .pass-status) { color: #ff9d94; }
@@ -95,7 +95,7 @@ html.lady .mb-body .mb-tabs, html.lady[data-theme="light"] .mb-body .mb-tabs { b
 html.lady .mb-tab-ind { border-radius: 99px; } html.lady .mb-body .mb-slots span.open, html.lady .mb-week li.on i { color: var(--ll-ink); } html.lady .mb-body .mb-slots span.open { color: var(--mb-green); }
 html.lady[data-theme="light"] #mb-tabs [data-tab].has-dot::after { box-shadow: 0 0 0 2px #fff; }
 html.lady .mb-body :focus-visible { outline-color: var(--mb-accent); }
-@media (max-width: 350px) { .ll-hero img { right: -92px; } html.lady .pass-front .pass-fig { right: -44px; } .ll-plus-top img { right: -40px; } }
 html.lady .pass-face > * { flex-shrink: 0; } html.lady #mb-wo-prog { scroll-margin-top: 92px; } html.lady #hw-play :is(h2, .hw-now) { font-family: var(--mb-display); text-transform: none; }
-@media (max-width: 375px) { html.lady .mb-pass .pass-card { min-height: 212px; } html.lady .pass-name { font-size: 1.3rem; } html.lady .pass-name.s { font-size: 1.15rem; } html.lady .pass-name.xs { font-size: 1rem; } html.lady .pass-big b { font-size: 2.7rem; } html.lady .pass-acts button { font-size: .78rem; } }
+@media (max-width: 375px) { html.lady .pass-front .pass-fig { right: -76px; } html.lady .mb-pass .pass-card { min-height: 212px; } html.lady .pass-name { font-size: 1.3rem; } html.lady .pass-name.s { font-size: 1.15rem; } html.lady .pass-name.xs { font-size: 1rem; } html.lady .pass-big b { font-size: 2.7rem; } html.lady .pass-acts button { font-size: .78rem; } }
 html.lady:not([data-theme="light"]) .ll-quick i { background: #fff6e2; color: #2b2228; }
+@media (max-width: 350px) { .ll-hero img { right: -92px; } html.lady .pass-front .pass-fig { right: -84px; } .ll-plus-top img { right: -40px; } }

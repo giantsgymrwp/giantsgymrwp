@@ -321,7 +321,7 @@ function passHTML(D) {
   return `<section class="mb-pass ${tone} ${MB.flip ? 'flipped' : ''} ${MB.passAnim ? '' : 'intro'}" id="mb-pass" ${isOnl(D) ? `aria-label="Your package"` : `role="button" tabindex="0" aria-pressed="${!!MB.flip}" aria-label="Membership card. Tap to ${MB.flip ? 'see your days left' : 'show your member QR code'}"`}>
     <div class="pass-card">
       <div class="pass-face pass-front">
-        <img class="pass-fig" src="assets/${isLady(D) ? 'ladies-card' : 'gear-bust'}.svg" alt="">
+        <img class="pass-fig" src="assets/${isLady(D) ? 'ladies-proud' : 'gear-bust'}.svg" alt="">
         <div class="pass-chips">${isOnl(D) ? '<span class="pass-plus">ONLINE</span>' : D.plus?.on && !plusBlocked(D) ? '<span class="pass-plus">PLUS+</span>' : '<img src="assets/giants-gym-logo.jpg" alt="">'}${chip ? `<span class="pass-status">${chip}</span>` : ''}</div>
         <div class="pass-name ${size}">${esc(name)}</div>
         <p class="pass-sub"><span>${[m.code, M.plan || SECTION_LABEL[m.section]].filter(Boolean).map(esc).join(', ')}</span>${since ? `<span>${isOnl(D) ? 'With us' : 'Member'} since ${since}</span>` : ''}</p>
