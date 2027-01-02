@@ -2824,3 +2824,7 @@ button.mw-tile { font: inherit; color: inherit; text-align: left; cursor: pointe
 .mapp-msg[lang="ur"] { line-height: 1.95; text-align: right; } .mapp-lang { max-width: 260px; } .mapp-box #mapp-send.wa { min-height: 44px; }
 .onl-send { justify-self: start; margin: -.25rem 0 .5rem; min-height: 40px; }
 .btn.btn-primary.wa, [data-theme] .btn.btn-primary.wa { color: var(--brand-ink, #111); }
+.sp-h { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; } .sp-h h2 { margin: 0; } .sp-n { margin: .5rem 0 .55rem; } .sp-n b { font-size: 1.7rem; }
+.sp-bar { height: 14px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; } .sp-bar i { display: block; height: 100%; border-radius: 99px; background: #2fbf71; } .sp-bar.warn i { background: #f5a524; } .sp-bar.bad i { background: #e5484d; }
+.sp details { margin-top: .4rem; } .sp summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; } .sp summary::after { content: '⌄'; margin-left: .5rem; } .sp details[open] summary::after { transform: rotate(180deg); }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; } .sp-list li { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; font-size: .92rem; } .sp-list li i { grid-column: 1 / -1; height: 5px; border-radius: 99px; background: var(--brand); } .sp-plan { max-width: 260px; margin-bottom: .6rem; }

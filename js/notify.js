@@ -204,6 +204,7 @@ const NOTIF_KINDS = {
   task_done:        ['Task done', 'A task is marked done (with any note)', 'The person who gave the task'],
   leave_request:    ['Leave request', 'A staff member asks for leave'],
   leave_decided:    ['Leave approved or declined', 'A leave request is decided', 'The person who asked'],
+  space_low:        ['Space almost full', 'The database or the files pass 80% and again 95% of your Supabase plan'],
   staff_in:         ['Staff checked in', 'Someone on the staff checks in on time or early (late arrivals have their own alert below)'],
   staff_late:       ['Staff arrived late', 'Someone checks in after their shift start plus the grace minutes'],
   staff_not_in:     ['Not checked in yet', 'Someone rostered hasn’t checked in 30 minutes after their shift started'],
@@ -237,7 +238,7 @@ const NOTIF_KINDS = {
 };
 const NOTIF_DEFAULT_ROLES = {
   new_member: ['owner', 'manager'], discount_other: ['owner', 'manager'], fee_edited: ['owner', 'manager'], name_fixed: ['owner'], pending_approval: ['owner'], payment_received: ['owner'], scan_to_check: ['owner'],
-  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], phone_pin: ['owner'], staff_in: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
+  renewals_due: ['front_desk', 'manager'], member_expired_in: ['owner', 'manager', 'front_desk'], shift_closed: ['owner'], phone_pin: ['owner'], staff_in: ['owner'], space_low: ['owner'], bio_down: ['owner', 'front_desk', 'phone'], cancel_request: ['owner'], expense_added: [], inventory_issue: ['owner', 'manager'], shop_price: ['owner', 'manager'], locker_price: ['owner', 'manager'], shop_low: ['owner', 'manager'], payment_to_verify: ['owner', 'manager'], plan_submitted: ['owner'], pt_request: ['owner'], feedback: ['owner', 'manager'], waiver_request: ['owner'], leave_request: ['owner', 'manager'], staff_late: ['owner', 'manager'], staff_not_in: ['owner', 'manager'],
 };
 const NOTIF_SETUP_MSG = 'Notifications need <b>012_notifications.sql</b> run in Supabase (SQL Editor).';
 
