@@ -429,13 +429,12 @@ function todayHTML(D) {
   if ((D.requests || []).some(r => r.kind === 'pt' && r.status === 'new')) return '<p class="mb-note">✓ Personal training request sent. The trainer will contact you.</p>';
   return `<section class="mb-card mb-getpt"><div><h2>Want a plan made for you?</h2><p class="muted small">A trainer designs it for your goal and our medical supervisor checks it.</p></div><button class="btn btn-ghost sm" id="mb-pt">Ask</button></section>`;
 }
-// Giants Plus and Giants Gear (the gym's shop). Members who have paid for Plus see the two side by side;
-// everyone else sees Plus as a full-width card that sells it, with Gear in a slim row under it.
+// Giants Plus and Giants Gear (the gym's shop). Plus is a full-width card: a bold one for members who
+// have paid (js/pluspaid.js), one that sells it for everyone else. Gear is a slim row under it.
 function brandsHTML(D) {
-  const p = D.plus, has = p && !isOnl(D) && !plusBlocked(D) && plusKeys(p).length, paid = has && p.on && p.paid_until;
+  const p = D.plus, has = p && !isOnl(D) && !plusBlocked(D) && plusKeys(p).length, paid = has && plusPaid(D);
   const gear = slim => `<button type="button" class="mb-brand gear ${slim ? 'slim' : ''}" data-page="shop" aria-label="Open Giants Gear, the gym shop"><img src="assets/gear-logo.svg" alt="" width="1300" height="434"><small>Gym gear and supplements</small></button>`;
-  if (paid) return `<div class="mb-brands">
-    <button type="button" class="mb-brand plus" data-page="plus" aria-label="${esc(plusName(D))}: active until ${dayFmt(p.paid_until)}">${plusWordmark(D)}<small>Active until ${dayFmt(p.paid_until)}</small></button>${gear()}</div>`;
+  if (paid) return `${plusPaidHomeHTML(D)}<div class="mb-brands one">${gear(true)}</div>`;
   return `${has ? plusPromoHTML(D) : ''}<div class="mb-brands one">${gear(true)}</div>`;
 }
 function plusPromoHTML(D) {
@@ -1573,7 +1572,7 @@ ${x}</section>`;
     visits: () => weekHTML(D) + card(`<h2>Recent visits</h2>
       ${(D.visits?.recent || []).length ? `<ul class="mb-visits">${D.visits.recent.map(t => `<li>${dtFmt(t)}</li>`).join('')}</ul>` : '<p class="muted small">No check-ins recorded yet.</p>'}
       <p class="muted small">${D.visits?.last30 ?? 0} visits in the last 30 days</p>`),
-    plus: () => !SELF && !isOnl(D) && ladyPromo(D) ? ladyPlusPage(D) : plusCardHTML(D),
+    plus: () => !SELF && !isOnl(D) && ladyPromo(D) ? ladyPlusPage(D) : plusPaid(D) ? plusPaidPage(D) : plusCardHTML(D),
     shop: () => '<div id="mb-shop-page" class="sh-page"><p class="muted small">Loading…</p></div>',
     clinic: () => clinicCardHTML(D),
     desk: () => plusLocked(D, 'desk') || plusBlocked(D) ? lockedHTML(D, 'desk') : '<div id="mb-chat"><p class="muted small">Loading…</p></div>',

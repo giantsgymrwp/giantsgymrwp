@@ -197,7 +197,19 @@ How to do each exercise, English & اردو || ہر ورزش کا طریقہ، �
 Clinic consultation || کلینک سے مشورہ
 Nutrition & training advice || غذا اور ٹریننگ کا مشورہ
 Active · until {} || فعال · {} تک
+Message trainer {} || ٹرینر {} کو پیغام بھیجیں
 All your extras are unlocked. || آپ کی تمام سہولتیں کھلی ہیں۔
+1 day left || 1 دن باقی
+{} days left || {} دن باقی
+day left || دن باقی
+Until {} || {} تک
+{}, it’s all yours. || {}، یہ سب آپ کا ہے۔
+Train || ورزش کریں
+Eat well || اچھا کھائیں
+Ask us || ہم سے پوچھیں
+The clinic || کلینک
+Reception || ریسیپشن
+Add more months || مزید مہینے شامل کریں
 Our launch gift to you: every extra, unlocked. || ہماری طرف سے افتتاحی تحفہ: ہر سہولت کھلی ہے۔
 Follow your workout and diet plans, log them, and ask your trainer. || اپنے ورک آؤٹ اور غذائی پلان پر چلیں، ریکارڈ رکھیں اور ٹرینر سے پوچھیں۔
 More from your membership, in one add-on. || آپ کی ممبرشپ کے ساتھ مزید سہولتیں، ایک ہی پیکج میں۔
