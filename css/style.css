@@ -2823,3 +2823,4 @@ button.mw-tile { font: inherit; color: inherit; text-align: left; cursor: pointe
 .mapp-msg { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9rem; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: .8rem .9rem; margin: .6rem 0 .9rem; max-height: 40vh; overflow-y: auto; }
 .mapp-msg[lang="ur"] { line-height: 1.95; text-align: right; } .mapp-lang { max-width: 260px; } .mapp-box #mapp-send.wa { min-height: 44px; }
 .onl-send { justify-self: start; margin: -.25rem 0 .5rem; min-height: 40px; }
+.btn.btn-primary.wa, [data-theme] .btn.btn-primary.wa { color: var(--brand-ink, #111); }
