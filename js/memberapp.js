@@ -36,20 +36,86 @@ async function memberAppBlock(mem, body) {
     if (!/member_app_status|schema cache|function/i.test(error.message)) return;
     box.innerHTML = '<span><strong>Member app</strong><br><span class="muted small">Run 039_member_app.sql in Supabase to give members their own login.</span></span>';
   } else {
-    const on = st?.on;
+    const on = st?.on, onl = isOnlMem(mem);
     box.innerHTML = `
       <span><strong>Member app</strong> ${on ? '<span class="pill pill-green">Login on</span>' : '<span class="pill">Off</span>'}<br>
-        <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}` : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
-      <span class="btn-row">${on ? `<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
+        <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}` : onl ? 'Sends the app link, their phone number and a PIN, with how to put the app on their phone.' : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
+      <span class="btn-row">${onl ? on ? `<button class="btn btn-primary sm wa" id="mapp-link">Send app link</button><button class="btn btn-ghost sm" id="mapp-send">Send new PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary wa" id="mapp-send">Send login on WhatsApp</button>'
+        : on ? `<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
   }
   const facts = body.querySelector('dl.facts');
   facts ? facts.before(box) : body.append(box);
+  const back = () => openOnline(mem.id);
+  box.querySelector('#mapp-link')?.addEventListener('click', () => { closeModal(); loginReady(mem, null, back); });
+  box.querySelector('#mapp-send')?.addEventListener('click', e => { if (st?.on && !confirmInline(e.currentTarget, 'Old PIN stops working. Send?')) return; sendLogin(mem, !!st?.on, e.currentTarget, back); });
   box.querySelector('#mapp-on')?.addEventListener('click', () => memberPinForm(mem, false));
   box.querySelector('#mapp-pin')?.addEventListener('click', () => memberPinForm(mem, true));
   box.querySelector('#mapp-off')?.addEventListener('click', async e => {
     if (!confirmInline(e.currentTarget, 'Turn off their login?')) return;
     try { await memberAdmin({ action: 'disable', member_id: mem.id }); toast('Member login turned off'); openMember(mem.id); }
     catch (err) { toast(err.message, 'bad'); }
+  });
+}
+
+// the short link members open, and the ready WhatsApp messages (English or Urdu) with how to keep the app on the phone
+const APP_LINK = () => /\.vercel\.app$/.test(location.hostname) ? location.origin + '/app' : MEMBER_APP_URL();
+const canLogin = m => isBossRole(ME.role) || (ME.role === 'front_desk' && (!ME.section || !m.section || ME.section === m.section));
+const isOnlMem = m => !!m.is_online || /^ONL-/.test(m.member_code || '');
+function appMsg(mem, pin, ur) {
+  const n = (mem.full_name || '').trim().split(' ')[0], g = ME.gym?.name || 'Giants Gym', onl = isOnlMem(mem);
+  return ur ? `السلام علیکم ${n}!
+${pin ? `آپ کا ${g} ایپ کا لاگ اِن تیار ہے۔` : `یہ ${g} کی ایپ کا لنک ہے۔`}
+
+1. یہ لنک کھولیں:
+${APP_LINK()}
+
+2. سائن اِن کریں:
+فون: ${mem.phone}
+${pin ? `پن: ${pin}` : 'پن: وہی 6 ہندسوں والا پن جو ہم نے بھیجا تھا'}
+
+3. ایپ فون پر رکھیں:
+اینڈرائیڈ: کروم میں ⋮ دبائیں، پھر Add to Home screen
+آئی فون: سفاری میں شیئر کا بٹن دبائیں، پھر Add to Home Screen
+
+${onl ? 'آپ کی ورزشیں اور پلان ایپ میں ہوں گے۔' : 'ایپ میں باقی دن، رسیدیں اور پلان دیکھیں۔'}${pin ? ' اپنا پن کسی کو نہ بتائیں۔' : ' پن بھول گئے ہیں تو یہیں جواب دیں۔'}`
+    : `Assalam-o-Alaikum ${n}!
+${pin ? `Your ${g} app login is ready.` : `Here is the link to the ${g} app.`}
+
+1. Open this link:
+${APP_LINK()}
+
+2. Sign in:
+Phone: ${mem.phone}
+${pin ? `PIN: ${pin}` : 'PIN: the 6-digit PIN we sent you before'}
+
+3. Keep the app on your phone:
+Android: in Chrome tap ⋮, then Add to Home screen
+iPhone: in Safari tap the Share button, then Add to Home Screen
+
+${onl ? 'Your workouts and plans will be in the app.' : 'See your days left, receipts and plans.'}${pin ? ' Please keep your PIN private.' : ' Forgot your PIN? Just reply here.'}`;
+}
+// PIN given (shown once) or only the link: a sheet with the message ready for WhatsApp
+function loginReady(mem, pin, after) {
+  const fake = /^0399/.test(mem.phone), n = esc((mem.full_name || '').split(' ')[0]); let ur = false;   // 0399: made-up number of a test client
+  const b = openModal({ title: pin ? 'Login ready' : 'Send the app link', onClose: after || null, body: `
+    ${fake ? `<p>Sign in at <b>${esc(APP_LINK().replace(/^https?:\/\//, ''))}</b> with phone <b>${esc(mem.phone)}</b>${pin ? ' and this PIN. Write it down: it is shown once.' : ' and their PIN.'}</p><p class="muted small">On a phone where you already use the member app, sign out there first, or use a private window.</p>` : `<p>${pin ? `Send ${n} the app link, phone number and PIN:` : `Send ${n} the link. It has no PIN in it, so their present PIN keeps working.`}</p>`}
+    ${pin ? `<div class="mapp-pin-show"><span class="muted small">PIN</span><b>${pin}</b></div>` : ''}
+    ${fake ? '' : `<div class="seg mapp-lang"><label><input type="radio" name="mlang" value="en" checked><span>English</span></label><label><input type="radio" name="mlang" value="ur"><span lang="ur">اردو</span></label></div>
+    <pre class="mapp-msg" dir="auto"></pre>`}
+    <div class="btn-row wrap">${!fake && waTo(mem.phone, 'x') ? '<a class="btn btn-primary wa" id="mapp-wa" target="_blank" rel="noopener">Send on WhatsApp</a>' : ''}
+      <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
+  const draw = () => { const m = appMsg(mem, pin, ur), pre = b.querySelector('.mapp-msg'), a = b.querySelector('#mapp-wa'); if (pre) { pre.textContent = m; pre.lang = ur ? 'ur' : 'en'; } if (a) a.href = waTo(mem.phone, m); }; draw();
+  b.querySelectorAll('[name="mlang"]').forEach(r => r.addEventListener('change', () => { ur = r.value === 'ur'; draw(); b.querySelector('#mapp-copy').textContent = 'Copy message'; }));
+  b.querySelector('#mapp-copy').addEventListener('click', async ev => { const t = ev.currentTarget; try { await navigator.clipboard.writeText(appMsg(mem, pin, ur)); t.textContent = 'Copied ✓'; } catch (_) {} });
+  if (!after) b.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
+}
+// online clients: one tap makes the login with a fresh PIN and opens the message
+async function sendLogin(mem, had, btn, after) {
+  if (!mem.phone) return toast('Add their mobile number first.', 'bad');
+  await busy(btn, 'Making login…', async () => {
+    const pin = newPin();
+    try { await memberAdmin({ action: had ? 'reset_pin' : 'enable', member_id: mem.id, pin }); } catch (err) { return toast(err.message, 'bad'); }
+    closeModal(); loginReady(mem, pin, after);
   });
 }
 
@@ -69,16 +135,7 @@ function memberPinForm(mem, reset, after) {
     await busy($('mapp-save'), 'Saving…', async () => {
       try { await memberAdmin({ action: reset ? 'reset_pin' : 'enable', member_id: mem.id, pin: p }); }
       catch (err) { return toast(err.message, 'bad'); }
-      closeModal();
-      const msg = `Assalam-o-Alaikum ${mem.full_name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${mem.phone}\nPIN: ${p}\n\nSee your days left, receipts and plans. Please keep your PIN private.`;
-      const fake = /^0399/.test(mem.phone);   // made-up number of a test client
-      const b2 = openModal({ title: 'Login ready', onClose: after || null, body: `
-        ${fake ? `<p>Sign in at <b>${esc(MEMBER_APP_URL().replace(/^https?:\/\//, ''))}</b> with phone <b>${esc(mem.phone)}</b> and this PIN. Write it down: it is shown once.</p><p class="muted small">On a phone where you already use the member app, sign out there first, or use a private window.</p>` : `<p>Send ${esc(mem.full_name.split(' ')[0])} the link and PIN:</p>`}
-        <div class="mapp-pin-show"><span class="muted small">PIN</span><b>${p}</b></div>
-        <div class="btn-row wrap">${!fake && waTo(mem.phone, msg) ? `<a class="btn btn-primary wa" href="${esc(waTo(mem.phone, msg))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}
-          <button class="btn btn-ghost" id="mapp-copy">Copy message</button><button class="btn btn-ghost" data-close>Done</button></div>` });
-      b2.querySelector('#mapp-copy').addEventListener('click', async ev => { try { await navigator.clipboard.writeText(msg); ev.currentTarget.textContent = 'Copied ✓'; } catch (_) {} });
-      if (!after) b2.addEventListener('click', ev => { if (ev.target.closest('[data-close]')) openMember(mem.id); });
+      closeModal(); loginReady(mem, p, after);
     });
   });
 }
@@ -186,7 +243,7 @@ const canSeeMoney = () => ME.role !== 'trainer';
    Made in small batches by gym-member-admin; each PIN is shown here once, to send on WhatsApp. */
 const BULK = { made: [] };
 function bulkMsg(r) {
-  return `Assalam-o-Alaikum ${r.name.split(' ')[0]}! Your ${ME.gym?.name || 'Giants Gym'} member app is ready.\n\nOpen: ${MEMBER_APP_URL()}\nPhone: ${r.phone}\nPIN: ${r.pin}\n\nSee your days left, receipts, workout plan and exercise videos. Please keep your PIN private.`;
+  return appMsg({ full_name: r.name, phone: r.phone }, r.pin);
 }
 function bulkLogins() {
   const body = openModal({ title: 'Give logins to everyone', wide: true, body: `

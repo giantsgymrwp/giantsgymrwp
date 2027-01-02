@@ -54,8 +54,10 @@ function onlDraw() {
       <span class="wk-main"><strong>${esc(r.name)}</strong>${r.test ? ' <span class="pill pill-test">Test</span>' : ''}
         <span class="muted small">${esc(r.code || '')} · ${SECTION_LABEL[r.section] || ''} · ${esc(r.state?.name || '')}${r.trainer ? ` · trainer ${esc(r.trainer)}` : ''}</span>
         ${r.request ? '<span class="small onl-ask">Asked for a package: see Requests</span>' : todo.length ? `<span class="small onl-todo">Still needed: ${todo.join(', ')}</span>` : ''}</span>
-      ${onlPill(r)}</button>`; }).join('')}</div>`
+      ${onlPill(r)}</button>${r.active && !r.login && !r.test && r.phone && canLogin(r) ? `<button type="button" class="btn btn-ghost sm wa onl-send" data-osend="${r.id}">Send ${esc(r.name.split(' ')[0])} the app login</button>` : ''}`; }).join('')}</div>`
     : `<div class="empty-big"><strong>${ONL.list.length ? 'Nobody here' : 'No online clients yet'}</strong><span class="muted">${ONL.list.length ? '' : 'Add the first one with “Add online client”.'}</span></div>`;
+  $('onl-list').querySelectorAll('[data-osend]').forEach(b => b.addEventListener('click', () => { const r = ONL.list.find(x => x.id === b.dataset.osend);
+    sendLogin({ id: r.id, full_name: r.name, phone: r.phone, member_code: r.code, section: r.section, is_online: true }, false, b, onlRefresh); }));
   $('onl-list').querySelectorAll('[data-onl]').forEach(b => b.addEventListener('click', () => openOnline(b.dataset.onl)));
 }
 const onlRefresh = () => { if (typeof currentView !== 'undefined' && currentView === 'online') route(true); };
@@ -174,7 +176,7 @@ async function onlineAdd() {
       const { data, error } = await sb.rpc('online_register', { p_name: v('name'), p_phone: v('phone'), p_section: f.section.value, p_package: f.package.value, p_dob: v('dob'), p_goal: v('goal'),
         p_conditions: fine ? 'None reported' : v('conditions') || 'None reported', ...(fine ? {} : { p_injuries: v('injuries'), p_medications: v('medications'), p_bp: v('bp') }), p_trainer: v('trainer') });
       if (error) return err(onlSetupErr(error) ? 'Run 101_online_clients.sql in Supabase first.' : errText(error));
-      toast(`${data.name} added as ${data.code}. Next: take the payment and give the app login.`, 'good'); loadTestIds(); openOnline(data.id);
+      toast(`${data.name} added as ${data.code}. Next: take the payment and send the app login.`, 'good'); loadTestIds(); openOnline(data.id);
     });
   });
 }
