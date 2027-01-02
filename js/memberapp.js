@@ -24,6 +24,7 @@ async function memberAdmin(payload) {
   return data;
 }
 
+const KEY_IC = '<span class="mapp-key" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.4 12.1 20 3.5M16.5 7l3 3M13.6 9.9l2 2"/></svg></span>';
 // Called by openMember() for the administrator and managers
 async function memberAppBlock(mem, body) {
   const desk = ME.role === 'front_desk' && (!ME.section || !mem.section || ME.section === mem.section);
@@ -37,14 +38,15 @@ async function memberAppBlock(mem, body) {
     box.innerHTML = '<span><strong>Member app</strong><br><span class="muted small">Run 039_member_app.sql in Supabase to give members their own login.</span></span>';
   } else {
     const on = st?.on, onl = isOnlMem(mem);
-    box.innerHTML = `
-      <span><strong>Member app</strong> ${on ? '<span class="pill pill-green">Login on</span>' : '<span class="pill">Off</span>'}<br>
-        <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}` : onl ? 'Sends the app link, their phone number and a PIN, with how to put the app on their phone.' : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
+    box.classList.add('mapp-pinbox');
+    box.innerHTML = `${KEY_IC}
+      <span class="mapp-t"><strong>App login &amp; PIN</strong> ${on ? '<span class="pill pill-green">Login on</span>' : '<span class="pill">Off</span>'}<br>
+        <span class="muted small">${on ? `Signs in with ${esc(mem.phone || 'their phone')} + their PIN${st.last_seen ? ` · last opened ${new Date(st.last_seen).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ' · not opened yet'}${ME.onPhone ? '' : '<br>Forgot the PIN? Make a new one here.'}` : onl ? 'Sends the app link, their phone number and a PIN, with how to put the app on their phone.' : 'They can see days left, receipts, visits and approved plans, and send requests.'}</span></span>
       <span class="btn-row">${onl ? on ? `<button class="btn btn-primary sm wa" id="mapp-link">Send app link</button><button class="btn btn-ghost sm" id="mapp-send">Send new PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary wa" id="mapp-send">Send login on WhatsApp</button>'
-        : on ? `<button class="btn btn-ghost sm" id="mapp-pin">New PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary sm" id="mapp-on">Give login</button>'}</span>`;
+        : on ? `<button class="btn btn-primary" id="mapp-pin">New PIN</button>${isBossRole(ME.role) ? '<button class="btn btn-ghost sm danger" id="mapp-off">Turn off</button>' : ''}` : '<button class="btn btn-primary" id="mapp-on">Give login</button>'}</span>`;
   }
-  const facts = body.querySelector('dl.facts');
-  facts ? facts.before(box) : body.append(box);
+  const acts = body.querySelector('#m-renew')?.closest('.btn-row'), facts = body.querySelector('dl.facts');   // right under the main buttons, so the PIN is seen first
+  acts ? acts.after(box) : facts ? facts.before(box) : body.append(box);
   const back = () => openOnline(mem.id);
   box.querySelector('#mapp-link')?.addEventListener('click', () => { closeModal(); loginReady(mem, null, back); });
   box.querySelector('#mapp-send')?.addEventListener('click', e => { if (st?.on && !confirmInline(e.currentTarget, 'Old PIN stops working. Send?')) return; sendLogin(mem, !!st?.on, e.currentTarget, back); });

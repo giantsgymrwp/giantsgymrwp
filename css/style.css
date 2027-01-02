@@ -2828,3 +2828,9 @@ button.mw-tile { font: inherit; color: inherit; text-align: left; cursor: pointe
 .sp-bar { height: 14px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; } .sp-bar i { display: block; height: 100%; border-radius: 99px; background: #2fbf71; } .sp-bar.warn i { background: #f5a524; } .sp-bar.bad i { background: #e5484d; }
 .sp details { margin-top: .4rem; } .sp summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; } .sp summary::after { content: '⌄'; margin-left: .5rem; } .sp details[open] summary::after { transform: rotate(180deg); }
 .sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; } .sp-list li { display: grid; grid-template-columns: 1fr auto; gap: .2rem .8rem; font-size: .92rem; } .sp-list li i { grid-column: 1 / -1; height: 5px; border-radius: 99px; background: var(--brand); } .sp-plan { max-width: 260px; margin-bottom: .6rem; }
+
+/* member card: the app login and PIN, easy to find */
+.mapp-box.mapp-pinbox { border: 2px solid var(--brand-text); padding: .85rem .9rem; }
+.mapp-pinbox .mapp-t { flex: 1 1 190px; min-width: 0; } .mapp-pinbox .mapp-t strong { font-size: 1.08rem; margin-right: .3rem; }
+.mapp-key { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--brand); color: var(--brand-ink, #111); } .mapp-key svg { width: 24px; height: 24px; }
+@media (max-width: 560px) { .mapp-pinbox > .btn-row { flex: 1 1 100%; } .mapp-pinbox > .btn-row .btn-primary { flex: 1; } }
