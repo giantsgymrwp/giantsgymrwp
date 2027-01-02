@@ -139,3 +139,7 @@ html.lady:not([data-theme="light"]) .ll-quick i { background: #fff6e2; color: #2
 html.lady .mb-top:has(+ .mb-page .ll-look) { box-shadow: 1rem 0 0 var(--mb-bg), -1rem 0 0 var(--mb-bg); }
 
 html.lady .lf-thumb.ex-pic, html.lady .ex-big { background: var(--ll-gold); } html.lady .ex-play { background: #2b2228; } html.lady .ex-play::after { border-left-color: var(--ll-gold); } html.lady .lf-thumb:not(.ex-pic) { width: 64px; height: 64px; border-radius: 14px; }
+/* Giants Plus page: the whole picture shows, both ropes and the shoes; the words sit under it, not on it */
+html.lady .ll-shot { --tall: min(98cqw, 470px); height: auto; padding-top: calc(var(--tall) - 18.4cqw - 2cqw); }
+html.lady .ll-shot > span { top: -18.4cqw; bottom: auto; border-radius: 0; } html.lady .ll-shot img { left: 0; width: auto; height: var(--tall); }
+html.lady .ll-shot p { position: relative; margin: 0; }
