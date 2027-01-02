@@ -42,22 +42,25 @@ const TW = { on: null };
 const twPref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`gg-m-tw-${k}`); localStorage.setItem(`gg-m-tw-${k}`, v); } catch (_) { return null; } };
 function twBeep(f, g = .16, l = .13) { const a = TW.ac; if (!a || TW.mute) return; try { const o = a.createOscillator(), v = a.createGain(), t = a.currentTime; o.frequency.value = f; o.connect(v); v.connect(a.destination); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.001, t + l); o.start(t); o.stop(t + l); } catch (_) {} }
 const twVoice = () => { const L = window.speechSynthesis?.getVoices?.() || []; return twLang() === 'ur' ? L.find(v => /^ur/i.test(v.lang)) || null : L.find(v => /^en[-_](GB|IN|US)/i.test(v.lang) && v.localService) || L.find(v => /^en/i.test(v.lang)) || null; };
-// The trainer's recorded voice: one file per language (assets/voice), and where each word starts and how long it is, in seconds.
+// The trainer's recorded voice: one file per language, a man's for gents and a woman's (f-) for ladies (assets/voice), and where each word starts and how long it is, in seconds.
 const TW_CLIPS = {
   en: { 'get ready': [0.2, 0.94], go: [1.39, 1.1], up: [2.74, 1.09], down: [4.08, 1.41], push: [5.74, 1.14], pull: [7.13, 1.14], lift: [8.52, 0.71], squeeze: [9.48, 0.99], open: [10.72, 0.78], hold: [11.75, 0.77], 'slowly down': [12.77, 1.84], 'slowly back': [14.86, 1.66], one: [16.77, 0.79], two: [17.81, 0.73], three: [18.79, 0.69], four: [19.73, 0.85], five: [20.83, 0.74], six: [21.82, 0.49], seven: [22.56, 0.8], eight: [23.61, 0.64], nine: [24.5, 0.8], ten: [25.55, 0.68], eleven: [26.48, 0.79], twelve: [27.52, 0.7], thirteen: [28.47, 0.75], fourteen: [29.47, 0.8], fifteen: [30.52, 0.77], sixteen: [31.54, 0.81], seventeen: [32.6, 0.87], eighteen: [33.72, 0.79], nineteen: [34.76, 1.09], twenty: [36.1, 0.74], halfway: [37.09, 0.75], 'last one': [38.09, 0.78], 'ten seconds left': [39.12, 1.18], 'keep breathing': [40.55, 1.0], 'stay slow': [41.8, 1.64], 'well done': [43.69, 0.92], 'now the other side': [44.86, 1.0], 'rest now': [46.11, 0.83] },
   ur: { 'get ready': [0.2, 1.26], go: [1.71, 1.23], up: [3.19, 1.24], down: [4.68, 1.25], push: [6.18, 1.24], pull: [7.67, 1.06], lift: [8.98, 0.94], squeeze: [10.17, 1.06], open: [11.48, 0.81], hold: [12.54, 0.91], 'slowly down': [13.7, 1.62], 'slowly back': [15.57, 1.81], one: [17.63, 0.67], two: [18.55, 0.73], three: [19.53, 0.69], four: [20.47, 0.72], five: [21.44, 0.61], six: [22.3, 0.87], seven: [23.42, 0.69], eight: [24.36, 0.7], nine: [25.31, 0.75], ten: [26.31, 0.84], eleven: [27.4, 0.93], twelve: [28.58, 0.89], thirteen: [29.72, 0.65], fourteen: [30.62, 0.8], fifteen: [31.67, 0.74], sixteen: [32.66, 0.88], seventeen: [33.79, 0.83], eighteen: [34.87, 0.8], nineteen: [35.92, 1.27], twenty: [37.44, 1.2], halfway: [38.89, 1.87], 'last one': [41.01, 1.95], 'ten seconds left': [43.21, 1.78], 'keep breathing': [45.24, 1.81], 'stay slow': [47.3, 1.83], 'well done': [49.38, 1.25], 'now the other side': [50.88, 1.75], 'rest now': [52.88, 1.88] },
+  'f-en': { 'get ready': [0.2, 1.71], go: [2.16, 1.18], up: [3.59, 1.06], down: [4.9, 1.13], push: [6.28, 1.12], pull: [7.65, 1.08], lift: [8.98, 1.25], squeeze: [10.48, 1.57], open: [12.3, 1.15], hold: [13.7, 1.21], 'slowly down': [15.16, 2.0], 'slowly back': [17.41, 1.93], one: [19.59, 0.96], two: [20.8, 0.93], three: [21.98, 0.92], four: [23.15, 0.89], five: [24.29, 1.01], six: [25.55, 1.18], seven: [26.98, 0.97], eight: [28.2, 0.81], nine: [29.26, 0.91], ten: [30.42, 0.81], eleven: [31.48, 0.91], twelve: [32.64, 0.85], thirteen: [33.74, 1.06], fourteen: [35.05, 1.18], fifteen: [36.48, 1.11], sixteen: [37.84, 1.2], seventeen: [39.29, 1.19], eighteen: [40.73, 1.03], nineteen: [42.01, 1.29], twenty: [43.55, 0.96], halfway: [44.76, 0.99], 'last one': [46.0, 1.86], 'ten seconds left': [48.11, 1.84], 'keep breathing': [50.2, 1.84], 'stay slow': [52.29, 1.88], 'well done': [54.42, 1.9], 'now the other side': [56.57, 1.73], 'rest now': [58.55, 1.84] },
+  'f-ur': { 'get ready': [0.2, 1.87], go: [2.32, 1.47], up: [4.04, 1.14], down: [5.43, 1.35], push: [7.03, 1.1], pull: [8.38, 1.26], lift: [9.89, 1.23], squeeze: [11.37, 1.39], open: [13.01, 1.18], hold: [14.44, 1.22], 'slowly down': [15.91, 1.89], 'slowly back': [18.05, 1.88], one: [20.18, 1.21], two: [21.64, 1.03], three: [22.92, 1.19], four: [24.36, 1.21], five: [25.82, 1.29], six: [27.36, 1.11], seven: [28.72, 1.22], eight: [30.19, 0.98], nine: [31.42, 1.14], ten: [32.81, 1.0], eleven: [34.06, 1.23], twelve: [35.54, 1.11], thirteen: [36.9, 1.06], fourteen: [38.21, 1.27], fifteen: [39.73, 1.11], sixteen: [41.09, 1.36], seventeen: [42.7, 1.22], eighteen: [44.17, 1.17], nineteen: [45.59, 1.24], twenty: [47.08, 1.31], halfway: [48.64, 1.89], 'last one': [50.78, 1.83], 'ten seconds left': [52.86, 1.84], 'keep breathing': [54.95, 2.03], 'stay slow': [57.23, 1.84], 'well done': [59.32, 1.38], 'now the other side': [60.95, 1.69], 'rest now': [62.89, 1.93] },
 };
 const TW_NUM = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' '), TW_RAW = {}, TW_BUF = {};
 const twLang = () => { const v = twPref('voice'); return v === 'en' || v === 'ur' ? v : UR_ON ? 'ur' : 'en'; };      // the member's own choice, or the app's language
+const twClip = () => (isLady(MB.data) ? 'f-' : '') + twLang();
 const twFetch = l => TW_RAW[l] ||= fetch(`assets/voice/${l}.mp3?v=2`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => { delete TW_RAW[l]; return null; });
-async function twLoad(ac) { const l = twLang(); if (TW_BUF[l] || !ac) return; const raw = await twFetch(l); if (raw) try { TW_BUF[l] = await new Promise((ok, no) => ac.decodeAudioData(raw.slice(0), ok, no)); } catch (_) {} }
+async function twLoad(ac) { const l = twClip(); if (TW_BUF[l] || !ac) return; const raw = await twFetch(l); if (raw) try { TW_BUF[l] = await new Promise((ok, no) => ac.decodeAudioData(raw.slice(0), ok, no)); } catch (_) {} }
 function twHush() { try { TW.src?.stop(); } catch (_) {} TW.src = null; window.speechSynthesis?.cancel(); }
 // says a word from the recording; the phone's own voice only when the recording could not be loaded
 function twSay(t) {
-  if (TW.mute || !t) return; const l = twLang(), c = TW_CLIPS[l][TW_NUM[Number(t) - 1] || t.toLowerCase()], ac = TW.ac;
+  if (TW.mute || !t) return; const l = twClip(), c = TW_CLIPS[l][TW_NUM[Number(t) - 1] || t.toLowerCase()], ac = TW.ac;
   if (ac && c && TW_BUF[l]) { twHush(); try { const s = ac.createBufferSource(); s.buffer = TW_BUF[l]; s.connect(ac.destination); s.start(0, Math.max(0, c[0] - .03), c[1] + .1); TW.src = s; } catch (_) {} return; }
   if (!window.speechSynthesis) return; const v = twVoice(); if (!v) return;
-  try { const s = l === 'ur' ? TW_UR[t] || urText(t) || t : t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {}
+  try { const s = twLang() === 'ur' ? TW_UR[t] || urText(t) || t : t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {}
 }
 
 /* ---------- the player ---------- */
@@ -75,7 +78,7 @@ function twOpen(name, reps, onDone) {
   const setMute = () => { mb.innerHTML = ic(TW.mute ? TW_IC.mute : TW_IC.vol); mb.setAttribute('aria-label', TW.mute ? 'Turn the sound on' : 'Turn the sound off'); }; setMute();
   mb.addEventListener('click', () => { TW.mute = !TW.mute; twPref('mute', TW.mute ? '1' : '0'); if (TW.mute) twHush(); setMute(); });
   const vb = el.querySelector('.tw-vo'), setVo = () => { const u = twLang() === 'ur'; vb.innerHTML = `<i class="${u ? '' : 'on'}" lang="en">EN</i><i class="ur ${u ? 'on' : ''}" lang="ur">اردو</i>`; vb.setAttribute('aria-label', UR_ON ? (u ? 'آواز: اردو۔ انگریزی کریں' : 'آواز: انگریزی۔ اردو کریں') : u ? 'Voice: Urdu. Change to English' : 'Voice: English. Change to Urdu'); }; setVo();
-  vb.addEventListener('click', async () => { twPref('voice', twLang() === 'ur' ? 'en' : 'ur'); twHush(); setVo(); twFetch(twLang());
+  vb.addEventListener('click', async () => { twPref('voice', twLang() === 'ur' ? 'en' : 'ur'); twHush(); setVo(); twFetch(twClip());
     try { TW.ac ||= new (window.AudioContext || window.webkitAudioContext)(); TW.ac.resume?.(); } catch (_) {}
     await twLoad(TW.ac); if (TW.on === el && B.dataset.st !== 'run') twSay('Get ready'); });      // between sets: lets them hear the voice they picked
   let raf = 0, wake = null, t0 = 0, held = 0, stopAt = 0, last = {}, over = false;
@@ -135,7 +138,7 @@ function twOpen(name, reps, onDone) {
   }
   el.querySelector('.tw-x').addEventListener('click', () => close());
   TW.on = el; history.pushState({ ...history.state, tw: 1 }, ''); addEventListener('popstate', gone, true); document.addEventListener('keydown', key, true); document.addEventListener('visibilitychange', vis);
-  document.body.append(el); document.body.classList.add('tw-open'); window.speechSynthesis?.getVoices?.(); twFetch(twLang()); ready(); el.querySelector('.tw-start').focus({ preventScroll: true });
+  document.body.append(el); document.body.classList.add('tw-open'); window.speechSynthesis?.getVoices?.(); twFetch(twClip()); ready(); el.querySelector('.tw-start').focus({ preventScroll: true });
 }
 
 /* ---------- after the first set: how was it, where did you feel it ---------- */
