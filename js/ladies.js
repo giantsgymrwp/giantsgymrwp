@@ -21,8 +21,9 @@ function ladyHomeHTML(D, x) {
   const W = !D.workout_locked && (D.workout || [])[0], promo = !isOnl(D) && ladyPromo(D);
   return `<div data-install-slot="banner"></div>
     ${isOnl(D) ? '' : openNow(D).replace('Open now, until', 'Ladies’ timing now, until')}
-    ${W ? todayHTML(D) : `<div class="ll-first">${hwTeaserHTML(D)}</div>`}
+    ${W ? todayHTML(D) : ''}
     ${passHTML(D)}
+    ${W ? '' : `<div class="ll-first">${hwTeaserHTML(D)}</div>`}
     ${x.notes}
     ${isOnl(D) ? '' : brandsHTML(D)}
     ${noteAskHTML()}
