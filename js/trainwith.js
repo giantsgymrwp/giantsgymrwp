@@ -42,7 +42,23 @@ const TW = { on: null };
 const twPref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`gg-m-tw-${k}`); localStorage.setItem(`gg-m-tw-${k}`, v); } catch (_) { return null; } };
 function twBeep(f, g = .16, l = .13) { const a = TW.ac; if (!a || TW.mute) return; try { const o = a.createOscillator(), v = a.createGain(), t = a.currentTime; o.frequency.value = f; o.connect(v); v.connect(a.destination); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.001, t + l); o.start(t); o.stop(t + l); } catch (_) {} }
 const twVoice = () => { const L = window.speechSynthesis?.getVoices?.() || []; return UR_ON ? L.find(v => /^ur/i.test(v.lang)) || null : L.find(v => /^en[-_](GB|IN|US)/i.test(v.lang) && v.localService) || L.find(v => /^en/i.test(v.lang)) || null; };
-function twSay(t) { if (TW.mute || !window.speechSynthesis) return; const v = twVoice(); if (!v) return; try { const s = UR_ON ? urText(t) || t : t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {} }
+// The trainer's recorded voice: one file per language (assets/voice), and where each word starts and how long it is, in seconds.
+const TW_CLIPS = {
+  en: { 'get ready': [0.2, 1.81], go: [2.26, 1.1], up: [3.61, 1.09], down: [4.95, 1.41], push: [6.61, 1.14], pull: [8.0, 1.14], lift: [9.39, 0.71], squeeze: [10.35, 0.99], open: [11.59, 0.78], hold: [12.62, 0.77], 'slowly down': [13.64, 1.84], 'slowly back': [15.73, 1.66], one: [17.64, 0.79], two: [18.68, 0.73], three: [19.66, 0.69], four: [20.6, 0.85], five: [21.7, 0.74], six: [22.69, 0.49], seven: [23.43, 0.8], eight: [24.48, 0.64], nine: [25.37, 0.8], ten: [26.42, 0.68], eleven: [27.35, 0.79], twelve: [28.39, 0.7], thirteen: [29.34, 0.75], fourteen: [30.34, 0.8], fifteen: [31.39, 0.77], sixteen: [32.41, 0.81], seventeen: [33.47, 0.87], eighteen: [34.59, 0.79], nineteen: [35.63, 1.09], twenty: [36.97, 0.74], halfway: [37.96, 0.75], 'last one': [38.96, 0.78], 'ten seconds left': [39.99, 1.18], 'keep breathing': [41.42, 1.0], 'stay slow': [42.67, 1.64], 'well done': [44.56, 0.92], 'now the other side': [45.73, 1.0], 'rest now': [46.98, 0.83] },
+  ur: { 'get ready': [0.2, 1.26], go: [1.71, 1.23], up: [3.19, 1.24], down: [4.68, 1.25], push: [6.18, 1.24], pull: [7.67, 1.06], lift: [8.98, 0.94], squeeze: [10.17, 1.06], open: [11.48, 0.81], hold: [12.54, 0.91], 'slowly down': [13.7, 1.62], 'slowly back': [15.57, 1.81], one: [17.63, 0.67], two: [18.55, 0.73], three: [19.53, 0.69], four: [20.47, 0.72], five: [21.44, 0.61], six: [22.3, 0.87], seven: [23.42, 0.69], eight: [24.36, 0.7], nine: [25.31, 0.75], ten: [26.31, 0.84], eleven: [27.4, 0.93], twelve: [28.58, 0.89], thirteen: [29.72, 0.65], fourteen: [30.62, 0.8], fifteen: [31.67, 0.74], sixteen: [32.66, 0.88], seventeen: [33.79, 0.83], eighteen: [34.87, 0.8], nineteen: [35.92, 1.27], twenty: [37.44, 1.2], halfway: [38.89, 1.87], 'last one': [41.01, 1.95], 'ten seconds left': [43.21, 1.78], 'keep breathing': [45.24, 1.81], 'stay slow': [47.3, 1.83], 'well done': [49.38, 1.25], 'now the other side': [50.88, 1.75], 'rest now': [52.88, 1.88] },
+};
+const TW_NUM = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' '), TW_RAW = {}, TW_BUF = {};
+const twLang = () => UR_ON ? 'ur' : 'en';
+const twFetch = l => TW_RAW[l] ||= fetch(`assets/voice/${l}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => { delete TW_RAW[l]; return null; });
+async function twLoad(ac) { const l = twLang(); if (TW_BUF[l] || !ac) return; const raw = await twFetch(l); if (raw) try { TW_BUF[l] = await new Promise((ok, no) => ac.decodeAudioData(raw.slice(0), ok, no)); } catch (_) {} }
+function twHush() { try { TW.src?.stop(); } catch (_) {} TW.src = null; window.speechSynthesis?.cancel(); }
+// says a word from the recording; the phone's own voice only when the recording could not be loaded
+function twSay(t) {
+  if (TW.mute || !t) return; const l = twLang(), c = TW_CLIPS[l][TW_NUM[Number(t) - 1] || t.toLowerCase()], ac = TW.ac;
+  if (ac && c && TW_BUF[l]) { twHush(); try { const s = ac.createBufferSource(); s.buffer = TW_BUF[l]; s.connect(ac.destination); s.start(0, Math.max(0, c[0] - .03), c[1] + .1); TW.src = s; } catch (_) {} return; }
+  if (!window.speechSynthesis) return; const v = twVoice(); if (!v) return;
+  try { const s = UR_ON ? TW_UR[t] || urText(t) || t : t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {}
+}
 
 /* ---------- the player ---------- */
 function twOpen(name, reps, onDone) {
@@ -57,13 +73,13 @@ function twOpen(name, reps, onDone) {
     <div class="tw-b" data-st="ready"></div>`;
   const B = el.querySelector('.tw-b'), im2 = el.querySelector('.tw-pic .b'), mb = el.querySelector('.tw-mute'), was = document.activeElement;
   const setMute = () => { mb.innerHTML = ic(TW.mute ? TW_IC.mute : TW_IC.vol); mb.setAttribute('aria-label', TW.mute ? 'Turn the sound on' : 'Turn the sound off'); }; setMute();
-  mb.addEventListener('click', () => { TW.mute = !TW.mute; twPref('mute', TW.mute ? '1' : '0'); if (TW.mute) window.speechSynthesis?.cancel(); setMute(); });
+  mb.addEventListener('click', () => { TW.mute = !TW.mute; twPref('mute', TW.mute ? '1' : '0'); if (TW.mute) twHush(); setMute(); });
   let raf = 0, wake = null, t0 = 0, held = 0, stopAt = 0, last = {}, over = false;
-  const gone = ev => { ev?.stopImmediatePropagation(); over = true; cancelAnimationFrame(raf); removeEventListener('popstate', gone, true); document.removeEventListener('keydown', key, true); document.removeEventListener('visibilitychange', vis); window.speechSynthesis?.cancel(); wake?.release?.().catch(() => {}); TW.ac?.close?.().catch(() => {}); TW.ac = TW.on = null; el.remove(); document.body.classList.remove('tw-open'); was?.focus?.({ preventScroll: true }); const f = after; after = null; f?.(); };
+  const gone = ev => { ev?.stopImmediatePropagation(); over = true; cancelAnimationFrame(raf); removeEventListener('popstate', gone, true); document.removeEventListener('keydown', key, true); document.removeEventListener('visibilitychange', vis); clearTimeout(TW.next); twHush(); wake?.release?.().catch(() => {}); TW.ac?.close?.().catch(() => {}); TW.ac = TW.on = null; el.remove(); document.body.classList.remove('tw-open'); was?.focus?.({ preventScroll: true }); const f = after; after = null; f?.(); };
   let after = null; const close = f => { after = f || null; history.back(); }, key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); } else if (ev.key === 'Tab') { const L = [...el.querySelectorAll('button')].filter(b => b.offsetParent), i = L.indexOf(document.activeElement); ev.preventDefault(); L[(i + (ev.shiftKey ? L.length - 1 : 1)) % L.length]?.focus(); } };
   const vis = () => { if (document.hidden && t0 && !stopAt) pause(); };
   const shift = p => { if (im2) im2.style.opacity = Math.max(0, Math.min(1, (p - .3) / .4)).toFixed(3); };
-  const pause = () => { if (!t0) return; if (stopAt) { held += performance.now() - stopAt; stopAt = 0; raf = requestAnimationFrame(loop); } else { stopAt = performance.now(); cancelAnimationFrame(raf); window.speechSynthesis?.cancel(); } const b = B.querySelector('.tw-p'); if (b) { b.innerHTML = `${ic(stopAt ? TW_IC.play : TW_IC.pause)}<span>${stopAt ? 'Go on' : 'Pause'}</span>`; } el.classList.toggle('held', !!stopAt); };
+  const pause = () => { if (!t0) return; if (stopAt) { held += performance.now() - stopAt; stopAt = 0; raf = requestAnimationFrame(loop); } else { stopAt = performance.now(); cancelAnimationFrame(raf); twHush(); } const b = B.querySelector('.tw-p'); if (b) { b.innerHTML = `${ic(stopAt ? TW_IC.play : TW_IC.pause)}<span>${stopAt ? 'Go on' : 'Pause'}</span>`; } el.classList.toggle('held', !!stopAt); };
   function ready() {
     B.dataset.st = 'ready';
     B.innerHTML = `${cues.length ? `<ul class="lf-cues">${cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>` : ''}
@@ -73,8 +89,10 @@ function twOpen(name, reps, onDone) {
     B.querySelector('.tw-start').addEventListener('click', start);
   }
   async function start() {
+    const sb0 = B.querySelector('.tw-start'); if (sb0.disabled) return; sb0.disabled = true;
     try { TW.ac = new (window.AudioContext || window.webkitAudioContext)(); TW.ac.resume?.(); } catch (_) {}
     try { wake = await navigator.wakeLock?.request('screen'); } catch (_) {}
+    await Promise.race([twLoad(TW.ac), new Promise(f => setTimeout(f, 1500))]);      // the voice is usually loaded already
     if (over) return wake?.release?.().catch(() => {});
     B.dataset.st = 'run'; const C = 2 * Math.PI * 44;
     B.innerHTML = `<div class="tw-run"><div class="tw-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="v" cx="50" cy="50" r="44" stroke-dasharray="0 ${C}" transform="rotate(-90 50 50)"/></svg><p><b></b><small></small></p></div>
@@ -82,38 +100,38 @@ function twOpen(name, reps, onDone) {
       <div class="tw-ctl"><button type="button" class="tw-p">${ic(TW_IC.pause)}<span>Pause</span></button><button type="button" class="tw-end">Stop here</button></div>`;
     Object.assign(last, { num: B.querySelector('.tw-ring b'), of: B.querySelector('.tw-ring small'), arc: B.querySelector('.v'), word: B.querySelector('.tw-w strong'), bar: B.querySelector('.tw-w em'), cue: B.querySelector('.tw-cue'), C, at: '' });
     B.querySelector('.tw-p').addEventListener('click', pause); B.querySelector('.tw-end').addEventListener('click', () => done(last.reps || 0)); B.querySelector('.tw-p').focus({ preventScroll: true });
-    t0 = performance.now(); held = 0; stopAt = 0; last.reps = 0; twSay('Get ready'); raf = requestAnimationFrame(loop);
+    t0 = performance.now(); held = 0; stopAt = 0; last.reps = 0; last.did = new Set(); twSay('Get ready'); raf = requestAnimationFrame(loop);
   }
   const put = (num, of, k, word, q, cue) => { if (last.num.textContent !== String(num)) last.num.textContent = num; if (last.of.textContent !== of && last.ofKey !== of) { last.of.textContent = of; last.ofKey = of; } last.arc.setAttribute('stroke-dasharray', `${(last.C * Math.max(0, Math.min(1, k))).toFixed(1)} ${last.C}`); if (last.wKey !== word) { last.word.textContent = word; last.word.classList.toggle('long', word.length > 7); last.wKey = word; } last.bar.style.width = `${(Math.max(0, Math.min(1, q)) * 100).toFixed(1)}%`; if (last.cKey !== cue) { last.cue.textContent = cue; last.cKey = cue; } };
-  const once = (k, f) => { if (last.at !== k) { last.at = k; f(); } };
+  const once = (k, f) => { if (!last.did.has(k)) { last.did.add(k); f(); } };
   function loop(now) {
     if (over || stopAt) return; const t = (now - t0 - held) / 1000;
     if (t < 5) { const c = 5 - Math.floor(t); put(c, '', 1 - t / 5, 'Get ready', t / 5, cues[0] || ''); shift(0); if (c <= 3) once(`c${c}`, () => { twBeep(520); twSay(String(c)); }); }
     else if (timed) {
       const u = t - 5; if (u >= n) return done(n); const left = Math.ceil(n - u); put(left, 'seconds', u / n, P.kind === 'hold' ? 'Hold' : 'Keep going', u / n, cues[Math.floor(u / 8) % (cues.length || 1)] || 'Keep breathing'); last.reps = Math.floor(u);
       if (P.kind === 'timer') { const z = (u % 1.6) / 1.6; shift(z < .5 ? z * 2 : 2 - z * 2); }
-      once('go', () => { twBeep(880, .22, .2); twSay('Go'); }); if (left === 10 && n > 20) once('ten', () => twSay('Ten seconds left')); if (left <= 3) once(`e${left}`, () => twBeep(520));
+      once('go', () => { twBeep(880, .22, .2); twSay(P.kind === 'hold' ? 'Hold' : 'Go'); }); if (u >= 5) once('breathe', () => n >= 20 && twSay('Keep breathing')); if (n >= 40 && u >= n / 2) once('half', () => twSay('Halfway')); if (left === 10 && n > 20) once('ten', () => twSay('Ten seconds left')); if (left <= 3) once(`e${left}`, () => twBeep(520));
     } else {
       const u = t - 5, [a, h, b] = P.secs, L = a + h + b, r = Math.floor(u / L); if (r >= n) return done(n);
       const v = u - r * L, j = v < a ? 0 : v < a + h ? 1 : 2, q = (v - [0, a, a + h][j]) / [a, h, b][j], sm = x => x * x * (3 - 2 * x); shift(j === 0 ? sm(q) : j === 1 ? 1 : 1 - sm(q)); last.reps = r;
       const cue = r === n - 1 && j === 0 ? 'Last one' : r && r === Math.floor(n / 2) && j === 0 ? 'Halfway' : j === 2 && P.kind !== 'down' || j === 0 && P.kind === 'down' ? (r % 2 || !cues.length ? 'Slowly' : cues[(r / 2) % cues.length]) : '';
       put(r + 1, `of ${n}`, v / L, twW(P.words[j]), q, cue);
       once(`${r}.${j}`, () => { twBeep([880, 660, 520][j]); if (navigator.vibrate && j === 0) navigator.vibrate(25);
-        twSay(j === 0 ? (r === n - 1 ? 'Last one' : r === 0 ? twW(P.words[0]) : String(r + 1)) : j === 1 ? (r < 2 ? 'Hold' : '') : r === 0 ? (P.kind === 'down' ? 'Up' : `Slowly ${P.words[2].toLowerCase()}`) : r && r === Math.floor(n / 2) - 1 ? 'Halfway' : ''); });
+        twSay(j === 0 ? (r === n - 1 ? 'Last one' : r === 0 ? (P.kind === 'move' ? 'Go' : P.words[0]) : String(r + 1)) : j === 1 ? (r < 2 ? 'Hold' : '') : r === 0 ? (P.kind === 'down' ? 'Up' : P.words[2] === 'Down' ? 'Slowly down' : 'Slowly back') : r === 2 && n > 7 ? 'Stay slow' : r && r === Math.floor(n / 2) - 1 ? 'Halfway' : ''); });
     }
     raf = requestAnimationFrame(loop);
   }
   function done(got) {
-    cancelAnimationFrame(raf); t0 = 0; over = true; shift(0); window.speechSynthesis?.cancel(); if (got) { twBeep(660, .2, .15); setTimeout(() => twBeep(990, .2, .3), 160); buzz([40, 60, 120]); twSay('Well done'); }
+    cancelAnimationFrame(raf); t0 = 0; over = true; shift(0); twHush(); if (got) { twBeep(660, .2, .15); setTimeout(() => twBeep(990, .2, .3), 160); buzz([40, 60, 120]); twSay('Well done'); TW.next = setTimeout(() => TW.on === el && B.dataset.st === 'end' && twSay(P.side ? 'Now the other side' : 'Rest now'), 1700); }
     B.dataset.st = 'end';
     B.innerHTML = `<h3 tabindex="-1">${got ? 'Well done' : 'Stopped'}</h3><p class="tw-got">${got ? timed ? `<b>${got}</b> seconds` : `<b>${got}</b> ${got === 1 ? 'rep' : 'reps'}` : 'No problem. Start again when you are ready.'}</p>${got && P.side ? '<p class="tw-tip">Now do the other side.</p>' : ''}
       ${got && onDone ? `<button type="button" class="tw-start" data-ok>Save this set</button>` : ''}<button type="button" class="tw-again">${got && P.side ? 'Do the other side' : 'Start again'}</button>`;
-    B.querySelector('[data-ok]')?.addEventListener('click', () => close(() => onDone(got))); B.querySelector('.tw-again').addEventListener('click', () => { over = false; last = {}; TW.ac?.close?.().catch(() => {}); ready(); });
+    B.querySelector('[data-ok]')?.addEventListener('click', () => close(() => onDone(got))); B.querySelector('.tw-again').addEventListener('click', () => { over = false; last = {}; clearTimeout(TW.next); twHush(); TW.ac?.close?.().catch(() => {}); ready(); });
     B.querySelector('h3').focus({ preventScroll: true });
   }
   el.querySelector('.tw-x').addEventListener('click', () => close());
   TW.on = el; history.pushState({ ...history.state, tw: 1 }, ''); addEventListener('popstate', gone, true); document.addEventListener('keydown', key, true); document.addEventListener('visibilitychange', vis);
-  document.body.append(el); document.body.classList.add('tw-open'); window.speechSynthesis?.getVoices?.(); ready(); el.querySelector('.tw-start').focus({ preventScroll: true });
+  document.body.append(el); document.body.classList.add('tw-open'); window.speechSynthesis?.getVoices?.(); twFetch(twLang()); ready(); el.querySelector('.tw-start').focus({ preventScroll: true });
 }
 
 /* ---------- after the first set: how was it, where did you feel it ---------- */
