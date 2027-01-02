@@ -874,4 +874,4 @@ body.hw-on { overflow: hidden; } #hw-play { position: fixed; inset: 0; z-index: 
 .ex-move.one .p2, .ex-move.one b, .ex-move.one .ex-pp { display: none; } .ex-move.one .p1 { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ex-pos { animation: none; inset: 0 50% 0 0; } .ex-pos.p2 { inset: 0 0 0 50%; } .ex-pp { display: none; } }
 .ex-k-hip-thrust .ex-pos b { left: auto; right: 48px; } /* the head is in the left corner */
-:is(.ex-k-donkey-kick, .ex-k-single-leg-glute-bridge) .ex-pos img { padding: 42px 0 6px; } /* a foot would be behind the number or the pause sign */
+.ex-move.low .ex-pos img { padding: 42px 0 6px; } /* a head or foot would be behind the number or the pause sign */
