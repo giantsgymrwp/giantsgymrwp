@@ -6,7 +6,7 @@ const EX_PHOTO = new Set(`
   barbell-bench-press barbell-curl barbell-overhead-press barbell-row battle-ropes bird-dog
   bodyweight-calf-raise bodyweight-squat box-squat-to-bench bulgarian-split-squat burpee cable-crunch
   cable-curl cable-fly cable-kickback cable-lateral-raise calf-stretch cat-camel
-  chair-squat chest-supported-dumbbell-row clamshell close-grip-bench-press cross-trainer crunch
+  chair-squat child-s-pose chest-supported-dumbbell-row clamshell close-grip-bench-press cross-trainer crunch
   dead-bug deadlift dips donkey-kick doorway-chest-stretch dumbbell-bench-press
   dumbbell-curl dumbbell-floor-press dumbbell-romanian-deadlift dumbbell-shoulder-press exercise-bike face-down-y-raise
   face-pull farmer-carry fire-hydrant front-squat glute-bridge goblet-squat
@@ -26,7 +26,7 @@ const EX_PHOTO = new Set(`
 // other names for the same exercise
 const EX_ALIAS = { 'seated-row': 'seated-cable-row', 'tricep-pushdown': 'triceps-pushdown', 'barbell-back-squat': 'back-squat', 'barbell-romanian-deadlift': 'romanian-deadlift', 'bench-press': 'barbell-bench-press', 'incline-dumbbell-bench-press': 'incline-dumbbell-press',
   'pec-deck-fly': 'pec-deck', 'single-arm-dumbbell-row': 'one-arm-dumbbell-row', 'dumbbell-lateral-raise': 'lateral-raise', 'dumbbell-hammer-curl': 'hammer-curl', 'barbell-deadlift': 'deadlift', 'barbell-hip-thrust': 'hip-thrust', 'forearm-plank': 'plank',
-  'overhead-press': 'barbell-overhead-press', 'military-press': 'barbell-overhead-press', 'treadmill': 'treadmill-run', 'treadmill-running': 'treadmill-run', 'treadmill-walk': 'treadmill-walk-incline', 'incline-treadmill-walk': 'treadmill-walk-incline',
+  'childs-pose': 'child-s-pose', 'child-pose': 'child-s-pose', 'overhead-press': 'barbell-overhead-press', 'military-press': 'barbell-overhead-press', 'treadmill': 'treadmill-run', 'treadmill-running': 'treadmill-run', 'treadmill-walk': 'treadmill-walk-incline', 'incline-treadmill-walk': 'treadmill-walk-incline',
   'elliptical': 'cross-trainer', 'stationary-bike': 'exercise-bike', 'rowing': 'rowing-machine', 'squat': 'back-squat', 'barbell-squat': 'back-squat', 'leg-curl': 'lying-leg-curl', 'shoulder-press': 'dumbbell-shoulder-press', 'bicep-curl': 'dumbbell-curl', 'biceps-curl': 'dumbbell-curl', 'incline-bench-press': 'incline-barbell-press' };
 // gents see the man, ladies the woman. An exercise with only one of the two keeps the plain look in the other section: name it here.
 const EX_ONLY = { man: [], woman: [] };
