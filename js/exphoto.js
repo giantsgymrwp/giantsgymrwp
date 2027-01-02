@@ -30,3 +30,12 @@ const EX_ALIAS = { 'seated-row': 'seated-cable-row', 'tricep-pushdown': 'triceps
 const EX_ONLY = { man: [], woman: [] };
 const exPhoto = (name, big) => { const s = String(name || '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), k = EX_ALIAS[s] || s, l = isLady(MB.data); return EX_PHOTO.has(k) && !EX_ONLY[l ? 'man' : 'woman'].includes(k) ? `assets/ex/${l ? 'l-' : ''}${k}${big ? '' : '-s'}.webp` : ''; };
 const exPic = (name, video) => { const u = exPhoto(name); return u ? `<span class="lf-thumb ex-pic"><img src="${u}" alt="" width="64" height="64" loading="lazy">${video ? '<i class="ex-play" aria-hidden="true"></i>' : ''}</span>` : ''; };
+// Exercises with two positions (<key>-1.webp start, <key>-2.webp finish, same frame): the exercise page switches between them. Tap to stop or start.
+const EX_MOVE = { man: 'barbell-bench-press incline-dumbbell-press dumbbell-shoulder-press lateral-raise cable-fly lat-pulldown seated-cable-row one-arm-dumbbell-row dumbbell-curl hammer-curl'.split(' '), woman: [] };
+const exBig = name => { const u = exPhoto(name, 1); if(!u) return ''; const l = isLady(MB.data), k = u.replace(/^.*\/(l-)?|\.webp$/g, '');
+  if(!EX_MOVE[l ? 'woman' : 'man'].includes(k)) return `<div class="ex-big"><img src="${u}" alt=""></div>`;
+  const f = n => `<span class="ex-pos p${n}"><img src="${u.replace('.webp', `-${n}.webp`)}" alt="" onerror="this.closest('.ex-big').classList.add('one')"><b>${n}</b></span>`;
+  return `<button type="button" class="ex-big ex-move" aria-label="Start and finish position. Tap to stop or start." onclick="exStop(this)"><span class="ex-two">${f(1)}${f(2)}</span><i class="ex-pp" aria-hidden="true"></i></button>`; };
+// stopping always lands on a clear picture, never half way through the change
+const exStop = el => { const on = el.classList.toggle('stop'), a = [...el.querySelectorAll('.ex-pos')].map(x => x.getAnimations?.()[0]).filter(Boolean);
+  if(on && a.length === 2){ const t = (Number(a[0].currentTime) || 0) % 3000, two = t > 1390 && t < 2890; a.forEach(x => { x.currentTime = two ? 2100 : 600; }); } };

@@ -119,7 +119,7 @@ function lfExerciseSheet(id) {
   const vids = !vlocked && vidFor(e.name).length ? howtoHTML(e.name) : e.video && vlocked ? '<p class="muted small">The video is part of Giants Plus.</p>' : '';
   const body = openModal({ title: esc(e.name), body: `
     <div class="lf-sheet">
-      ${exPhoto(e.name, 1) ? `<div class="ex-big"><img src="${exPhoto(e.name, 1)}" alt=""></div>` : ''}
+      ${exBig(e.name)}
       <p class="muted small">${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${e.load ? ` · ${lfHelp(e)}` : ''}</p>
       ${vids ? `<div class="lf-vids">${vids}</div>` : ''}
       ${(e.cues || []).length ? `<h3 class="lf-h3">Key points</h3><ul class="lf-cues">${e.cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>`

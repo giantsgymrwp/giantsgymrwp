@@ -862,3 +862,14 @@ body.hw-on { overflow: hidden; } #hw-play { position: fixed; inset: 0; z-index: 
 .lf-thumb.ex-pic { width: 64px; height: 64px; border-radius: 14px; background: #ffe600; overflow: visible; } .ex-pic img { width: 64px; height: 64px; border-radius: 14px; display: block; }
 .ex-play { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; background: #0b0b0c; box-shadow: 0 0 0 2px var(--mb-plate); } .ex-play::after { content: ""; position: absolute; left: 8px; top: 6px; border: 5px solid transparent; border-left: 8px solid #ffe600; border-right: 0; }
 .ex-big { margin: 0 0 .9rem; border-radius: 20px; background: #ffe600; overflow: hidden; } .ex-big img { display: block; width: 100%; height: 250px; object-fit: contain; padding: 12px 0; box-sizing: border-box; }
+
+/* start and finish position of an exercise, switching by itself */
+.ex-big.ex-move { position: relative; display: block; width: 100%; height: 250px; padding: 0; border: 0; cursor: pointer; font: inherit; } .ex-two { position: absolute; inset: 0; isolation: isolate; }
+.ex-pos { position: absolute; inset: 0; animation: exMove 3s linear infinite; mix-blend-mode: plus-lighter; } .ex-pos.p2 { animation-delay: -1.5s; }
+.ex-pos b { position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: #0b0b0b; color: #fff; font-size: .85rem; line-height: 28px; text-align: center; }
+@keyframes exMove { 0%, 43% { opacity: 1; } 50%, 93% { opacity: 0; } 100% { opacity: 1; } }
+.ex-move.stop .ex-pos { animation-play-state: paused; }
+.ex-pp { position: absolute; right: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: #0b0b0b; } .ex-pp::after { content: ''; position: absolute; left: 10px; top: 9px; width: 2px; height: 10px; border: solid #fff; border-width: 0 3px; }
+.ex-move.stop .ex-pp::after { left: 11px; width: 0; height: 0; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent #fff; }
+.ex-move.one .p2, .ex-move.one b, .ex-move.one .ex-pp { display: none; } .ex-move.one .p1 { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ex-pos { animation: none; inset: 0 50% 0 0; } .ex-pos.p2 { inset: 0 0 0 50%; } .ex-pp { display: none; } }
