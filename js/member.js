@@ -874,6 +874,7 @@ async function fillChat(quiet) {
   if (k === 'chat' && !c.can) { box.innerHTML = '<section class="mb-card"><p style="margin:0">You can message a trainer once you have personal training or a plan from the gym.</p></section>'; return; }
   const lastIn = c.items.filter(x => !x.me).at(-1);
   if (lastIn && new Date(lastIn.at) > chatSeen(k)) { const t = +new Date(lastIn.at) + 5000; (MB.chatSeen ||= {})[k] = t; try { localStorage.setItem(SEEN_KEY[k], t); } catch (_) {} noteBadge(); }
+  if (k === 'chat' && !quiet) fcTidy(c.items).then(ok => { if (ok) fillChat(true); });
   if (CHAT) return CHAT.set(c.items);
   const common = { full: true, onBack: () => $('mb-back')?.click(), folder: c.folder, del: K.del, reload: () => fillChat(true), canDel: x => x.me,
     ...(c.tools && { tools: true, react: (id, e) => chReact(k === 'desk' ? 'm_desk' : 'm_chat', null, id, e) }),
@@ -1046,7 +1047,9 @@ function workoutHTML(D, W) {
       ${i.notes ? `<p class="ex-note">${esc(i.notes)}</p>` : ''}
       ${woInHTML(D, items, cur, sets[cur])}<div class="ex-sets big" role="group" aria-label="Sets of ${esc(i.exercise)}">${sets[cur].map((on, k) => `<button class="set ${on ? 'on' : ''}" data-set="${cur}-${k}" data-rest="${Number(i.rest) || 0}" data-ex="${esc(i.exercise)}" aria-pressed="${on}" aria-label="Set ${k + 1} of ${n}${on ? ', done' : ''}">${on ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : k + 1}</button>`).join('')}</div>
       ${got ? '' : '<p class="muted small mb-wo-tip">Tap a set when you finish it. The rest timer starts by itself.</p>'}
-      ${vidFor(i.exercise).length ? howtoHTML(i.exercise) : i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
+      ${feelHTML(woEx(D, i), sets[cur].filter(Boolean).length)}
+      ${trainBtnsHTML(i.exercise, i.reps) || ''}${fcBtnHTML(i.exercise)}
+      ${!vidFor(i.exercise).length && i.video ? `<a class="small" href="${esc(i.video)}" target="_blank" rel="noopener">▶ How to do it</a>` : ''}
     </section>` : ''}
     ${items.length > (i ? 1 : 0) ? `<ol class="mb-rest-list">${items.map((e, x) => x === cur ? '' : `<li><button type="button" data-ex-go="${x}" class="${fin(x) ? 'fin' : ''}">
         <i aria-hidden="true">${fin(x) ? ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>') : x + 1}</i><b>${esc(e.exercise)}</b><span>${fin(x) ? 'Done' : sets[x].some(Boolean) ? `${sets[x].filter(Boolean).length} of ${sets[x].length}` : `${sets[x].length} × ${esc(e.reps || '–')}`}</span></button></li>`).join('')}</ol>` : ''}`;
@@ -1113,6 +1116,11 @@ function wirePlan() {
       const x = Number(root().querySelector('[data-set]')?.dataset.set.split('-')[0]), items = W.items.filter(i => i.day === MB.planDay);
       (MB.woIn ||= {})[`${MB.planDay}:${x}`] = { ...woVals(D, items, x), [inp.dataset.woin]: inp.value.replace(',', '.').trim() };
     }));
+    trainWire(root(), (b, got) => {      // the set done with the player: write the reps and tick the next set
+      const nb = [...root().querySelectorAll('[data-set]')].find(x => !x.classList.contains('on')), r = root().querySelector('[data-woin="r"]'); if (!nb) return toast('All sets of this exercise are done', 'good');
+      if (r) { r.value = got; r.dispatchEvent(new Event('input', { bubbles: true })); } nb.click();
+    });
+    if (!plusLocked(D, 'lifts')) feelLoad(); if (!plusLocked(D, 'coach')) fcAsk();
     if (!LF.data && !LF.err && !plusLocked(D, 'lifts')) lfLoad();
     woFlush();
     $('mb-wo-reset')?.addEventListener('click', () => { woSave(key, new Set()); MB.exCur = null; restStop(); draw(); });
@@ -1132,8 +1140,8 @@ const langOk = v => MB.vlang === 'all' || vLang(v) === MB.vlang || vLang(v) === 
 // All live videos for an exercise in the plan
 const vidFor = name => !name ? [] : (MB.videos || []).filter(v => v.exercise && v.exercise.toLowerCase() === String(name).toLowerCase());
 // One button in the member's language; if they haven't picked one (or it's missing), one button per language
-function howtoHTML(name) {
-  const vs = vidFor(name), mine = vs.find(v => MB.vlang !== 'all' && (vLang(v) === MB.vlang || vLang(v) === 'both'));
+function howtoHTML(name, kind) {
+  const vs = vidFor(name).filter(v => !kind || (v.kind || 'lesson') === kind), mine = vs.find(v => MB.vlang !== 'all' && (vLang(v) === MB.vlang || vLang(v) === 'both'));
   if (mine) return `<button class="btn btn-ghost sm mb-howto" data-vplay="${mine.id}">▶ ${MB.vlang === 'ur' ? 'دیکھیں کیسے کرنا ہے' : 'Watch how to do it'}</button>`;
   const by = {}; vs.forEach(v => { by[vLang(v)] = by[vLang(v)] || v; });
   const keys = Object.keys(by);

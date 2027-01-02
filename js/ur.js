@@ -198,6 +198,139 @@ Clinic consultation || کلینک سے مشورہ
 Nutrition & training advice || غذا اور ٹریننگ کا مشورہ
 Active · until {} || فعال · {} تک
 Message trainer {} || ٹرینر {} کو پیغام بھیجیں
+Train with me || میرے ساتھ ورزش کریں
+Learn it first || پہلے سیکھیں
+Follow the timer || ٹائمر کے ساتھ کریں
+{} reps together || ساتھ مل کر {} ریپ
+The full video || مکمل ویڈیو
+The full video, {} min || مکمل ویڈیو، {} منٹ
+The full video, {} min {} s || مکمل ویڈیو، {} منٹ {} سیکنڈ
+The full video, {} s || مکمل ویڈیو، {} سیکنڈ
+Video, {} min || ویڈیو، {} منٹ
+Video, {} min {} s || ویڈیو، {} منٹ {} سیکنڈ
+Video, {} s || ویڈیو، {} سیکنڈ
+Form check || انداز کی جانچ
+Send one set to your trainer || ایک سیٹ اپنے ٹرینر کو بھیجیں
+Pick up your weight. It starts after 5 seconds. || وزن اٹھا لیں۔ 5 سیکنڈ بعد شروع ہوگا۔
+Get into position. It starts after 5 seconds. || پوزیشن میں آ جائیں۔ 5 سیکنڈ بعد شروع ہوگا۔
+Up || اوپر
+Down || نیچے
+Squeeze || سکیڑیں
+Move || حرکت
+Hold || روکیں
+Slowly || آہستہ
+Slowly down || آہستہ نیچے
+Slowly back || آہستہ واپس
+Slowly open || آہستہ کھولیں
+Slowly close || آہستہ بند کریں
+Halfway || آدھا ہو گیا
+Last one || آخری بار
+Ten seconds left || دس سیکنڈ باقی
+of {} || {} میں سے
+Stop here || یہیں روکیں
+Go on || جاری کریں
+Well done || شاباش
+Stopped || رک گیا
+No problem. Start again when you are ready. || کوئی بات نہیں۔ جب تیار ہوں، دوبارہ شروع کریں۔
+Now do the other side. || اب دوسری طرف کریں۔
+Do the other side || دوسری طرف کریں
+Save this set || یہ سیٹ محفوظ کریں
+All sets of this exercise are done || اس ورزش کے تمام سیٹ مکمل ہیں
+How was that set? || یہ سیٹ کیسا رہا؟
+Where did you feel it? || زور کہاں محسوس ہوا؟
+Not sure || پتا نہیں
+It hurt || درد ہوا
+For your next set || آپ کے اگلے سیٹ کے لیے
+Use it || یہی رکھیں
+Change my answer || جواب بدلیں
+Changed for your next sets || اگلے سیٹوں کے لیے بدل دیا گیا
+Stop this exercise for today. || آج یہ ورزش روک دیں۔
+Tell your trainer. If the pain stays or gets worse, see a doctor. || اپنے ٹرینر کو بتائیں۔ درد برقرار رہے یا بڑھے تو ڈاکٹر کو دکھائیں۔
+Go up to {} kg. || {} کلو تک بڑھائیں۔
+Go down to {} kg. || {} کلو تک کم کریں۔
+Go up to plate {}. || پلیٹ {} تک بڑھائیں۔
+Go down to plate {}. || پلیٹ {} تک کم کریں۔
+Do 2 more reps. || 2 ریپ زیادہ کریں۔
+Do 2 or 3 fewer reps. || 2 یا 3 ریپ کم کریں۔
+Stay with this. || اسی پر رہیں۔
+Move slower: take 3 seconds on the way back, and think about the muscle you train. || آہستہ کریں: واپسی میں 3 سیکنڈ لیں، اور اسی پٹھے پر دھیان دیں جس کی ورزش ہے۔
+Keep the same clean form. || انداز ایسا ہی درست رکھیں۔
+Every rep should look the same as the first one. || ہر ریپ پہلے ریپ جیسا ہونا چاہیے۔
+Good. Try one more rep if your form stays clean. || اچھا ہے۔ انداز درست رہے تو ایک ریپ اور کریں۔
+Side of the shoulders || کندھوں کی سائیڈ
+Back of the shoulders || کندھوں کا پچھلا حصہ
+Back of the upper arm || بازو کا پچھلا حصہ
+Front of the upper arm || بازو کا اگلا حصہ
+Sides of the back || کمر کی سائیڈیں
+Middle of the back || کمر کا درمیانی حصہ
+Bottom and back of the thighs || کولہے اور رانوں کا پچھلا حصہ
+Bottom || کولہے
+Bottom and side of the hips || کولہے اور ان کی سائیڈ
+Back of the thighs || رانوں کا پچھلا حصہ
+Front of the thighs || رانوں کا اگلا حصہ
+Front of the hips || کولہوں کا اگلا حصہ
+Front of the shoulder || کندھے کا اگلا حصہ
+Thighs and bottom || رانیں اور کولہے
+Stomach || پیٹ
+Neck || گردن
+Elbow || کہنی
+Knee || گھٹنا
+Only the arms || صرف بازو
+Wrists or forearms || کلائی یا بازو کا نچلا حصہ
+Shoulders or back || کندھے یا کمر
+Back of the heel || ایڑی کا پچھلا حصہ
+Push your shoulders down before you lift. Think “out”, not “up”. || اٹھانے سے پہلے کندھے نیچے کریں۔ وزن باہر لے جائیں، اوپر نہیں۔
+Stand still and tighten your stomach. If you have to swing, go lighter. || سیدھے کھڑے رہیں اور پیٹ سخت رکھیں۔ جھولنا پڑے تو وزن کم کریں۔
+Keep your shoulders away from your ears and move slower. || کندھے کانوں سے دور رکھیں اور آہستہ کریں۔
+Tighten your stomach and keep your back still. || پیٹ سخت رکھیں اور کمر نہ ہلائیں۔
+Keep your neck long and don’t push your head forward. Go a little lighter. || گردن سیدھی رکھیں اور سر آگے نہ نکالیں۔ وزن تھوڑا کم کریں۔
+Tighten your stomach and bottom. Don’t lean back. || پیٹ اور کولہے سخت رکھیں۔ پیچھے نہ جھکیں۔
+Keep your elbows still and close to you. Only the lower arm moves. || کہنیاں جسم کے قریب اور ساکن رکھیں۔ صرف بازو کا نچلا حصہ ہلے۔
+Go lighter and slower. If the elbow still hurts, stop and tell your trainer. || وزن کم کریں اور آہستہ کریں۔ کہنی میں پھر بھی درد ہو تو رک جائیں اور ٹرینر کو بتائیں۔
+Don’t open so far. Keep your shoulder blades back. || بازو اتنے زیادہ نہ کھولیں۔ کندھے پیچھے رکھیں۔
+Keep a small bend in the elbows. Think of a hug, not a push. || کہنیوں میں تھوڑا سا موڑ رکھیں۔ گلے لگانے کی طرح کریں، دھکا نہ دیں۔
+Pull your shoulder blades back and down. Keep your elbows a little closer to your body. || کندھے پیچھے اور نیچے رکھیں۔ کہنیاں جسم کے تھوڑا قریب رکھیں۔
+Put your hands a little wider and bring your chest to the work. || ہاتھ تھوڑے کھلے رکھیں اور سینے سے زور لگائیں۔
+Think of pulling your elbows down to your ribs. Your hands are only hooks. || کہنیوں کو پسلیوں کی طرف نیچے کھینچیں۔ ہاتھ صرف پکڑنے کے لیے ہیں۔
+Pull your shoulders down first, then pull. || پہلے کندھے نیچے کریں، پھر کھینچیں۔
+Start by pulling your elbows back. Squeeze your shoulder blades for one second. || پہلے کہنیاں پیچھے کھینچیں۔ ایک سیکنڈ کندھوں کو پیچھے سکیڑیں۔
+Keep your back flat and your stomach tight. Go lighter. || کمر سیدھی اور پیٹ سخت رکھیں۔ وزن کم کریں۔
+Keep your wrists straight and hold a little softer. || کلائیاں سیدھی رکھیں اور گرفت تھوڑی نرم کریں۔
+Keep your elbows at your sides. Don’t swing. Go lighter. || کہنیاں جسم کے ساتھ رکھیں۔ جھولیں نہیں۔ وزن کم کریں۔
+Push your hips back and keep your back flat. Keep the weight close. Go lighter. || کولہے پیچھے لے جائیں اور کمر سیدھی رکھیں۔ وزن جسم کے قریب رکھیں۔ وزن کم کریں۔
+Bend your knees less and push your hips further back. || گھٹنے کم موڑیں اور کولہے زیادہ پیچھے لے جائیں۔
+Keep your ribs down and stop when your body is straight. || پسلیاں نیچے رکھیں اور جسم سیدھا ہوتے ہی رک جائیں۔
+Bring your heels closer to you and push through them. || ایڑیاں اپنے قریب لائیں اور انہی سے زور لگائیں۔
+Make the movement smaller and keep your back still. || حرکت چھوٹی کریں اور کمر نہ ہلائیں۔
+Point your toes forward and don’t roll your body back. || پاؤں کی انگلیاں سامنے رکھیں اور جسم پیچھے نہ گھمائیں۔
+Keep your hips down on the pad and go lighter. || کولہے گدی پر جمے رکھیں اور وزن کم کریں۔
+Relax your feet and move slower. || پاؤں ڈھیلے رکھیں اور آہستہ کریں۔
+Go lighter and slower, without a kick. If the knee still hurts, stop and tell your trainer. || وزن کم کریں، آہستہ کریں اور جھٹکا نہ دیں۔ گھٹنے میں پھر بھی درد ہو تو رک جائیں اور ٹرینر کو بتائیں۔
+Sit back against the pad and move only the lower leg. || گدی سے ٹیک لگائیں اور صرف ٹانگ کا نچلا حصہ ہلائیں۔
+Chest up and stomach tight. Go only as low as your back stays flat. || سینہ اوپر اور پیٹ سخت رکھیں۔ اتنا ہی نیچے جائیں جتنا کمر سیدھی رہے۔
+Push through your whole foot, with the knee over the toes. Go less deep. If it still hurts, stop and tell your trainer. || پورے پاؤں سے زور لگائیں، گھٹنا انگلیوں کی سیدھ میں رکھیں۔ کم نیچے جائیں۔ پھر بھی درد ہو تو رک جائیں اور ٹرینر کو بتائیں۔
+Make the movement smaller and slower. If it still hurts, stop and tell your trainer. || حرکت چھوٹی اور آہستہ کریں۔ پھر بھی درد ہو تو رک جائیں اور ٹرینر کو بتائیں۔
+Keep your knees still. Only the ankles move. || گھٹنے نہ ہلائیں۔ صرف ٹخنے ہلیں۔
+Leave a space under your chin and look up. Don’t pull your head. || ٹھوڑی کے نیچے جگہ رکھیں اور اوپر دیکھیں۔ سر نہ کھینچیں۔
+Make the movement smaller and keep your stomach tight. || حرکت چھوٹی کریں اور پیٹ سخت رکھیں۔
+No sound is recorded. Only your trainer, the managers and the administrator can see the video. Reception can’t. It is deleted after 30 days. || آواز ریکارڈ نہیں ہوتی۔ ویڈیو صرف آپ کا ٹرینر، مینیجر اور ایڈمنسٹریٹر دیکھ سکتے ہیں۔ ریسیپشن نہیں دیکھ سکتا۔ یہ 30 دن بعد حذف ہو جاتی ہے۔
+Stand your phone up, about 3 steps away. || فون کو تقریباً 3 قدم دور کھڑا کریں۔
+Your whole body should be in the picture, from the side or the front. || پورا جسم نظر آنا چاہیے، سائیڈ سے یا سامنے سے۔
+Do 5 or 6 normal reps. || 5 یا 6 عام ریپ کریں۔
+Record a set || سیٹ ریکارڈ کریں
+Choose a video || ویڈیو چنیں
+Start in 8 seconds || 8 سیکنڈ بعد شروع کریں
+Turn the camera || کیمرہ بدلیں
+Get into position || پوزیشن میں آ جائیں
+Stop recording || ریکارڈنگ روکیں
+Making it small enough to send… || بھیجنے کے لیے چھوٹا کیا جا رہا ہے…
+Send to my trainer || اپنے ٹرینر کو بھیجیں
+Record again || دوبارہ ریکارڈ کریں
+Sent. Your trainer’s answer comes in Messages. || بھیج دیا گیا۔ ٹرینر کا جواب پیغامات میں آئے گا۔
+The camera couldn’t be opened. Allow the camera for this app, or choose a video instead. || کیمرہ نہیں کھل سکا۔ ایپ کو کیمرے کی اجازت دیں، یا ویڈیو چنیں۔
+This video can’t be opened. Record a set here instead. || یہ ویڈیو نہیں کھل سکی۔ یہاں سیٹ ریکارڈ کریں۔
+The video couldn’t be sent. Check your internet and try again. || ویڈیو نہیں بھیجی جا سکی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔
+This video is too big. Record a shorter one. || یہ ویڈیو بہت بڑی ہے۔ چھوٹی ویڈیو ریکارڈ کریں۔
 All your extras are unlocked. || آپ کی تمام سہولتیں کھلی ہیں۔
 1 day left || 1 دن باقی
 {} days left || {} دن باقی

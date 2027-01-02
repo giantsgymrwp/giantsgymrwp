@@ -116,12 +116,12 @@ function lfExerciseSheet(id) {
   const e = lfEx(id); if (!e) return;
   const D = MB.data, locked = plusLocked(D, 'lifts'), vlocked = plusLocked(D, 'videos');
   const last = lfLast(id, '9999'), best = lfBest(id);
-  const vids = !vlocked && vidFor(e.name).length ? howtoHTML(e.name) : e.video && vlocked ? '<p class="muted small">The video is part of Giants Plus.</p>' : '';
+  const train = trainBtnsHTML(e.name, 10), vids = e.video && vlocked ? '<p class="muted small">The video is part of Giants Plus.</p>' : '';
   const body = openModal({ title: esc(e.name), body: `
     <div class="lf-sheet">
       ${exBig(e.name)}
       <p class="muted small">${esc([e.muscle, e.equipment].filter(Boolean).join(' · '))}${e.load ? ` · ${lfHelp(e)}` : ''}</p>
-      ${vids ? `<div class="lf-vids">${vids}</div>` : ''}
+      ${train}${vids ? `<div class="lf-vids">${vids}</div>` : ''}
       ${(e.cues || []).length ? `<h3 class="lf-h3">Key points</h3><ul class="lf-cues">${e.cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>`
         : '<p class="muted small">Ask a trainer on the floor to show you this one.</p>'}
       ${!locked && (last || best) ? `<div class="lf-stats">
@@ -131,6 +131,7 @@ function lfExerciseSheet(id) {
         : `<button class="btn btn-primary btn-block" id="lf-add1">${lfDay().some(x => x.id === id) ? 'Open in today’s log' : 'Add to today’s log'}</button>`}
     </div>` });
   body.querySelectorAll('[data-vplay]').forEach(b => b.addEventListener('click', () => { closeModal(); playVideo(b.dataset.vplay); }));
+  trainWire(body, locked ? null : (b, got) => { closeModal(); LF.day = lfToday(); lfAdd(id); MB.sub = 'log'; LF.flash = id; draw(); lfTrained(id, got); });
   body.querySelector('[data-plus-get]')?.addEventListener('click', () => { closeModal(); plusSheet(D); });
   body.querySelector('#lf-add1')?.addEventListener('click', () => { LF.day = lfToday(); lfAdd(id); closeModal(); MB.sub = 'log'; LF.flash = id; draw(); });
 }
@@ -176,7 +177,8 @@ function lfCardHTML(x) {
             <input class="lf-in" inputmode="numeric" data-lfin="${x.id}:${k}:r" value="${esc(r.r ?? '')}" aria-label="Set ${k + 1} reps" ${r.done ? 'readonly' : ''}>`}
         <button class="set lf-tick ${r.done ? 'on' : ''}" data-lftick="${x.id}:${k}" aria-pressed="${r.done}" aria-label="Set ${k + 1}${r.done ? ', done' : ', mark done'}">${r.done ? ic(LF_IC.check) : ''}</button>`).join('')}
     </div>
-    <div class="lf-row-btns"><button class="link-btn" data-lfmore="${x.id}">+ Add set</button>${x.rows.length > 1 && !x.rows[x.rows.length - 1].done ? `<button class="link-btn" data-lfless="${x.id}">Remove last set</button>` : ''}</div>
+    ${feelHTML(e, LF.day === lfToday() ? x.rows.filter(r => r.done).length : 0)}
+    <div class="lf-row-btns"><button class="link-btn" data-lfmore="${x.id}">+ Add set</button>${x.rows.length > 1 && !x.rows[x.rows.length - 1].done ? `<button class="link-btn" data-lfless="${x.id}">Remove last set</button>` : ''}${LF.day === lfToday() && twCan(e.name) ? `<button class="link-btn lf-tw" data-tw="${esc(e.name)}" data-tw-n="${esc(x.rows.find(r => !r.done)?.r || 10)}">${ic(TW_IC.play)}Train with me</button>` : ''}</div>
     ${pr ? `<div class="lf-pr">${ic(LF_IC.trophy)}<span><b>New best!</b> ${lfBestText(ld, LF.pr.best)}${LF.pr.prev != null ? ` · was ${lfBestText(ld, LF.pr.prev)}` : ''}</span></div>` : ''}
   </section>`;
 }
@@ -247,8 +249,14 @@ function lfHistSheet(id) {
 }
 
 /* ---------------- wiring ---------------- */
+// a set done with "Train with me": the reps go into the next open set; it is ticked when the weight is there too
+function lfTrained(id, got) {
+  const rows = lfRowsOf(id).map(r => ({ ...r })); let k = rows.findIndex(r => !r.done); if (k < 0) { rows.push({ ...(rows.at(-1) || { kg: '', p: '', min: '' }), done: false }); k = rows.length - 1; }
+  rows[k].r = got; lfSetRows(id, rows); draw(); root().querySelector(`[data-lftick="${id}:${k}"]`)?.click();
+}
 function lfWire(D) {
   const R = root();
+  trainWire(R, (b, got) => lfTrained(b.closest('[data-lfcard]').dataset.lfcard, got)); if (!plusLocked(D, 'lifts')) feelLoad();
   R.querySelectorAll('[data-lfg]').forEach(b => b.addEventListener('click', () => { LF.grp = b.dataset.lfg; draw(); }));
   const q = $('lf-q');
   if (q) q.addEventListener('input', debounce(() => { LF.q = q.value; const pos = q.selectionStart; draw(); const n = $('lf-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250));

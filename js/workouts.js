@@ -855,11 +855,17 @@ async function memberLiftsBlock(mem, body) {
   const { data, error } = await sb.from('workout_logs').select('logged_on, set_number, reps, weight_kg, plate, minutes, exercise_id, exercises(name)')
     .eq('member_id', mem.id).gte('logged_on', since).order('logged_on', { ascending: false }).order('set_number').limit(2000);
   if (error || !body.isConnected || !(data || []).length) return;
+  // what the member said after the first set (112)
+  const { data: fl } = await sb.from('workout_feel').select('exercise_id, logged_on, feel, felt, place').eq('member_id', mem.id).gte('logged_on', since).then(r => r, () => ({}));
+  if (!body.isConnected) return;
+  const feel = (id, d) => (fl || []).find(f => f.exercise_id === id && f.logged_on === d), FL = { easy: 'too easy', right: 'just right', hard: 'too hard' };
+  const feelTxt = f => !f ? '' : `<span class="lf-said ${f.felt === 'pain' ? 'bad' : ''}">${[FL[f.feel], f.felt === 'pain' ? 'it hurt' : f.felt === 'other' ? `felt it in: ${esc((f.place || '').toLowerCase())}` : f.felt === 'unsure' ? 'not sure where they felt it' : f.felt === 'target' ? 'felt the right muscle' : ''].filter(Boolean).join(', ')}</span>`;
+  const sore = (fl || []).filter(f => f.felt === 'pain' && f.logged_on >= addDaysISO(todayISO(), -14));
   const days = [...new Set(data.map(l => l.logged_on))];
   const d30 = days.filter(d => d >= addDaysISO(todayISO(), -30)).length;
   const box = document.createElement('div');
   box.className = 'mapp-box lf-mem';
-  box.innerHTML = `<span><strong>Workout log</strong><br><span class="muted small">${d30} workout${d30 === 1 ? '' : 's'} in the last 30 days · last on ${fmtDay(days[0])}</span></span>
+  box.innerHTML = `<span><strong>Workout log</strong><br><span class="muted small">${d30} workout${d30 === 1 ? '' : 's'} in the last 30 days · last on ${fmtDay(days[0])}</span>${sore.length ? `<br><span class="lf-said bad">Said “it hurt” ${sore.length === 1 ? 'once' : `${sore.length} times`} in the last 14 days</span>` : ''}</span>
     <span class="btn-row"><button class="btn btn-ghost sm" id="lf-open">Open log</button></span>`;
   const anchor = body.querySelector('.nu-mem') || body.querySelector('.plus-mem') || body.querySelector('.bio-mem') || body.querySelector('dl.facts');
   anchor ? anchor.before(box) : body.append(box);
@@ -877,7 +883,7 @@ async function memberLiftsBlock(mem, body) {
       ${days.slice(0, 30).map(d => {
         const ls = data.filter(l => l.logged_on === d), ex = [...new Set(ls.map(l => l.exercise_id))];
         return `<div class="lf-sess"><b>${fmtDay(d)}</b>${ex.map(id => { const r = ls.filter(l => l.exercise_id === id);
-          return `<div class="small"><span>${esc(r[0].exercises?.name || '')}</span> <span class="muted">${r.map(l => esc(lgSet(lgLd(l), l))).join(' · ')}</span></div>`; }).join('')}</div>`;
+          return `<div class="small"><span>${esc(r[0].exercises?.name || '')}</span> <span class="muted">${r.map(l => esc(lgSet(lgLd(l), l))).join(' · ')}</span> ${feelTxt(feel(id, d))}</div>`; }).join('')}</div>`;
       }).join('')}` });
   });
 }

@@ -138,6 +138,8 @@ function mvForm(v) {
       </div>
       <div><span class="lbl">Language spoken in the video</span><div class="seg">${Object.entries(MV_LANG).map(([k, l]) => `<label><input type="radio" name="lang" value="${k}" ${(v?.language || 'en') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <p class="muted small" style="margin:.35rem 0 0">For the same exercise in both languages, add two videos linked to the same exercise: one English, one Urdu. Members pick their language.</p></div>
+      <div><span class="lbl">Kind of video</span><div class="seg">${[['lesson', 'Learn it first'], ['train', 'Train with me']].map(([k, l]) => `<label><input type="radio" name="kind" value="${k}" ${(v?.kind || 'lesson') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+        <p class="muted small" style="margin:.35rem 0 0"><b>Learn it first</b> is the full lesson. <b>Train with me</b> is a short video the member does a set along with. Without one, the app counts the reps with the exercise’s pictures.</p></div>
       <label>Notes for members<textarea name="desc" rows="3" maxlength="2000" dir="auto" placeholder="Key points: back straight, knees over toes, breathe out on the way up…">${esc(v?.description || '')}</textarea></label>
       <fieldset class="trn-vid-box"><legend>Video</legend>
         ${v?.video_path ? '<p class="small muted">A video is uploaded. Choose a new file only to replace it.</p>' : ''}
@@ -158,7 +160,7 @@ function mvForm(v) {
     const exTyped = f.ex.value.trim(), exRow = exTyped ? MV.ex.find(x => x.name.toLowerCase() === exTyped.toLowerCase()) : null;
     if (exTyped && !exRow) return toast('Pick the exercise from the list, or leave it empty', 'bad');
     const row = { title, category: f.cat.value, exercise_id: exRow?.id || null, section: f.sec.value || null, audience: f.aud.value,
-                  description: f.desc.value.trim() || null, video_url: url || null, language: f.lang.value || 'en', ...(boss ? { pinned: f.pinned.checked } : {}) };
+                  description: f.desc.value.trim() || null, video_url: url || null, language: f.lang.value || 'en', ...((f.kind.value !== (v?.kind || 'lesson')) && { kind: f.kind.value }), ...(boss ? { pinned: f.pinned.checked } : {}) };
     await busy($('mv-save'), file ? `Uploading… ${(file.size / 1048576).toFixed(0)} MB` : 'Saving…', async () => {
       const old = [];
       if (file) {
@@ -174,7 +176,7 @@ function mvForm(v) {
       const { error } = edit ? await sb.from('member_videos').update(row).eq('id', v.id) : await sb.from('member_videos').insert(row);
       if (error) {
         if (row.video_path) sb.storage.from('member-videos').remove([row.video_path, row.thumb_path].filter(Boolean)).catch(() => {});
-        return toast(/member_videos|schema cache/i.test(error.message) ? 'Run 041_member_videos.sql in Supabase first.' : errText(error), 'bad');
+        return toast(/'kind'/.test(error.message) ? 'Run 112_train_with_me.sql in Supabase first.' : /member_videos|schema cache/i.test(error.message) ? 'Run 041_member_videos.sql in Supabase first.' : errText(error), 'bad');
       }
       if (old.filter(Boolean).length) sb.storage.from('member-videos').remove(old.filter(Boolean)).catch(() => {});
       toast(edit ? 'Saved' : boss ? 'Published. Members can watch it now.' : 'Sent to the administrator for approval.', 'good');

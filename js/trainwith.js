@@ -1,0 +1,186 @@
+// Members app: "Train with me" (112_train_with_me.sql, css/trainwith.css).
+// The member does one set along with the start and finish pictures: a countdown, the rep they are on, when to move, hold and
+// come back slowly, with beeps and a spoken count. Afterwards: two quick questions and one tip for the next set.
+const twSlug = n => { const s = String(n || '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''); return EX_ALIAS[s] || s; };
+const twSet = s => new Set(s.trim().split(/\s+/));
+// how each exercise moves from picture 1 to picture 2: [words, seconds]
+const TW_WORDS = { up: ['Up', 'Hold', 'Down'], down: ['Down', 'Hold', 'Up'], push: ['Push', 'Hold', 'Back'], pull: ['Pull', 'Hold', 'Back'], squeeze: ['Squeeze', 'Hold', 'Open'], open: ['Open', 'Hold', 'Close'], move: ['Move', 'Hold', 'Back'] };
+const TW_UR = { Push: 'دھکیلیں', Pull: 'کھینچیں', Back: 'واپس' }, twW = w => UR_ON && TW_UR[w] || w;      // these words mean something else in the rest of the app
+const TW_HOW = {
+  down: twSet('back-squat band-squat bodyweight-squat box-squat-to-bench bulgarian-split-squat chair-squat front-squat goblet-squat hack-squat leg-press reverse-lunge split-squat walking-lunge romanian-deadlift dumbbell-romanian-deadlift hip-hinge push-up knee-push-up wall-push-up table-push-up pike-push-up barbell-bench-press dumbbell-bench-press close-grip-bench-press incline-barbell-press incline-dumbbell-press skull-crusher dips back-extension'),
+  push: twSet('band-chest-press machine-chest-press dumbbell-floor-press triceps-pushdown pallof-press cable-kickback'),
+  pull: twSet('backpack-row band-row barbell-row chest-supported-dumbbell-row one-arm-dumbbell-row seated-cable-row t-bar-row lat-pulldown face-pull band-pull-apart straight-arm-pulldown cable-crunch seated-leg-curl lying-leg-curl'),
+  squeeze: twSet('cable-fly pec-deck'), open: twSet('clamshell hip-abduction-machine band-external-rotation'),
+  move: twSet('dead-bug lying-toe-tap bird-dog cat-camel thoracic-rotation terminal-knee-extension wall-slide'),
+  timer: twSet('arm-circles battle-ropes burpee high-knees hip-circles jumping-jacks march-in-place shadow-boxing skater-step slow-mountain-climber squat-jump standing-cross-crunch standing-knee-drive step-jack band-side-step heel-taps farmer-carry kettlebell-swing'),
+  hold: twSet('plank side-plank wall-sit superman-hold calf-stretch child-s-pose doorway-chest-stretch hamstring-stretch hip-flexor-stretch'),
+  none: twSet('treadmill-run treadmill-walk-incline exercise-bike cross-trainer rowing-machine stair-climber'),
+};
+const TW_SIDE = twSet('one-arm-dumbbell-row bulgarian-split-squat split-squat clamshell donkey-kick fire-hydrant cable-kickback cable-lateral-raise band-external-rotation side-lying-leg-raise single-leg-glute-bridge side-plank hip-flexor-stretch hamstring-stretch calf-stretch pallof-press terminal-knee-extension straight-leg-raise step-up thoracic-rotation');
+function twPlan(name) {
+  const k = twSlug(name); if (!EX_PHOTO.has(k) || TW_HOW.none.has(k)) return null;
+  const kind = Object.keys(TW_HOW).find(h => TW_HOW[h].has(k)) || 'up';
+  return { k, kind, side: TW_SIDE.has(k), words: TW_WORDS[kind], secs: kind === 'down' ? [3, 1, 2] : kind === 'squeeze' || kind === 'open' ? [2, 1, 3] : [2, 1, 3] };
+}
+const twCan = name => !!twPlan(name) && !(plusLocked(MB.data, 'lifts') && plusLocked(MB.data, 'videos')) && !plusBlocked(MB.data);
+const twLen = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+
+/* ---------- the two buttons: train with me, learn it first ---------- */
+const vidKind = (name, k) => { const L = vidFor(name).filter(v => (v.kind || 'lesson') === k); return L.find(v => MB.vlang !== 'all' && (vLang(v) === MB.vlang || vLang(v) === 'both')) || L.find(v => vLang(v) === (UR_ON ? 'ur' : 'en')) || L[0]; };
+const TW_IC = { play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor"/>', cam: '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 11 6-3.5v9l-6-3.5"/>', pause: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.6"/>', vol: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>' };
+function trainBtnsHTML(name, reps) {
+  const can = twCan(name), P = can && twPlan(name), vlock = plusLocked(MB.data, 'videos'), tv = !vlock && vidKind(name, 'train'), lv = !vlock && vidKind(name, 'lesson');
+  if (!can && !tv && !lv) return '';
+  const n = parseInt(reps, 10) || 10, both = vidFor(name).filter(v => (v.kind || 'lesson') === 'lesson').length > 1;
+  const sub = tv ? `Video${tv.duration ? `, ${twLen(tv.duration)}` : ''}` : P && (P.kind === 'hold' || P.kind === 'timer') ? 'Follow the timer' : `${Math.max(4, Math.min(20, n))} reps together`;
+  return `<div class="tw-btns">${tv || can ? `<button type="button" class="tw-go" ${tv ? `data-vplay="${tv.id}"` : `data-tw="${esc(name)}" data-tw-n="${n}"`}><i>${ic(TW_IC.play)}</i><span><b>Train with me</b><small>${sub}</small></span></button>` : ''}
+    ${lv ? `<button type="button" class="tw-lesson" data-vplay="${lv.id}"><i>${ic(TW_IC.film)}</i><span><b>Learn it first</b><small>The full video${lv.duration ? `, ${twLen(lv.duration)}` : ''}</small></span></button>${both ? `<div class="tw-langs">${howtoHTML(name, 'lesson')}</div>` : ''}` : ''}</div>`;
+}
+
+/* ---------- sound: beeps, and a spoken count when the phone has a voice ---------- */
+const TW = { on: null };
+const twPref = (k, v) => { try { if (v === undefined) return localStorage.getItem(`gg-m-tw-${k}`); localStorage.setItem(`gg-m-tw-${k}`, v); } catch (_) { return null; } };
+function twBeep(f, g = .16, l = .13) { const a = TW.ac; if (!a || TW.mute) return; try { const o = a.createOscillator(), v = a.createGain(), t = a.currentTime; o.frequency.value = f; o.connect(v); v.connect(a.destination); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.001, t + l); o.start(t); o.stop(t + l); } catch (_) {} }
+const twVoice = () => { const L = window.speechSynthesis?.getVoices?.() || []; return UR_ON ? L.find(v => /^ur/i.test(v.lang)) || null : L.find(v => /^en[-_](GB|IN|US)/i.test(v.lang) && v.localService) || L.find(v => /^en/i.test(v.lang)) || null; };
+function twSay(t) { if (TW.mute || !window.speechSynthesis) return; const v = twVoice(); if (!v) return; try { const s = UR_ON ? urText(t) || t : t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {} }
+
+/* ---------- the player ---------- */
+function twOpen(name, reps, onDone) {
+  const P = twPlan(name); if (!P || TW.on) return;
+  const e = lfExByName(name), lady = isLady(MB.data), timed = P.kind === 'hold' || P.kind === 'timer', moves = EX_MOVE[lady ? 'woman' : 'man'].includes(P.k);
+  const src = n => `assets/ex/${lady ? 'l-' : ''}${P.k}${moves ? `-${n}` : ''}.webp`;
+  let n = timed ? Number(twPref('sec')) || 30 : Math.max(4, Math.min(20, parseInt(reps, 10) || 10)); const step = timed ? 10 : 1, lo = timed ? 10 : 4, hi = timed ? 90 : 20;
+  const cues = (e?.cues || []).slice(0, 3); TW.mute = twPref('mute') === '1';
+  const el = document.createElement('div'); el.className = 'tw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Train with me: ${name}`);
+  el.innerHTML = `<header><button type="button" class="tw-x" aria-label="Close">${ic(LF_IC.x)}</button><h2>${esc(name)}</h2><button type="button" class="tw-mute"></button></header>
+    <div class="tw-pic"><img src="${src(1)}" alt="">${moves ? `<img class="b" src="${src(2)}" alt="">` : ''}</div>
+    <div class="tw-b" data-st="ready"></div>`;
+  const B = el.querySelector('.tw-b'), im2 = el.querySelector('.tw-pic .b'), mb = el.querySelector('.tw-mute'), was = document.activeElement;
+  const setMute = () => { mb.innerHTML = ic(TW.mute ? TW_IC.mute : TW_IC.vol); mb.setAttribute('aria-label', TW.mute ? 'Turn the sound on' : 'Turn the sound off'); }; setMute();
+  mb.addEventListener('click', () => { TW.mute = !TW.mute; twPref('mute', TW.mute ? '1' : '0'); if (TW.mute) window.speechSynthesis?.cancel(); setMute(); });
+  let raf = 0, wake = null, t0 = 0, held = 0, stopAt = 0, last = {}, over = false;
+  const gone = ev => { ev?.stopImmediatePropagation(); over = true; cancelAnimationFrame(raf); removeEventListener('popstate', gone, true); document.removeEventListener('keydown', key, true); document.removeEventListener('visibilitychange', vis); window.speechSynthesis?.cancel(); wake?.release?.().catch(() => {}); TW.ac?.close?.().catch(() => {}); TW.ac = TW.on = null; el.remove(); document.body.classList.remove('tw-open'); was?.focus?.({ preventScroll: true }); const f = after; after = null; f?.(); };
+  let after = null; const close = f => { after = f || null; history.back(); }, key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); } else if (ev.key === 'Tab') { const L = [...el.querySelectorAll('button')].filter(b => b.offsetParent), i = L.indexOf(document.activeElement); ev.preventDefault(); L[(i + (ev.shiftKey ? L.length - 1 : 1)) % L.length]?.focus(); } };
+  const vis = () => { if (document.hidden && t0 && !stopAt) pause(); };
+  const shift = p => { if (im2) im2.style.opacity = Math.max(0, Math.min(1, (p - .3) / .4)).toFixed(3); };
+  const pause = () => { if (!t0) return; if (stopAt) { held += performance.now() - stopAt; stopAt = 0; raf = requestAnimationFrame(loop); } else { stopAt = performance.now(); cancelAnimationFrame(raf); window.speechSynthesis?.cancel(); } const b = B.querySelector('.tw-p'); if (b) { b.innerHTML = `${ic(stopAt ? TW_IC.play : TW_IC.pause)}<span>${stopAt ? 'Go on' : 'Pause'}</span>`; } el.classList.toggle('held', !!stopAt); };
+  function ready() {
+    B.dataset.st = 'ready';
+    B.innerHTML = `${cues.length ? `<ul class="lf-cues">${cues.map(c => `<li>${ic(LF_IC.check)}<span>${esc(c)}</span></li>`).join('')}</ul>` : ''}
+      <div class="tw-n" role="group" aria-label="${timed ? 'Seconds' : 'Reps'}"><button type="button" data-d="-1" aria-label="Less">−</button><p><b>${n}</b><span>${timed ? 'seconds' : 'reps'}</span></p><button type="button" data-d="1" aria-label="More">+</button></div>
+      <button type="button" class="tw-start">Start</button><p class="tw-tip">${timed ? 'Get into position. It starts after 5 seconds.' : 'Pick up your weight. It starts after 5 seconds.'}</p>`;
+    B.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { n = Math.max(lo, Math.min(hi, n + step * Number(b.dataset.d))); if (timed) twPref('sec', n); B.querySelector('.tw-n b').textContent = n; }));
+    B.querySelector('.tw-start').addEventListener('click', start);
+  }
+  async function start() {
+    try { TW.ac = new (window.AudioContext || window.webkitAudioContext)(); TW.ac.resume?.(); } catch (_) {}
+    try { wake = await navigator.wakeLock?.request('screen'); } catch (_) {}
+    if (over) return wake?.release?.().catch(() => {});
+    B.dataset.st = 'run'; const C = 2 * Math.PI * 44;
+    B.innerHTML = `<div class="tw-run"><div class="tw-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="v" cx="50" cy="50" r="44" stroke-dasharray="0 ${C}" transform="rotate(-90 50 50)"/></svg><p><b></b><small></small></p></div>
+        <div class="tw-w"><strong aria-live="off"></strong><i><em></em></i><span class="tw-cue"></span></div></div>
+      <div class="tw-ctl"><button type="button" class="tw-p">${ic(TW_IC.pause)}<span>Pause</span></button><button type="button" class="tw-end">Stop here</button></div>`;
+    Object.assign(last, { num: B.querySelector('.tw-ring b'), of: B.querySelector('.tw-ring small'), arc: B.querySelector('.v'), word: B.querySelector('.tw-w strong'), bar: B.querySelector('.tw-w em'), cue: B.querySelector('.tw-cue'), C, at: '' });
+    B.querySelector('.tw-p').addEventListener('click', pause); B.querySelector('.tw-end').addEventListener('click', () => done(last.reps || 0)); B.querySelector('.tw-p').focus({ preventScroll: true });
+    t0 = performance.now(); held = 0; stopAt = 0; last.reps = 0; twSay('Get ready'); raf = requestAnimationFrame(loop);
+  }
+  const put = (num, of, k, word, q, cue) => { if (last.num.textContent !== String(num)) last.num.textContent = num; if (last.of.textContent !== of && last.ofKey !== of) { last.of.textContent = of; last.ofKey = of; } last.arc.setAttribute('stroke-dasharray', `${(last.C * Math.max(0, Math.min(1, k))).toFixed(1)} ${last.C}`); if (last.wKey !== word) { last.word.textContent = word; last.word.classList.toggle('long', word.length > 7); last.wKey = word; } last.bar.style.width = `${(Math.max(0, Math.min(1, q)) * 100).toFixed(1)}%`; if (last.cKey !== cue) { last.cue.textContent = cue; last.cKey = cue; } };
+  const once = (k, f) => { if (last.at !== k) { last.at = k; f(); } };
+  function loop(now) {
+    if (over || stopAt) return; const t = (now - t0 - held) / 1000;
+    if (t < 5) { const c = 5 - Math.floor(t); put(c, '', 1 - t / 5, 'Get ready', t / 5, cues[0] || ''); shift(0); if (c <= 3) once(`c${c}`, () => { twBeep(520); twSay(String(c)); }); }
+    else if (timed) {
+      const u = t - 5; if (u >= n) return done(n); const left = Math.ceil(n - u); put(left, 'seconds', u / n, P.kind === 'hold' ? 'Hold' : 'Keep going', u / n, cues[Math.floor(u / 8) % (cues.length || 1)] || 'Keep breathing'); last.reps = Math.floor(u);
+      if (P.kind === 'timer') { const z = (u % 1.6) / 1.6; shift(z < .5 ? z * 2 : 2 - z * 2); }
+      once('go', () => { twBeep(880, .22, .2); twSay('Go'); }); if (left === 10 && n > 20) once('ten', () => twSay('Ten seconds left')); if (left <= 3) once(`e${left}`, () => twBeep(520));
+    } else {
+      const u = t - 5, [a, h, b] = P.secs, L = a + h + b, r = Math.floor(u / L); if (r >= n) return done(n);
+      const v = u - r * L, j = v < a ? 0 : v < a + h ? 1 : 2, q = (v - [0, a, a + h][j]) / [a, h, b][j], sm = x => x * x * (3 - 2 * x); shift(j === 0 ? sm(q) : j === 1 ? 1 : 1 - sm(q)); last.reps = r;
+      const cue = r === n - 1 && j === 0 ? 'Last one' : r && r === Math.floor(n / 2) && j === 0 ? 'Halfway' : j === 2 && P.kind !== 'down' || j === 0 && P.kind === 'down' ? (r % 2 || !cues.length ? 'Slowly' : cues[(r / 2) % cues.length]) : '';
+      put(r + 1, `of ${n}`, v / L, twW(P.words[j]), q, cue);
+      once(`${r}.${j}`, () => { twBeep([880, 660, 520][j]); if (navigator.vibrate && j === 0) navigator.vibrate(25);
+        twSay(j === 0 ? (r === n - 1 ? 'Last one' : r === 0 ? twW(P.words[0]) : String(r + 1)) : j === 1 ? (r < 2 ? 'Hold' : '') : r === 0 ? (P.kind === 'down' ? 'Up' : `Slowly ${P.words[2].toLowerCase()}`) : r && r === Math.floor(n / 2) - 1 ? 'Halfway' : ''); });
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  function done(got) {
+    cancelAnimationFrame(raf); t0 = 0; over = true; shift(0); window.speechSynthesis?.cancel(); if (got) { twBeep(660, .2, .15); setTimeout(() => twBeep(990, .2, .3), 160); buzz([40, 60, 120]); twSay('Well done'); }
+    B.dataset.st = 'end';
+    B.innerHTML = `<h3 tabindex="-1">${got ? 'Well done' : 'Stopped'}</h3><p class="tw-got">${got ? timed ? `<b>${got}</b> seconds` : `<b>${got}</b> ${got === 1 ? 'rep' : 'reps'}` : 'No problem. Start again when you are ready.'}</p>${got && P.side ? '<p class="tw-tip">Now do the other side.</p>' : ''}
+      ${got && onDone ? `<button type="button" class="tw-start" data-ok>Save this set</button>` : ''}<button type="button" class="tw-again">${got && P.side ? 'Do the other side' : 'Start again'}</button>`;
+    B.querySelector('[data-ok]')?.addEventListener('click', () => close(() => onDone(got))); B.querySelector('.tw-again').addEventListener('click', () => { over = false; last = {}; TW.ac?.close?.().catch(() => {}); ready(); });
+    B.querySelector('h3').focus({ preventScroll: true });
+  }
+  el.querySelector('.tw-x').addEventListener('click', () => close());
+  TW.on = el; history.pushState({ ...history.state, tw: 1 }, ''); addEventListener('popstate', gone, true); document.addEventListener('keydown', key, true); document.addEventListener('visibilitychange', vis);
+  document.body.append(el); document.body.classList.add('tw-open'); window.speechSynthesis?.getVoices?.(); ready(); el.querySelector('.tw-start').focus({ preventScroll: true });
+}
+
+/* ---------- after the first set: how was it, where did you feel it ---------- */
+const FEEL_IN = (k, t, a, b) => ({ on: twSet(k), t, bad: [a, b] });
+const FEEL_MAP = [
+  FEEL_IN('lateral-raise cable-lateral-raise upright-row', 'Side of the shoulders', ['Neck', 'Push your shoulders down before you lift. Think “out”, not “up”.'], ['Lower back', 'Stand still and tighten your stomach. If you have to swing, go lighter.']),
+  FEEL_IN('rear-delt-fly face-pull band-pull-apart band-external-rotation face-down-y-raise', 'Back of the shoulders', ['Neck', 'Keep your shoulders away from your ears and move slower.'], ['Lower back', 'Tighten your stomach and keep your back still.']),
+  FEEL_IN('barbell-overhead-press dumbbell-shoulder-press standing-dumbbell-press machine-shoulder-press band-overhead-press pike-push-up arm-circles', 'Shoulders', ['Neck', 'Keep your neck long and don’t push your head forward. Go a little lighter.'], ['Lower back', 'Tighten your stomach and bottom. Don’t lean back.']),
+  FEEL_IN('triceps-pushdown overhead-triceps-extension skull-crusher close-grip-bench-press', 'Back of the upper arm', ['Shoulders', 'Keep your elbows still and close to you. Only the lower arm moves.'], ['Elbow', 'Go lighter and slower. If the elbow still hurts, stop and tell your trainer.']),
+  FEEL_IN('cable-fly pec-deck', 'Chest', ['Front of the shoulder', 'Don’t open so far. Keep your shoulder blades back.'], ['Arms', 'Keep a small bend in the elbows. Think of a hug, not a push.']),
+  FEEL_IN('barbell-bench-press dumbbell-bench-press incline-barbell-press incline-dumbbell-press machine-chest-press dumbbell-floor-press band-chest-press push-up knee-push-up wall-push-up table-push-up dips', 'Chest', ['Front of the shoulder', 'Pull your shoulder blades back and down. Keep your elbows a little closer to your body.'], ['Only the arms', 'Put your hands a little wider and bring your chest to the work.']),
+  FEEL_IN('lat-pulldown pull-up assisted-pull-up straight-arm-pulldown', 'Sides of the back', ['Arms', 'Think of pulling your elbows down to your ribs. Your hands are only hooks.'], ['Neck', 'Pull your shoulders down first, then pull.']),
+  FEEL_IN('barbell-row seated-cable-row one-arm-dumbbell-row chest-supported-dumbbell-row t-bar-row band-row backpack-row', 'Middle of the back', ['Arms', 'Start by pulling your elbows back. Squeeze your shoulder blades for one second.'], ['Lower back', 'Keep your back flat and your stomach tight. Go lighter.']),
+  FEEL_IN('dumbbell-curl barbell-curl cable-curl preacher-curl hammer-curl', 'Front of the upper arm', ['Wrists or forearms', 'Keep your wrists straight and hold a little softer.'], ['Shoulders or back', 'Keep your elbows at your sides. Don’t swing. Go lighter.']),
+  FEEL_IN('romanian-deadlift dumbbell-romanian-deadlift deadlift hip-hinge kettlebell-swing back-extension', 'Bottom and back of the thighs', ['Lower back', 'Push your hips back and keep your back flat. Keep the weight close. Go lighter.'], ['Front of the thighs', 'Bend your knees less and push your hips further back.']),
+  FEEL_IN('glute-bridge single-leg-glute-bridge hip-thrust', 'Bottom', ['Lower back', 'Keep your ribs down and stop when your body is straight.'], ['Back of the thighs', 'Bring your heels closer to you and push through them.']),
+  FEEL_IN('donkey-kick fire-hydrant cable-kickback clamshell hip-abduction-machine side-lying-leg-raise band-side-step', 'Bottom and side of the hips', ['Lower back', 'Make the movement smaller and keep your back still.'], ['Front of the hips', 'Point your toes forward and don’t roll your body back.']),
+  FEEL_IN('lying-leg-curl seated-leg-curl', 'Back of the thighs', ['Lower back', 'Keep your hips down on the pad and go lighter.'], ['Calves', 'Relax your feet and move slower.']),
+  FEEL_IN('leg-extension terminal-knee-extension straight-leg-raise', 'Front of the thighs', ['Knee', 'Go lighter and slower, without a kick. If the knee still hurts, stop and tell your trainer.'], ['Front of the hips', 'Sit back against the pad and move only the lower leg.']),
+  FEEL_IN('back-squat front-squat goblet-squat hack-squat band-squat bodyweight-squat box-squat-to-bench chair-squat leg-press split-squat bulgarian-split-squat reverse-lunge walking-lunge step-up squat-jump', 'Thighs and bottom', ['Lower back', 'Chest up and stomach tight. Go only as low as your back stays flat.'], ['Knee', 'Push through your whole foot, with the knee over the toes. Go less deep. If it still hurts, stop and tell your trainer.']),
+  FEEL_IN('standing-calf-raise seated-calf-raise bodyweight-calf-raise', 'Calves', ['Back of the heel', 'Make the movement smaller and slower. If it still hurts, stop and tell your trainer.'], ['Front of the thighs', 'Keep your knees still. Only the ankles move.']),
+  FEEL_IN('crunch cable-crunch mcgill-curl-up heel-taps hanging-knee-raise dead-bug lying-toe-tap plank side-plank pallof-press bird-dog', 'Stomach', ['Neck', 'Leave a space under your chin and look up. Don’t pull your head.'], ['Lower back', 'Make the movement smaller and keep your stomach tight.']),
+];
+const feelFor = name => { const k = twSlug(name); return FEEL_MAP.find(f => f.on.has(k)) || null; };
+const FEEL = { got: null, draft: {} };
+async function feelLoad() { if (FEEL.got || FEEL.loading) return; FEEL.loading = true; const { data, error } = await sb.rpc('member_feels').then(r => r, e => ({ error: e })); FEEL.loading = false; FEEL.got = error ? 'off' : data || []; if (!error && MB.tab === 'training' && !MB.page) { const y = scrollY; draw(); scrollTo(0, y); } }
+const feelOf = id => Array.isArray(FEEL.got) && FEEL.got.find(f => f.e === id && f.d === lfToday());
+const feelSkip = id => { try { return sessionStorage.getItem(`gg-m-feel-${lfToday()}-${id}`); } catch (_) { return null; } };
+// the next set: a little more, the same, or a little less
+function feelTip(e, a) {
+  const F = feelFor(e.name), bad = a.felt === 'other' && F?.bad.find(b => b[0] === a.place), s = (lfByEx()[e.id] || {})[lfToday()]?.at(-1) || {}, kg = Number(s.kg) || 0, p = Number(s.p) || 0;
+  if (a.felt === 'pain') return { stop: true, t: 'Stop this exercise for today.', d: 'Tell your trainer. If the pain stays or gets worse, see a doctor.' };
+  const less = a.feel === 'hard' || (bad && a.feel !== 'easy'), more = a.feel === 'easy' && !bad && a.felt !== 'unsure', size = x => x <= 12 ? Math.round(x) : Math.round(x / 2.5) * 2.5;
+  const nkg = kg && (more ? kg + (kg < 12 ? 1 : 2.5) : less && kg > 1 ? Math.max(1, Math.min(kg - (kg <= 12 ? 1 : 2.5), size(kg * .85))) : null), np = p && (more ? Math.min(40, p + 1) : less ? Math.max(1, p - 1) : null);
+  const set = nkg && nkg !== kg ? { kg: nkg } : np && np !== p ? { p: np } : null, to = set ? set.kg ? `${set.kg} kg` : `plate ${set.p}` : '';
+  const t = more ? to ? `Go up to ${to}.` : 'Do 2 more reps.' : less ? to ? `Go down to ${to}.` : 'Do 2 or 3 fewer reps.' : 'Stay with this.';
+  const d = bad ? bad[1] : a.felt === 'unsure' ? 'Move slower: take 3 seconds on the way back, and think about the muscle you train.' : more ? 'Keep the same clean form.' : less ? 'Every rep should look the same as the first one.' : 'Good. Try one more rep if your form stays clean.';
+  return { t, d, set };
+}
+function feelHTML(e, doneSets) {
+  if (!e || LF.day !== lfToday() && MB.sub === 'log' || FEEL.got === 'off' || !FEEL.got || plusLocked(MB.data, 'lifts')) return '';
+  const got = feelOf(e.id), F = feelFor(e.name), D = FEEL.draft[e.id] || {};
+  if (got) { const T = feelTip(e, got); return `<div class="fl done ${T.stop ? 'stop' : ''}"><small>For your next set</small><b>${T.t}</b><p>${T.d}</p><div class="fl-b">${T.set ? `<button type="button" class="fl-use" data-fluse="${e.id}">Use it</button>` : ''}<button type="button" class="link-btn" data-flch="${e.id}">Change my answer</button></div></div>`; }
+  if (!doneSets || feelSkip(e.id) || e.load === 'time') return '';
+  const chip = (q, v, l) => `<button type="button" data-fl="${e.id}|${q}|${esc(v)}" aria-pressed="${D[q] === v}">${l}</button>`;
+  return `<div class="fl"><div class="fl-h"><b>How was that set?</b><button type="button" class="link-btn" data-flskip="${e.id}">Skip</button></div><div class="fl-c">${chip('feel', 'easy', 'Too easy')}${chip('feel', 'right', 'Just right')}${chip('feel', 'hard', 'Too hard')}</div>
+    ${D.feel && F ? `<b>Where did you feel it?</b><div class="fl-c two">${chip('felt', 'target', F.t)}${F.bad.map(b => chip('felt', `other:${b[0]}`, b[0])).join('')}${chip('felt', 'unsure', 'Not sure')}${chip('felt', 'pain', 'It hurt')}</div>` : ''}</div>`;
+}
+function feelUse(id) {      // put the new weight into the sets that are still to do
+  const e = lfEx(id), T = feelTip(e, feelOf(id)); if (!T.set) return;
+  const W = (MB.data.workout || [])[0], items = W ? W.items.filter(i => i.day === MB.planDay) : []; items.forEach((i, x) => { if (i.exercise.toLowerCase() === e.name.toLowerCase()) (MB.woIn ||= {})[`${MB.planDay}:${x}`] = { ...woVals(MB.data, items, x), ...T.set }; });
+  const rows = lfRowsOf(id).map(r => r.done ? r : { ...r, ...T.set }); if (rows.length) { const day = LF.day; LF.day = lfToday(); lfSetRows(id, rows); LF.day = day; } const y = scrollY; draw(); scrollTo(0, y); toast('Changed for your next sets', 'good');
+}
+// wiring for the plan, the log and the exercise page
+function trainWire(R, onDone) {
+  const again = () => { const y = scrollY; draw(); scrollTo(0, y); };
+  R.querySelectorAll('[data-tw]').forEach(b => b.addEventListener('click', () => twOpen(b.dataset.tw, b.dataset.twN, onDone && (got => onDone(b, got)))));
+  R.querySelectorAll('[data-fl]').forEach(b => b.addEventListener('click', async () => {
+    const [id, q, v] = b.dataset.fl.split('|'), D = FEEL.draft[id] ||= {}, e = lfEx(id); D[q] = v; if (q === 'feel' && feelFor(e.name)) return again();
+    const [felt, place] = (D.felt || '').split(':'), row = { e: id, d: lfToday(), feel: D.feel, felt: felt || null, place: place || null };
+    R.querySelectorAll('[data-fl]').forEach(x => { x.disabled = true; });
+    const { error } = await sb.rpc('member_feel_save', { p_exercise: id, p_day: row.d, p_feel: row.feel, p_felt: row.felt, p_place: row.place }).then(r => r, x => ({ error: x }));
+    if (error && !offline(error)) { toast(errText(error), 'bad'); delete D[q]; return again(); }      // without internet the tip still comes; the answer is not kept
+    FEEL.got = [row, ...FEEL.got.filter(f => !(f.e === id && f.d === row.d))]; delete FEEL.draft[id]; again();
+  }));
+  R.querySelectorAll('[data-flskip]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem(`gg-m-feel-${lfToday()}-${b.dataset.flskip}`, '1'); } catch (_) {} delete FEEL.draft[b.dataset.flskip]; b.closest('.fl').remove(); }));
+  R.querySelectorAll('[data-flch]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.flch, f = feelOf(id); FEEL.got = FEEL.got.filter(x => x !== f); FEEL.draft[id] = {}; again(); }));
+  R.querySelectorAll('[data-fluse]').forEach(b => b.addEventListener('click', () => feelUse(b.dataset.fluse)));
+  R.querySelectorAll('[data-fc]').forEach(b => b.addEventListener('click', () => fcOpen(b.dataset.fc)));
+}
