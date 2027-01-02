@@ -14,7 +14,7 @@ html.ur .mb-body .mb-h[data-u] { font-size: 1.9rem; line-height: 1.7 !important;
 html.ur .mb-tabs button span[data-u] { line-height: 1.8 !important; font-size: .74rem; margin-top: .1rem; }
 html.ur :is(.mb-bell, .mb-theme) { margin-left: 0; margin-right: 0; } html.ur .mb-top > .mb-bell, html.ur .mb-body .ll-top .mb-bell { margin-left: 0 !important; margin-right: auto !important; } html.ur .mb-top > .mb-theme:not(.mb-bell + .mb-theme) { margin-right: auto; }
 html.ur #mb-fab { right: auto; left: max(1rem, calc(50vw - 264px)); } html.ur #mb-fab .fab-say { text-align: right; } html.ur #mb-fab.say .fab-say { padding-left: 0; padding-right: 1.1rem; }
-html.ur .mb-body .pass-front .pass-fig { right: auto; left: -62px; transform: scaleX(-1); } html.ur.lady .mb-body .pass-front .pass-fig { left: -58px; }
+html.ur .mb-body .pass-front .pass-fig { right: auto; left: -62px; transform: scaleX(-1); } html.ur.lady .mb-body .pass-front .pass-fig { left: 12px; } @media (max-width: 359px) { html.ur.lady .mb-body .pass-front .pass-fig { left: 2px; } html.ur.lady .mb-pass.bad .pass-card { min-height: 268px; } }
 html.ur .pass-front .pass-sub [data-u], html.ur .pass-front small[data-u] { line-height: 1.8 !important; }
 html.ur .mb-now-st b, html.ur .mb-kg b { margin-right: 0; margin-left: .25rem; }
 html.ur .mb-body :is(.icon-btn svg, .mb-back svg) { transform: scaleX(-1); } html.ur .modal .icon-btn { transform: none; }

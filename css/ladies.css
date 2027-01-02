@@ -143,3 +143,11 @@ html.lady .lf-thumb.ex-pic, html.lady .ex-big { background: var(--ll-gold); } ht
 html.lady .ll-shot { --tall: min(98cqw, 470px); height: auto; padding-top: calc(var(--tall) - 18.4cqw - 2cqw); }
 html.lady .ll-shot > span { top: -18.4cqw; bottom: auto; border-radius: 0; } html.lady .ll-shot img { left: 0; width: auto; height: var(--tall); }
 html.lady .ll-shot p { position: relative; margin: 0; }
+/* membership card: the woman of the exercise pictures in front of a gold circle (Urdu: both on the left) */
+html.lady .mb-pass .pass-card { min-height: 212px; }
+html.lady .pass-front { --cx: calc(100% - 58px); --cy: calc(100% - 94px); --cr: 104px; background: radial-gradient(circle at var(--cx) var(--cy), var(--ll-gold) 0 calc(var(--cr) - .5px), transparent calc(var(--cr) + .5px)) #2b2228; overflow: hidden; }
+html.lady .pass-front .pass-fig { right: 12px; bottom: 0; height: 200px; } html.lady .pass-status { background: #2b2228; }
+@media (max-width: 359px) { html.lady .pass-front { --cx: calc(100% - 50px); --cy: calc(100% - 84px); --cr: 88px; } html.lady .pass-front .pass-fig { right: 2px; height: 168px; } }
+html.ur.lady .pass-front { --cx: 58px; } html.ur.lady .mb-pass .pass-card { min-height: 236px; }
+@media (max-width: 359px) { html.ur.lady .pass-front { --cx: 50px; } }
+html.lady .pass-back { gap: .9rem; } html.lady .pass-back-txt { min-width: 0; flex: 1; } html.lady .pass-back-txt span { white-space: normal; overflow-wrap: break-word; } html.lady .pass-back-txt b { font-size: 1.7rem; }
